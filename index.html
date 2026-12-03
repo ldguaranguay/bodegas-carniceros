@@ -421,15 +421,18 @@ function viewTasks(){
 const photoCache={};
 async function getPhoto(id){if(photoCache[id])return photoCache[id];const d=await db.doc("taskPhotos/"+id).get();const v=d.exists?d.data().img:"";if(v)photoCache[id]=v;return v}
 function loadThumbs(){document.querySelectorAll("img[data-thumb]").forEach(async im=>{if(im.src)return;try{const v=await getPhoto(im.dataset.thumb);if(v)im.src=v}catch(e){}})}
-function sheetTask(){
+function sheetTask(e){
   const t=new Date();const iso=x=>x.getFullYear()+"-"+String(x.getMonth()+1).padStart(2,"0")+"-"+String(x.getDate()).padStart(2,"0");
-  openSheet(`<h3>Asignar tarea</h3>
-  <label>Para quién<select id="ta" required><option value="">Elige a quién</option>${USERS.map(u=>`<option value="${u}">${uname(u)}${ADMINS.includes(u)?" (administrador)":""}</option>`).join("")}</select></label>
-  <label>Tarea<input id="tt" required maxlength="80" placeholder="Ej. Limpiar congelador 2 de Ibarra"></label>
-  <label>Detalle (opcional)<textarea id="td" maxlength="300" placeholder="Qué hay que hacer exactamente"></textarea></label>
-  <label>Para cuándo (opcional)<input id="tdu" type="date" min="${iso(t)}"></label>`,
+  openSheet(`<h3>${e?"Editar tarea":"Asignar tarea"}</h3>
+  <label>Para quién<select id="ta" required><option value="">Elige a quién</option>${USERS.map(u=>`<option value="${u}" ${e&&e.assignee===u?"selected":""}>${uname(u)}${ADMINS.includes(u)?" (administrador)":""}</option>`).join("")}</select></label>
+  <label>Tarea<input id="tt" required maxlength="80" placeholder="Ej. Limpiar congelador 2 de Ibarra" value="${e?esc(e.title):""}"></label>
+  <label>Detalle (opcional)<textarea id="td" maxlength="300" placeholder="Qué hay que hacer exactamente">${e?esc(e.detail||""):""}</textarea></label>
+  <label>Para cuándo (opcional)<input id="tdu" type="date" ${e?"":`min="${iso(t)}"`} value="${e?esc(e.due||""):""}"></label>`,
   async fm=>{need();const assignee=fm.querySelector("#ta").value,title=fm.querySelector("#tt").value.trim();if(!assignee)throw new Error("Elige a quién se la asignas.");if(!title)throw new Error("Escribe la tarea.");
-    await db.collection("tasks").add({title,detail:fm.querySelector("#td").value.trim(),assignee,due:fm.querySelector("#tdu").value||"",status:"pendiente",createdBy:S.session.user,createdAt:Date.now()});toast("Tarea asignada a "+uname(assignee))});
+    const data={title,detail:fm.querySelector("#td").value.trim(),assignee,due:fm.querySelector("#tdu").value||""};
+    if(e){await db.doc("tasks/"+e.id).update({...data,editedBy:S.session.user,editedAt:Date.now()});toast(e.assignee!==assignee?"Tarea pasada a "+uname(assignee):"Tarea actualizada")}
+    else{await db.collection("tasks").add({...data,status:"pendiente",createdBy:S.session.user,createdAt:Date.now()});toast("Tarea asignada a "+uname(assignee))}},
+  fm=>{if(e)fm.querySelector("[type=submit]").textContent="Guardar cambios"});
 }
 function shrink(file){return new Promise((ok,ko)=>{const url=URL.createObjectURL(file);const im=new Image();im.onload=()=>{const M=1280;let w=im.naturalWidth,h=im.naturalHeight;const k=Math.min(1,M/Math.max(w,h));w=Math.round(w*k);h=Math.round(h*k);
   const c=document.createElement("canvas");c.width=w;c.height=h;c.getContext("2d").drawImage(im,0,0,w,h);URL.revokeObjectURL(url);
@@ -454,14 +457,17 @@ function sheetTaskInfo(t){
   <div class="card list"><div><div class="grow"><div class="muted">Asignada a</div><b>${esc(uname(t.assignee))}</b></div>${pend?"":t.status==="hecha"?`<span class="chip ok">✓ Hecha</span>`:`<span class="chip gone">Eliminada</span>`}</div>
   ${t.detail?`<div><div class="grow"><div class="muted">Detalle</div>${esc(t.detail)}</div></div>`:""}
   <div><div class="grow"><div class="muted">Asignada</div>${dtf(t.createdAt)} por ${esc(uname(t.createdBy))}${t.due?`<div class="muted">Para el ${esc(fmtDate(t.due))}</div>`:""}</div></div>
+  ${t.editedAt?`<div><div class="grow"><div class="muted">Editada</div>${dtf(t.editedAt)} por ${esc(uname(t.editedBy))}</div></div>`:""}
   ${t.status==="hecha"?`<div><div class="grow"><div class="muted">Terminada</div>${dtf(t.doneAt)} por ${esc(uname(t.doneBy))}${t.note?`<div style="margin-top:4px">“${esc(t.note)}”</div>`:""}</div></div>`:""}
   ${t.status==="eliminada"?`<div><div class="grow"><div class="muted">Eliminada</div>${dtf(t.deletedAt)} por ${esc(uname(t.deletedBy))}</div></div>`:""}</div>
   ${t.hasPhoto?`<img class="photo-full" id="tph" alt="Foto de la tarea terminada">`:""}
+  ${isAdmin()&&pend&&!S.readonly?`<button type="button" class="btn ghost" data-editt="1">✏️ Editar tarea</button>`:""}
   ${isAdmin()&&pend&&!S.readonly?`<button type="button" class="btn ghost" data-pingt="1">🔔 Reenviar notificación a ${esc(uname(t.assignee))}</button>`:""}
   ${isAdmin()&&pend&&!S.readonly?`<button type="button" class="link" style="color:var(--red);justify-self:start" data-delt="1">Eliminar tarea</button><p class="muted" style="margin:-6px 0 0">Desaparece de las pendientes y queda en el registro.</p>`:""}`,
   async()=>{},
   fm=>{const sb=fm.querySelector("[type=submit]");if(t.assignee===S.session.user&&pend&&!S.readonly){sb.textContent="📷 Terminar con foto";sb.type="button";sb.onclick=()=>{closeSheet();sheetFinish(t)}}else{sb.textContent="Listo";fm.querySelector("[data-a=closesheet].btn").remove()}
     const ph=fm.querySelector("#tph");if(ph)getPhoto(t.id).then(v=>{if(v)ph.src=v}).catch(()=>{});
+    const ed=fm.querySelector("[data-editt]");if(ed)ed.onclick=()=>{closeSheet();sheetTask(t)};
     const pg=fm.querySelector("[data-pingt]");if(pg)pg.onclick=()=>sendPing("t",t.id);
     const d=fm.querySelector("[data-delt]");if(d)d.onclick=async()=>{if(!d.dataset.sure){d.dataset.sure="1";d.textContent="Toca otra vez para eliminar";return}
       try{await db.doc("tasks/"+t.id).update({status:"eliminada",deletedAt:Date.now(),deletedBy:S.session.user});closeSheet();toast("Tarea eliminada · queda en el registro")}catch(e){toast(errMsg(e))}}});
@@ -679,7 +685,7 @@ function notifyCheck(){
   if(!S.loaded||!("Notification" in window)||Notification.permission!=="granted")return;
   const items=[...lowSupplies().map(s=>["s:"+s.id+":"+s.qty,"Reponer "+s.name,bname(s.bodega)+" · quedan "+fmt(s.qty)]),
     ...dueOrders().map(o=>["o:"+o.id+":"+o.due,"Pedido: "+o.title,fmtDate(o.due)]),
-    ...myTasks().map(t=>["t:"+t.id,"Nueva tarea: "+t.title,"Termínala con una foto en la app"])];
+    ...myTasks().map(t=>["t:"+t.id+":"+t.assignee,"Nueva tarea: "+t.title,"Termínala con una foto en la app"])];
   let changed=false;
   for(const [k,t,b] of items){if(seen.has(k))continue;seen.add(k);changed=true;
     navigator.serviceWorker&&navigator.serviceWorker.ready.then(r=>r.showNotification(t,{body:b,icon:"icons/icon-192.png",badge:"icons/icon-192.png",tag:k.split(":").slice(0,2).join(":")})).catch(()=>{try{new Notification(t,{body:b})}catch(e){}})}

@@ -69,7 +69,7 @@ for (const d of taskSnap.docs) {
   if (t.status === "pendiente") {
     const a = { tag: `t:${d.id}`, to: t.assignee, title: `Tarea: ${t.title}`, body: (t.due ? `Para el ${fmtDate(t.due)}. ` : "") + "Termínala con una foto en la app." };
     pending.push(a);
-    const k = `t:${d.id}`; keep.add(k);
+    const k = `t:${d.id}:${t.assignee}`; keep.add(k);
     if (!seen[k]) changes.push({ ...a, title: `Nueva tarea: ${t.title}`, key: k });
   } else if (t.status === "hecha" && t.doneAt && Date.now() - t.doneAt < 7 * 864e5) {
     const k = `td:${d.id}`; keep.add(k);
