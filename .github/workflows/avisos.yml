@@ -2,16 +2,20 @@ name: Avisos push
 
 on:
   schedule:
-    - cron: "*/10 * * * *"
+    - cron: "*/5 * * * *"   # cambios nuevos
+    - cron: "0 2 * * *"     # recordatorio 21:00 Ecuador
+    - cron: "0 11 * * *"    # recordatorio 06:00 Ecuador
+    - cron: "0 12 * * *"    # recordatorio 07:00 Ecuador
   workflow_dispatch:
     inputs:
-      force:
-        description: "Reenviar todos los avisos activos ahora (prueba)"
-        type: boolean
-        default: false
+      modo:
+        description: "cambios = solo lo nuevo; recordatorio = reenviar todo lo pendiente"
+        type: choice
+        options: [cambios, recordatorio]
+        default: cambios
 
 concurrency:
-  group: avisos
+  group: avisos-${{ github.event.schedule == '*/5 * * * *' && 'cambios' || github.run_id }}
   cancel-in-progress: false
 
 jobs:
@@ -30,5 +34,5 @@ jobs:
         working-directory: .github/vigilante
         env:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
-          FORCE: ${{ github.event.inputs.force == 'true' && '1' || '0' }}
+          MODE: ${{ (github.event.inputs.modo == 'recordatorio' || (github.event_name == 'schedule' && github.event.schedule != '*/5 * * * *')) && 'recordatorio' || 'cambios' }}
         run: node avisos.mjs

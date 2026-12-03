@@ -45,6 +45,16 @@ header{position:sticky;top:0;z-index:5;background:var(--bar);backdrop-filter:sat
 .tbl .num{text-align:right}
 .tbl tfoot td{font-weight:700;border-top:1px solid var(--line)}
 .tiny{font-size:12px;font-weight:500}.tiny.fr{color:var(--ok)}
+.orow{align-items:center}
+.orow.soon{background:color-mix(in srgb,var(--amber) 13%,var(--card))}
+.orow.late{background:color-mix(in srgb,var(--red) 11%,var(--card))}
+.odate{width:44px;flex:none;display:grid;justify-items:center;line-height:1.05;padding:4px 0;border-radius:10px;background:var(--fill)}
+.odate b{font-size:20px}.odate span{font-size:12px;color:var(--sub);text-transform:capitalize}
+.orow.soon .odate{background:color-mix(in srgb,var(--amber) 28%,transparent)}
+.orow.late .odate{background:color-mix(in srgb,var(--red) 24%,transparent)}
+.orow.soon .otag{background:color-mix(in srgb,var(--amber) 25%,transparent);color:var(--amber)}
+.orow.late .otag{background:color-mix(in srgb,var(--red) 18%,transparent);color:var(--red)}
+.odone{margin-top:10px}.odone summary{cursor:pointer;padding:6px 2px}
 .chip.st-fz{background:color-mix(in srgb,var(--ice) 15%,transparent);color:var(--ice)}
 .chip.st-fr{background:color-mix(in srgb,var(--ok) 15%,transparent);color:var(--ok)}
 .chip.r{background:color-mix(in srgb,var(--red) 14%,transparent);color:var(--red)}
@@ -212,8 +222,8 @@ function view(){
   if(S.tab==="pedidos")return viewOrders();
   return viewHome();
 }
-function alertsHtml(all){
-  const lows=lowSupplies().filter(s=>all||s.bodega===S.bodega),dues=dueOrders().filter(o=>all||!o.bodega||o.bodega===S.bodega);
+function alertsHtml(all,noOrders){
+  const lows=lowSupplies().filter(s=>all||s.bodega===S.bodega),dues=noOrders?[]:dueOrders().filter(o=>all||!o.bodega||o.bodega===S.bodega);
   if(!lows.length&&!dues.length)return"";
   return `<div class="alerts">${lows.map(s=>`<div class="alert r"><i>!</i><div><b>Reponer ${esc(s.name)}</b><span class="muted">${esc(bname(s.bodega))} · quedan ${fmt(s.qty)}</span></div></div>`).join("")}
   ${dues.map(o=>{const d=daysTo(o.due);const when=d<0?`venció hace ${-d} día${d===-1?"":"s"}`:d===0?"es hoy":d===1?"es mañana":"en 2 días";return `<div class="alert a"><i>⏰</i><div><b>${esc(o.title)}</b><span class="muted">Pedido ${when}${o.bodega?" · "+esc(bname(o.bodega)):""}</span></div></div>`}).join("")}</div>`;
@@ -229,6 +239,15 @@ function notifCard(){
   if(pushOK()&&Notification.permission==="default")return `<div class="card list" style="margin-top:14px"><div><div class="grow"><b>Avisos en este teléfono</b><div class="muted">Te llega una notificación aunque la app esté cerrada cuando falten insumos o se acerque un pedido.</div></div><button class="btn sm" onclick="enableNotifs()">Activar</button></div></div>`;
   return "";
 }
+function homeOrders(){
+  const os=S.data.orders.filter(o=>!o.done&&o.due).sort((a,b)=>a.due.localeCompare(b.due));
+  const done=S.data.orders.filter(o=>o.done).sort((a,b)=>String(b.due).localeCompare(String(a.due))).slice(0,10);
+  const row=o=>{const d=daysTo(o.due);const cls=o.done?"":d<0?"late":d<=2?"soon":"";const tag=o.done?"Listo":d<0?`Vencido hace ${-d} d`:d===0?"Hoy":d===1?"Mañana":`En ${d} días`;
+    return `<div class="orow ${cls}"><div class="odate"><b>${new Date(o.due+"T00:00:00").getDate()}</b><span>${new Date(o.due+"T00:00:00").toLocaleDateString("es-EC",{month:"short"}).replace(".","")}</span></div><div class="grow"><div class="${o.done?"done":""}" style="font-weight:600">${esc(o.title)}</div><div class="muted">${o.bodega?esc(bname(o.bodega)):"Ambas bodegas"}${o.note?" · "+esc(o.note):""}</div></div><span class="chip otag">${tag}</span></div>`};
+  return `<h2>Pedidos <small>${os.length?os.length+" pendiente"+(os.length===1?"":"s"):""}</small></h2>
+  <div class="card list olist">${os.map(row).join("")||'<div class="empty">No hay pedidos pendientes.</div>'}</div>
+  ${done.length?`<details class="odone"><summary class="muted">Ver pedidos listos (${done.length})</summary><div class="card list olist" style="margin-top:8px">${done.map(row).join("")}</div></details>`:""}`;
+}
 function viewHome(){
   const per=BODEGAS.map(b=>{const dd=detail(fzIds(b.id));return {b,dd,st:totals(dd),fz:S.data.freezers.filter(f=>f.bodega===b.id).length,
     low:lowSupplies().filter(s=>s.bodega===b.id).length,ord:S.data.orders.filter(o=>!o.done&&(!o.bodega||o.bodega===b.id)&&o.due&&daysTo(o.due)>=0&&daysTo(o.due)<=7).length,
@@ -238,8 +257,9 @@ function viewHome(){
   const recent=S.data.moves.slice().sort((a,b)=>(b.at||0)-(a.at||0)).slice(0,6);
   const cell=(x,p)=>{const d=x.dd[p]||{fresh:0,frozen:0};const v=d.fresh+d.frozen;return `<td class="num">${v?fmt(v):'<span class="muted">0</span>'}${d.fresh?`<div class="tiny fr">${fmt(d.fresh)} fresc.</div>`:""}</td>`};
   return `<h1>Resumen</h1><p class="lead">${nAlerts?`${nAlerts} aviso${nAlerts===1?"":"s"} pendiente${nAlerts===1?"":"s"}`:"Todo en orden"} · ${fmt(tot)} unidades en las dos bodegas</p>
-  ${alertsHtml(true)}
+  ${alertsHtml(true,true)}
   ${notifCard()}
+  ${homeOrders()}
   <h2>Bodegas</h2>
   <div class="bgrid">${per.map(x=>`<button class="bcard" data-a="gobodega" data-id="${x.b.id}">
     <div class="bhead"><b>${x.b.name}</b><span class="link">Entrar ›</span></div>

@@ -1,5 +1,8 @@
 // Vigilante de avisos: revisa insumos y pedidos y envía notificaciones push a todos los teléfonos suscritos.
-// Lo ejecuta GitHub Actions cada 10 minutos (.github/workflows/avisos.yml).
+// Modos:
+//   cambios      -> solo lo nuevo: un insumo que bajó a 2 o menos, un pedido nuevo, o un pedido que entró a 2 días.
+//   recordatorio -> todos los avisos pendientes otra vez (21:00, 6:00 y 7:00 hora de Ecuador).
+// Lo ya resuelto (insumo repuesto, pedido marcado listo o borrado) no se vuelve a enviar.
 import { initializeApp, cert } from "firebase-admin/app";
 import { getFirestore } from "firebase-admin/firestore";
 import { getMessaging } from "firebase-admin/messaging";
@@ -7,8 +10,8 @@ import { getMessaging } from "firebase-admin/messaging";
 const APP_URL = "https://ldguaranguay.github.io/bodegas-carniceros/";
 const TZ = "America/Guayaquil";
 const LOW = 2;
-const HOURS = [7, 21]; // solo se envía entre las 7:00 y las 21:59, hora de Ecuador
 const BODEGAS = { natabuela: "Natabuela", ibarra: "Ibarra" };
+const MODE = process.env.MODE === "recordatorio" ? "recordatorio" : "cambios";
 
 const raw = process.env.FIREBASE_SERVICE_ACCOUNT;
 if (!raw) { console.log("Falta el secreto FIREBASE_SERVICE_ACCOUNT; no se envía nada."); process.exit(0); }
@@ -16,50 +19,64 @@ initializeApp({ credential: cert(JSON.parse(raw)) });
 const db = getFirestore();
 const fcm = getMessaging();
 
-const parts = Object.fromEntries(new Intl.DateTimeFormat("en-CA", { timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", hour12: false })
-  .formatToParts(new Date()).map(p => [p.type, p.value]));
-const today = `${parts.year}-${parts.month}-${parts.day}`;
-const hour = Number(parts.hour) % 24;
-const force = process.env.FORCE === "1";
-if (!force && (hour < HOURS[0] || hour > HOURS[1])) { console.log(`Fuera de horario (${hour}h). Nada que enviar.`); process.exit(0); }
-
+const p = Object.fromEntries(new Intl.DateTimeFormat("en-CA", { timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit" })
+  .formatToParts(new Date()).map(x => [x.type, x.value]));
+const today = `${p.year}-${p.month}-${p.day}`;
 const daysTo = d => Math.round((Date.parse(d + "T00:00:00Z") - Date.parse(today + "T00:00:00Z")) / 864e5);
 const fmtDate = d => new Intl.DateTimeFormat("es-EC", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }).format(new Date(d + "T00:00:00Z"));
+const where = b => b ? " · " + (BODEGAS[b] || b) : "";
 
 const [supSnap, ordSnap, tokSnap, stateDoc] = await Promise.all([
   db.collection("supplies").get(), db.collection("orders").get(), db.collection("tokens").get(), db.doc("notif/state").get()
 ]);
-const sent = (stateDoc.exists && stateDoc.data().sent) || {};
+const state = stateDoc.exists ? stateDoc.data() : {};
+const seen = state.seen || {};
+const first = !state.v2;
 
-const alerts = [];
+// Avisos pendientes (lo que se repite en los recordatorios)
+const pending = [];
+// Cambios nuevos (lo que se avisa en el momento)
+const changes = [];
+const keep = new Set();
+
 for (const d of supSnap.docs) {
   const s = d.data();
   if (typeof s.qty !== "number" || s.qty > LOW) continue;
-  alerts.push({ key: `s:${d.id}:${s.qty}:${today}`, tag: `s:${d.id}`,
-    title: `Reponer ${s.name}`, body: `${BODEGAS[s.bodega] || s.bodega}: quedan ${s.qty}. Hay que reponer.` });
+  const a = { tag: `s:${d.id}`, title: `Reponer ${s.name}`, body: `${BODEGAS[s.bodega] || s.bodega}: quedan ${s.qty}. Hay que reponer.` };
+  pending.push(a);
+  const k = `s:${d.id}:${s.qty}`; keep.add(k);
+  if (!seen[k]) changes.push({ ...a, key: k });
 }
-for (const d of ordSnap.docs) {
-  const o = d.data();
-  if (o.done || !o.due) continue;
+const orders = ordSnap.docs.map(d => ({ id: d.id, ...d.data() })).filter(o => !o.done && o.due).sort((a, b) => a.due.localeCompare(b.due));
+for (const o of orders) {
   const n = daysTo(o.due);
-  if (n > 2) continue;
-  const when = n < 0 ? `Venció hace ${-n} día${n === -1 ? "" : "s"}` : n === 0 ? "Es hoy" : n === 1 ? "Es mañana" : "En 2 días";
-  alerts.push({ key: `o:${d.id}:${o.due}:${n}:${n < 0 ? today : ""}`, tag: `o:${d.id}`,
-    title: `Pedido: ${o.title}`, body: `${when} (${fmtDate(o.due)})${o.bodega ? " · " + (BODEGAS[o.bodega] || o.bodega) : ""}` });
+  const kNew = `n:${o.id}`; keep.add(kNew);
+  if (n <= 2) {
+    const when = n < 0 ? `Venció hace ${-n} día${n === -1 ? "" : "s"}` : n === 0 ? "Es hoy" : n === 1 ? "Es mañana" : "En 2 días";
+    const a = { tag: `o:${o.id}`, title: `Pedido: ${o.title}`, body: `${when} (${fmtDate(o.due)})${where(o.bodega)}` };
+    pending.push(a);
+    const k = `o:${o.id}:${o.due}:${Math.max(n, -1)}`; keep.add(k);
+    if (!seen[k]) { changes.push({ ...a, key: k }); seen[kNew] = seen[kNew] || Date.now(); continue; }
+  }
+  if (!seen[kNew]) changes.push({ key: kNew, tag: `o:${o.id}`, title: `Nuevo pedido: ${o.title}`, body: `Para el ${fmtDate(o.due)}${where(o.bodega)}` });
 }
 
-const pending = alerts.filter(a => force || !sent[a.key]);
+let toSend = MODE === "recordatorio" ? pending.map(a => ({ ...a, title: "Recordatorio · " + a.title })) : changes;
+if (first && MODE === "cambios") { console.log("Primera ejecución: se registran los avisos actuales sin enviarlos."); toSend = []; }
+for (const c of changes) seen[c.key] = Date.now();
+
 const tokens = tokSnap.docs.map(d => d.id);
-console.log(`Avisos activos: ${alerts.length}, nuevos: ${pending.length}, teléfonos: ${tokens.length}`);
+console.log(`Modo ${MODE}. Pendientes: ${pending.length}, cambios nuevos: ${changes.length}, a enviar: ${toSend.length}, teléfonos: ${tokens.length}`);
 
 const dead = new Set();
-for (const a of pending) {
+for (const a of toSend) {
   for (let i = 0; i < tokens.length; i += 500) {
     const batch = tokens.slice(i, i + 500).filter(t => !dead.has(t));
     if (!batch.length) continue;
     const res = await fcm.sendEachForMulticast({
       tokens: batch,
       webpush: {
+        headers: { Urgency: "high", TTL: "43200" },
         notification: { title: a.title, body: a.body, icon: APP_URL + "icons/icon-192.png", badge: APP_URL + "icons/icon-192.png", tag: a.tag, renotify: true },
         fcmOptions: { link: APP_URL }
       }
@@ -70,13 +87,10 @@ for (const a of pending) {
     });
     console.log(`"${a.title}": ${res.successCount} enviados, ${res.failureCount} fallidos`);
   }
-  sent[a.key] = Date.now();
 }
-
 for (const t of dead) await db.collection("tokens").doc(t).delete();
 if (dead.size) console.log(`Teléfonos dados de baja: ${dead.size}`);
 
-// Guardar lo enviado (se olvida a los 10 días)
-const cutoff = Date.now() - 10 * 864e5;
-for (const k of Object.keys(sent)) if (sent[k] < cutoff) delete sent[k];
-if (pending.length || dead.size) await db.doc("notif/state").set({ sent, updatedAt: Date.now() });
+// Olvidar lo resuelto, para que si vuelve a pasar se avise de nuevo
+for (const k of Object.keys(seen)) if (!keep.has(k)) delete seen[k];
+await db.doc("notif/state").set({ v2: true, seen, updatedAt: Date.now(), lastMode: MODE });
