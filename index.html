@@ -252,14 +252,21 @@ const dismissed=new Set(store.get("cx_dismissed")||[]);
 const alertKey={s:x=>`s:${x.id}:${x.qty}`,o:x=>`o:${x.id}:${x.due}:${Math.max(daysTo(x.due),-1)}`};
 function alertsHtml(all,noOrders,swipe){
   let lows=lowSupplies().filter(s=>all||s.bodega===S.bodega),dues=noOrders?[]:dueOrders().filter(o=>all||!o.bodega||o.bodega===S.bodega);
-  if(swipe){lows=lows.filter(x=>!dismissed.has(alertKey.s(x)));dues=dues.filter(x=>!dismissed.has(alertKey.o(x)))}
-  if(!lows.length&&!dues.length)return"";
+  let hid="";
+  if(swipe){const hl=lows.filter(x=>dismissed.has(alertKey.s(x))),hd=dues.filter(x=>dismissed.has(alertKey.o(x)));
+    lows=lows.filter(x=>!dismissed.has(alertKey.s(x)));dues=dues.filter(x=>!dismissed.has(alertKey.o(x)));
+    const n=hl.length+hd.length;
+    if(n)hid=`<details class="odone" style="margin-top:10px" ${S.hidOpen?"open":""} ontoggle="window.__hidOpen(this.open)"><summary class="muted">Avisos pendientes quitados de la vista (${n})</summary><div class="alerts" style="margin-top:8px">
+      ${hl.map(s=>`<div class="alert r" data-a="goalert" data-kind="s" data-id="${esc(s.id)}" data-b="${esc(s.bodega||"")}" style="cursor:pointer;opacity:.85"><i>!</i><div class="grow"><b>Reponer ${esc(s.name)}</b><span class="muted">${esc(bname(s.bodega))} · quedan ${fmt(s.qty)}</span></div><button class="link" style="font-size:14px" data-a="undismiss" data-k="${esc(alertKey.s(s))}">Mostrar</button></div>`).join("")}
+      ${hd.map(o=>{const d=daysTo(o.due);const when=d<0?`venció hace ${-d} día${d===-1?"":"s"}`:d===0?"es hoy":d===1?"es mañana":"en 2 días";return `<div class="alert a" data-a="goalert" data-kind="o" data-id="${esc(o.id)}" data-b="${esc(o.bodega||"")}" style="cursor:pointer;opacity:.85"><i>⏰</i><div class="grow"><b>${esc(o.title)}</b><span class="muted">Pedido ${when}${o.bodega?" · "+esc(bname(o.bodega)):""}</span></div><button class="link" style="font-size:14px" data-a="undismiss" data-k="${esc(alertKey.o(o))}">Mostrar</button></div>`}).join("")}</div></details>`}
+  if(!lows.length&&!dues.length)return hid;
   const attrs=(k,kind,x)=>swipe?` data-swipe="${esc(k)}" data-a="goalert" data-kind="${kind}" data-id="${esc(x.id)}" data-b="${esc(x.bodega||"")}"`:"";
   const x=k=>swipe?`<button class="ax" data-a="dismiss" data-k="${esc(k)}" aria-label="Quitar aviso">✕</button>`:"";
   return `<div class="alerts">${lows.map(s=>{const k=alertKey.s(s);return `<div class="alert r"${attrs(k,"s",s)}><i>!</i><div class="grow"><b>Reponer ${esc(s.name)}</b><span class="muted">${esc(bname(s.bodega))} · quedan ${fmt(s.qty)}</span></div>${x(k)}</div>`}).join("")}
   ${dues.map(o=>{const k=alertKey.o(o);const d=daysTo(o.due);const when=d<0?`venció hace ${-d} día${d===-1?"":"s"}`:d===0?"es hoy":d===1?"es mañana":"en 2 días";return `<div class="alert a"${attrs(k,"o",o)}><i>⏰</i><div class="grow"><b>${esc(o.title)}</b><span class="muted">Pedido ${when}${o.bodega?" · "+esc(bname(o.bodega)):""}</span></div>${x(k)}</div>`}).join("")}</div>
-  ${swipe?'<p class="muted hint">Desliza un aviso a la izquierda para quitarlo · tócalo para resolverlo</p>':""}`;
+  ${swipe?'<p class="muted hint">Desliza un aviso a la izquierda para quitarlo · tócalo para resolverlo</p>':""}${hid}`;
 }
+window.__hidOpen=v=>{S.hidOpen=v};
 function dismissAlert(k){dismissed.add(k);store.set("cx_dismissed",[...dismissed].slice(-300));render()}
 /* deslizar para quitar */
 {let st=null;
@@ -559,6 +566,7 @@ document.addEventListener("click",async e=>{
   if(a==="gobodega"){S.bodega=id;S.tab="congeladores";S.freezer=null;store.set("cx_bodega",id);window.scrollTo(0,0);return render()}
   if(a==="goalert"){if(window.__swiped&&Date.now()-window.__swiped<400)return;const k=el.dataset.kind;if(el.dataset.b){S.bodega=el.dataset.b;store.set("cx_bodega",S.bodega)}S.tab=k==="s"?"insumos":"pedidos";S.freezer=null;window.scrollTo(0,0);return render()}
   if(a==="dismiss"){return dismissAlert(el.dataset.k)}
+  if(a==="undismiss"){e.stopPropagation();dismissed.delete(el.dataset.k);store.set("cx_dismissed",[...dismissed]);return render()}
   if(a==="ordersopen"){S.ordersOpen=!S.ordersOpen;return render()}
   if(a==="tab"){S.tab=id;S.freezer=null;window.scrollTo(0,0);return render()}
   if(a==="openfz"){S.freezer=id;window.scrollTo(0,0);return render()}
