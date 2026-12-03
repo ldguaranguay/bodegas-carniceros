@@ -62,7 +62,7 @@ for (const o of orders) {
 }
 
 // Tareas: la tarea nueva le llega solo al bodeguero asignado; la tarea terminada, al administrador.
-const uname = u => u === "administrador" ? "Administrador" : String(u || "").replace(/^bodeguero(\d)$/, "Bodeguero $1");
+const uname = u => { u = String(u || ""); return u.charAt(0).toUpperCase() + u.slice(1); };
 for (const d of taskSnap.docs) {
   const t = d.data();
   if (t.status === "pendiente") {
@@ -72,7 +72,7 @@ for (const d of taskSnap.docs) {
     if (!seen[k]) changes.push({ ...a, title: `Nueva tarea: ${t.title}`, key: k });
   } else if (t.status === "hecha" && t.doneAt && Date.now() - t.doneAt < 7 * 864e5) {
     const k = `td:${d.id}`; keep.add(k);
-    if (!seen[k]) changes.push({ key: k, tag: `td:${d.id}`, to: "administrador", title: `Tarea terminada: ${t.title}`, body: `${uname(t.doneBy)} la terminó${t.note ? ": " + t.note : "."} Mira la foto en la app.` });
+    if (!seen[k]) changes.push({ key: k, tag: `td:${d.id}`, to: t.createdBy || "kevin", title: `Tarea terminada: ${t.title}`, body: `${uname(t.doneBy)} la terminó${t.note ? ": " + t.note : "."} Mira la foto en la app.` });
   }
 }
 

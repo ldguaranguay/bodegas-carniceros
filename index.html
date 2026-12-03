@@ -160,10 +160,11 @@ textarea{min-height:80px;resize:vertical}
 
 <script>
 {
-const WORKERS=["bodeguero1","bodeguero2","bodeguero3","bodeguero4","bodeguero5"];
-const ADMIN="administrador";
+const WORKERS=["geovanny","leandro","felipe","david"];
+const ADMIN="kevin";
 const USERS=[...WORKERS,ADMIN];
-const uname=u=>u===ADMIN?"Administrador":String(u||"").replace(/^bodeguero(\d)$/,"Bodeguero $1");
+const uname=u=>{u=String(u||"").replace(/^bodeguero(\d)$/,"bodeguero $1");return u.charAt(0).toUpperCase()+u.slice(1)};
+const normU=v=>String(v||"").trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/\s+/g,"");
 const DOMAIN="carniceros.app";
 const BODEGAS=[{id:"natabuela",name:"Natabuela"},{id:"ibarra",name:"Ibarra"}];
 const COLORS=["#d7263d","#f08a24","#e9b500","#8e44ad","#2a9d8f","#3a86ff","#ef476f","#6a994e","#9c6644","#5e60ce"];
@@ -443,19 +444,21 @@ const fmtDate=d=>d?new Date(d+"T00:00:00").toLocaleDateString("es-EC",{weekday:"
 function renderLogin(step){
   if(step==="pass"){
     app.innerHTML=`<div class="login"><form class="box" id="lf"><button type="button" class="link" data-a="loginback" style="justify-self:start">‹ Atrás</button>
-    <h1 style="margin:0">Bodeguero</h1><p class="lead" style="margin:0">Ingresa tu usuario y contraseña para registrar y editar.</p>
-    <label>Usuario<select id="lu">${USERS.map(u=>`<option value="${u}">${uname(u)}</option>`).join("")}</select></label>
-    <label>Contraseña<input id="lp" type="password" autocomplete="current-password" required></label>
+    <h1 style="margin:0">Entrar</h1><p class="lead" style="margin:0">Tu usuario es tu nombre y la contraseña tu número de cédula.</p>
+    <label>Usuario<input id="lu" name="username" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required placeholder="Ej. Kevin" value="${esc(store.get("cx_lastuser")||"")}"></label>
+    <label>Contraseña (cédula)<input id="lp" name="password" type="password" inputmode="numeric" autocomplete="current-password" required></label>
     <div class="err" id="le"></div><button class="btn red" type="submit">Entrar</button></form></div>`;
-    document.getElementById("lf").onsubmit=e=>{e.preventDefault();const u=document.getElementById("lu").value,p=document.getElementById("lp").value;
+    document.getElementById("lf").onsubmit=e=>{e.preventDefault();const u=normU(document.getElementById("lu").value),p=document.getElementById("lp").value.trim();
       const btn=e.target.querySelector("[type=submit]");btn.disabled=true;document.getElementById("le").textContent="";
       if(!auth){document.getElementById("le").textContent="La app aún no está conectada al servidor.";btn.disabled=false;return}
-      auth.signInWithEmailAndPassword(u+"@"+DOMAIN,p).then(()=>{S.session={role:"bodeguero",user:u};store.set("cx_session",S.session);render();setTimeout(registerPush,1500)}).catch(err=>{btn.disabled=false;document.getElementById("le").textContent=/network/.test(err.code||"")?"Sin conexión. Intenta de nuevo.":"Usuario o contraseña incorrectos."})};
+      if(!USERS.includes(u)){document.getElementById("le").textContent="Ese usuario no existe. Escribe tu nombre.";btn.disabled=false;return}
+      auth.signInWithEmailAndPassword(u+"@"+DOMAIN,p).then(()=>{store.set("cx_lastuser",uname(u));try{if(window.PasswordCredential)navigator.credentials.store(new PasswordCredential({id:uname(u),password:p,name:uname(u)})).catch(()=>{})}catch(e){}
+        S.session={role:"bodeguero",user:u};store.set("cx_session",S.session);render();setTimeout(registerPush,1500)}).catch(err=>{btn.disabled=false;document.getElementById("le").textContent=/network/.test(err.code||"")?"Sin conexión. Intenta de nuevo.":"Usuario o contraseña incorrectos."})};
     return;
   }
   app.innerHTML=`<div class="login"><div class="box"><div class="logo">${pig}</div>
   <h1 style="margin:6px 0 0">Bodegas<br>Carniceros</h1><p class="lead" style="margin:0">Natabuela · Ibarra</p>
-  <button class="role" data-a="asbod"><i style="background:var(--red)">${IC.congeladores}</i><div class="grow"><b>Bodeguero</b><div class="muted">Registra producto, insumos y pedidos</div></div><span class="muted">›</span></button>
+  <button class="role" data-a="asbod"><i style="background:var(--red)">${IC.congeladores}</i><div class="grow"><b>Bodeguero o administrador</b><div class="muted">Entra con tu nombre y cédula para registrar</div></div><span class="muted">›</span></button>
   <button class="role" data-a="asguest"><i style="background:var(--ice)">${IC.inicio}</i><div class="grow"><b>Invitado</b><div class="muted">Solo ver el estado de las bodegas</div></div><span class="muted">›</span></button></div></div>`;
 }
 
@@ -598,6 +601,7 @@ render();
   db=firebase.firestore();
   db.enablePersistence({synchronizeTabs:true}).catch(()=>{});
   auth.onAuthStateChanged(u=>{
+    if(u&&!USERS.includes((u.email||"").split("@")[0])){auth.signOut().catch(()=>{});S.session=null;store.set("cx_session",null);render();return}
     if(u){const name=(u.email||"").split("@")[0];if(!S.session||S.session.role!=="bodeguero"||S.session.user!==name){S.session={role:"bodeguero",user:name};store.set("cx_session",S.session)}}
     else if(S.session&&S.session.role==="bodeguero"){S.session=null;store.set("cx_session",null)}
     subTasks();
