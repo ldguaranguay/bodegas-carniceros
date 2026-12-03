@@ -58,6 +58,8 @@ header{position:sticky;top:0;z-index:5;background:var(--bar);backdrop-filter:sat
 .odone{margin-top:10px}.odone summary{cursor:pointer;padding:6px 2px}
 .chip.st-fz{background:color-mix(in srgb,var(--ice) 15%,transparent);color:var(--ice)}
 .chip.st-fr{background:color-mix(in srgb,var(--ok) 15%,transparent);color:var(--ok)}
+.chip.st-se{background:color-mix(in srgb,#2bb3c0 18%,transparent);color:light-dark(#11808b,#5fd3dd)}
+.tiny.se{color:light-dark(#11808b,#5fd3dd)}
 .chip.r{background:color-mix(in srgb,var(--red) 14%,transparent);color:var(--red)}
 .seg{display:grid;grid-template-columns:1fr 1fr;background:var(--fill);border-radius:10px;padding:2px;margin-bottom:10px}
 .seg button{padding:7px 0;border-radius:8px;font-size:14px;font-weight:600;color:var(--sub)}
@@ -140,6 +142,10 @@ input,select,textarea{font-size:16px;padding:12px 14px;border-radius:12px;border
 .empty{padding:28px 18px;text-align:center;color:var(--sub)}
 .upd{position:fixed;left:12px;right:12px;bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:40;max-width:620px;margin:0 auto;display:flex;gap:12px;align-items:center;background:var(--card);border-radius:16px;padding:14px 16px;box-shadow:0 10px 40px rgba(0,0,0,.25);animation:up .25s ease}
 .upd b{font-weight:700}
+.ptr{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 8px);z-index:15;width:38px;height:38px;margin-left:-19px;border-radius:50%;background:var(--card);box-shadow:0 4px 16px rgba(0,0,0,.18);display:grid;place-items:center;color:var(--red);opacity:0;transform:translateY(-60px);pointer-events:none}
+.ptr svg{width:22px;height:22px}.ptr.spin svg{animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+html,body{overscroll-behavior-y:contain}
 .toast{position:fixed;left:50%;bottom:calc(90px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:99px;font-size:14px;font-weight:600;z-index:30}
 .done{text-decoration:line-through;color:var(--sub)}
 .bar2{height:6px;border-radius:3px;background:var(--fill);overflow:hidden;margin-top:6px}
@@ -193,31 +199,35 @@ const app=document.getElementById("app"),sheetEl=document.getElementById("sheet"
 /* ---------- derived ---------- */
 const prodColor=p=>p.color||COLORS[0];
 const prodById=id=>S.data.products.find(p=>p.id===id);
-/* Unidades por estado. Lo ingresado "fresco" pasa solo a "congelado" a las 48 h.
-   Las salidas de fresco consumen primero las unidades frescas más antiguas. */
-const FREEZE_MS=2*864e5;
+/* Unidades por estado. Lo ingresado "fresco" está fresco el día que entra, semicongelado al día
+   siguiente y congelado desde el segundo día (días de calendario). Lo ingresado congelado ya cuenta como congelado.
+   Al sacar frescas o semicongeladas se consumen primero las más antiguas de ese estado. */
+const dayN=t=>{const d=new Date(t||0);return Math.round(new Date(d.getFullYear(),d.getMonth(),d.getDate()).getTime()/864e5)};
+const ageD=(at,t)=>dayN(t)-dayN(at);
+const dayStart=n=>{const d=new Date(n*864e5);return new Date(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate()).getTime()};
 function detail(fids){
   const set=new Set(fids),by={};
-  const mature=(x,t)=>{while(x.b.length&&x.b[0].at+FREEZE_MS<=t)x.fz+=x.b.shift().q};
+  const mature=(x,t)=>{while(x.b.length&&ageD(x.b[0].at,t)>=2)x.fz+=x.b.shift().q};
+  const take=(x,r,ok)=>{for(const b of x.b){if(r<=0)break;if(!ok(b))continue;const t=Math.min(r,b.q);b.q-=t;r-=t}x.b=x.b.filter(b=>b.q>0)};
   const ev=S.data.moves.filter(m=>set.has(m.freezer)).sort((a,b)=>(a.at||0)-(b.at||0));
-  for(const m of ev){const k=m.freezer+"|"+m.product;const x=by[k]||(by[k]={p:m.product,b:[],fz:0});mature(x,m.at||0);
-    const fresh=m.state==="fresco";
-    if(m.type!=="out"){if(fresh)x.b.push({at:m.at||0,q:m.qty});else x.fz+=m.qty}
-    else if(fresh){let r=m.qty;while(r>0&&x.b.length){const t=Math.min(r,x.b[0].q);x.b[0].q-=t;r-=t;if(!x.b[0].q)x.b.shift()}}
+  for(const m of ev){const k=m.freezer+"|"+m.product;const x=by[k]||(by[k]={p:m.product,b:[],fz:0});const t=m.at||0;mature(x,t);
+    if(m.type!=="out"){if(m.state==="fresco")x.b.push({at:t,q:m.qty});else x.fz+=m.qty}
+    else if(m.state==="fresco")take(x,m.qty,b=>ageD(b.at,t)===0);
+    else if(m.state==="semi")take(x,m.qty,b=>ageD(b.at,t)===1);
     else x.fz-=m.qty}
   const now=Date.now(),out={};
-  for(const x of Object.values(by)){mature(x,now);const o=out[x.p]||(out[x.p]={fresh:0,frozen:0,next:null});o.frozen+=Math.max(0,x.fz);
-    for(const b of x.b){o.fresh+=b.q;const t=b.at+FREEZE_MS;if(!o.next||t<o.next)o.next=t}}
+  for(const x of Object.values(by)){mature(x,now);const o=out[x.p]||(out[x.p]={fresh:0,semi:0,frozen:0,next:null});o.frozen+=Math.max(0,x.fz);
+    for(const b of x.b){const a=ageD(b.at,now);if(a===0)o.fresh+=b.q;else o.semi+=b.q;const nt=dayStart(dayN(now)+1);if(!o.next||nt<o.next)o.next=nt}}
   return out}
-const totals=d=>{const m={};for(const k in d)m[k]=d[k].fresh+d[k].frozen;return m};
+const totals=d=>{const m={};for(const k in d)m[k]=d[k].fresh+d[k].semi+d[k].frozen;return m};
 const fzIds=b=>S.data.freezers.filter(f=>f.bodega===b).map(f=>f.id);
 function stockOf(freezerId){return totals(detail([freezerId]))}
 function bodegaStock(b){return totals(detail(fzIds(b)))}
 const sumK=(d,k)=>Object.values(d).reduce((a,x)=>a+x[k],0);
 const U=n=>fmt(n)+" u.";
 function inTime(t){const h=Math.max(0,Math.ceil((t-Date.now())/36e5));return h>=24?`en ${Math.floor(h/24)} d ${h%24} h`:`en ${h} h`}
-function stateLine(x){if(!x||(!x.fresh&&!x.frozen))return"";const parts=[];if(x.frozen)parts.push(`❄ ${fmt(x.frozen)} congelada${x.frozen===1?"":"s"}`);if(x.fresh)parts.push(`${fmt(x.fresh)} fresca${x.fresh===1?"":"s"} · se congela${x.fresh===1?"":"n"} ${inTime(x.next)}`);return `<div class="muted">${parts.join(" · ")}</div>`}
-function stateChips(d){const fr=sumK(d,"fresh"),fz=sumK(d,"frozen");if(!fr&&!fz)return"";return `<div class="legend" style="margin-top:12px"><span class="chip st-fz">❄ ${fmt(fz)} congeladas</span>${fr?`<span class="chip st-fr">${fmt(fr)} frescas</span>`:""}</div>`}
+function stateLine(x){if(!x||(!x.fresh&&!x.semi&&!x.frozen))return"";const parts=[];if(x.frozen)parts.push(`❄ ${fmt(x.frozen)} congelada${x.frozen===1?"":"s"}`);if(x.semi)parts.push(`${fmt(x.semi)} semicongelada${x.semi===1?"":"s"} (mañana congelada${x.semi===1?"":"s"})`);if(x.fresh)parts.push(`${fmt(x.fresh)} fresca${x.fresh===1?"":"s"} (mañana semicongelada${x.fresh===1?"":"s"})`);return `<div class="muted">${parts.join(" · ")}</div>`}
+function stateChips(d){const fr=sumK(d,"fresh"),se=sumK(d,"semi"),fz=sumK(d,"frozen");if(!fr&&!se&&!fz)return"";return `<div class="legend" style="margin-top:12px"><span class="chip st-fz">❄ ${fmt(fz)} congeladas</span>${se?`<span class="chip st-se">${fmt(se)} semicongeladas</span>`:""}${fr?`<span class="chip st-fr">${fmt(fr)} frescas</span>`:""}</div>`}
 const sum=o=>Object.values(o).reduce((a,b)=>a+Math.max(0,b),0);
 function daysTo(d){const t=new Date();t.setHours(0,0,0,0);const x=new Date(d+"T00:00:00");return Math.round((x-t)/864e5)}
 function lowSupplies(){return S.data.supplies.filter(s=>typeof s.qty==="number"&&s.qty<=LOW)}
@@ -341,7 +351,7 @@ function viewHome(){
   const all={};for(const x of per)for(const k in x.st)all[k]=(all[k]||0)+x.st[k];const tot=sum(all);
   const nAlerts=lowSupplies().length+dueOrders().length;
   const recent=S.data.moves.slice().sort((a,b)=>(b.at||0)-(a.at||0)).slice(0,6);
-  const cell=(x,p)=>{const d=x.dd[p]||{fresh:0,frozen:0};const v=d.fresh+d.frozen;return `<td class="num">${v?fmt(v):'<span class="muted">0</span>'}${d.fresh?`<div class="tiny fr">${fmt(d.fresh)} fresc.</div>`:""}</td>`};
+  const cell=(x,p)=>{const d=x.dd[p]||{fresh:0,semi:0,frozen:0};const v=d.fresh+d.semi+d.frozen;return `<td class="num">${v?fmt(v):'<span class="muted">0</span>'}${d.semi?`<div class="tiny se">${fmt(d.semi)} semi.</div>`:""}${d.fresh?`<div class="tiny fr">${fmt(d.fresh)} fresc.</div>`:""}</td>`};
   return `<h1>Resumen</h1><p class="lead">${nAlerts?`${nAlerts} aviso${nAlerts===1?"":"s"} pendiente${nAlerts===1?"":"s"}`:"Todo en orden"} · ${fmt(tot)} unidades en las dos bodegas</p>
   ${homeTasks()}
   ${alertsHtml(true,false,true)}
@@ -362,7 +372,7 @@ function viewHome(){
   <div class="card list">${recent.map(m=>moveRow(m,true)).join("")||'<div class="empty">Todavía no hay movimientos.</div>'}</div>`;
 }
 function moveRow(m,withB){const p=prodById(m.product)||{name:"Producto",color:"#999"};const f=S.data.freezers.find(x=>x.id===m.freezer);const d=new Date(m.at||0);
-  return `<div><i class="dot" style="background:${esc(prodColor(p))}"></i><div class="grow">${esc(p.name)} <span class="chip ${m.state==="fresco"?"st-fr":"st-fz"}" style="font-size:11px;padding:2px 8px">${m.state==="fresco"?"fresco":"❄ congelado"}</span><div class="muted">${withB?esc(bname(m.bodega))+" · ":""}${esc(f?f.name:"")} · ${esc(m.by||"")} · ${d.toLocaleDateString("es-EC",{day:"numeric",month:"short"})} ${d.toLocaleTimeString("es-EC",{hour:"2-digit",minute:"2-digit"})}</div></div><span class="num" style="color:${m.type==="out"?"var(--sub)":"var(--ok)"}">${m.type==="out"?"−":"+"}${U(m.qty)}</span></div>`}
+  return `<div><i class="dot" style="background:${esc(prodColor(p))}"></i><div class="grow">${esc(p.name)} <span class="chip ${m.state==="fresco"?"st-fr":m.state==="semi"?"st-se":"st-fz"}" style="font-size:11px;padding:2px 8px">${m.state==="fresco"?"fresco":m.state==="semi"?"semicongelado":"❄ congelado"}</span><div class="muted">${withB?esc(bname(m.bodega))+" · ":""}${esc(f?f.name:"")} · ${esc(m.by||"")} · ${d.toLocaleDateString("es-EC",{day:"numeric",month:"short"})} ${d.toLocaleTimeString("es-EC",{hour:"2-digit",minute:"2-digit"})}</div></div><span class="num" style="color:${m.type==="out"?"var(--sub)":"var(--ok)"}">${m.type==="out"?"−":"+"}${U(m.qty)}</span></div>`}
 function chest(stock,h){const tot=sum(stock);const cap=Math.max(tot,1)*1;const ps=S.data.products.filter(p=>stock[p.id]>0);const full=Math.min(1,tot/150);
   return `<div class="chest" style="${h?`height:${h}px`:""}">${ps.map(p=>`<div style="height:${stock[p.id]/cap*full*86}%;background:${esc(prodColor(p))}"></div>`).join("")}</div>`}
 function viewFreezers(){
@@ -550,18 +560,19 @@ const need=()=>{if(!db)throw new Error("Sin conexión a la base de datos.")};
 
 function sheetMove(type){
   const f=S.data.freezers.find(x=>x.id===S.freezer);let pick=S.data.products[0]&&S.data.products[0].id;let state=null;const dd=detail([f.id]);
-  const avail=(p,st)=>{const x=dd[p]||{fresh:0,frozen:0};return st==="fresco"?x.fresh:x.frozen};
-  const stPills=()=>["congelado","fresco"].map(k=>`<button type="button" data-s="${k}" aria-pressed="${state===k}">${k==="congelado"?"❄ Congelado":"Fresco"}${type==="out"&&pick?` · ${fmt(avail(pick,k))}`:""}</button>`).join("");
+  const avail=(p,st)=>{const x=dd[p]||{fresh:0,semi:0,frozen:0};return st==="fresco"?x.fresh:st==="semi"?x.semi:x.frozen};
+  const SL={congelado:"❄ Congelado",semi:"Semicongelado",fresco:"Fresco"};
+  const stPills=()=>(type==="out"?["congelado","semi","fresco"]:["congelado","fresco"]).map(k=>`<button type="button" data-s="${k}" aria-pressed="${state===k}">${SL[k]}${type==="out"&&pick?` · ${fmt(avail(pick,k))}`:""}</button>`).join("");
   openSheet(`<h3>${type==="in"?"Ingresar a":"Sacar de"} ${esc(f.name)}</h3>
-  <label>Producto</label><div class="pills" id="pp">${S.data.products.map(p=>`<button type="button" data-p="${esc(p.id)}" aria-pressed="${p.id===pick}"><i class="dot" style="background:${esc(prodColor(p))}"></i>${esc(p.name)}${type==="out"?` · ${fmt(avail(p.id,"congelado")+avail(p.id,"fresco"))}`:""}</button>`).join("")}
+  <label>Producto</label><div class="pills" id="pp">${S.data.products.map(p=>`<button type="button" data-p="${esc(p.id)}" aria-pressed="${p.id===pick}"><i class="dot" style="background:${esc(prodColor(p))}"></i>${esc(p.name)}${type==="out"?` · ${fmt(avail(p.id,"congelado")+avail(p.id,"semi")+avail(p.id,"fresco"))}`:""}</button>`).join("")}
   <button type="button" data-newp="1">＋ Otro tipo</button></div>
   <label>Estado <span style="color:var(--red)">*</span></label><div class="pills" id="ps">${stPills()}</div>
-  <p class="muted" id="sh" style="margin:-4px 0 0">${type==="in"?"Obligatorio. Las frescas pasan solas a congeladas en 2 días.":"Obligatorio: elige de qué unidades sacas."}</p>
+  <p class="muted" id="sh" style="margin:-4px 0 0">${type==="in"?"Obligatorio. Las frescas pasan a semicongeladas al día siguiente y a congeladas al segundo día.":"Obligatorio: elige de qué unidades sacas."}</p>
   <label>Cantidad (unidades)<input id="mq" type="number" inputmode="numeric" step="1" min="1" required placeholder="0"></label>
   <label>Nota (opcional)<input id="mn" maxlength="120" placeholder="Lote, proveedor…"></label>`,
-  async fm=>{need();const q=parseInt(fm.querySelector("#mq").value,10);if(!pick)throw new Error("Elige un producto.");if(!state)throw new Error("Elige si son unidades frescas o congeladas.");if(!(q>0))throw new Error("Ingresa una cantidad de unidades válida.");
-    if(type==="out"){const a=avail(pick,state);if(q>a)throw new Error(`Solo hay ${U(a)} ${state==="fresco"?"frescas":"congeladas"} de ese producto.`)}
-    await db.collection("moves").add({freezer:f.id,bodega:f.bodega,product:pick,qty:q,unit:"u",state,type,note:fm.querySelector("#mn").value.trim(),by:S.session.user,at:Date.now()});toast(type==="in"?`Ingreso registrado (${state})`:"Salida registrada")},
+  async fm=>{need();const q=parseInt(fm.querySelector("#mq").value,10);if(!pick)throw new Error("Elige un producto.");if(!state)throw new Error("Elige el estado de las unidades.");if(!(q>0))throw new Error("Ingresa una cantidad de unidades válida.");
+    if(type==="out"){const a=avail(pick,state);if(q>a)throw new Error(`Solo hay ${U(a)} ${state==="fresco"?"frescas":state==="semi"?"semicongeladas":"congeladas"} de ese producto.`)}
+    await db.collection("moves").add({freezer:f.id,bodega:f.bodega,product:pick,qty:q,unit:"u",state,type,note:fm.querySelector("#mn").value.trim(),by:S.session.user,at:Date.now()});toast(type==="in"?`Ingreso registrado (${state})`:`Salida registrada (${SL[state].replace("❄ ","").toLowerCase()})`)},
   fm=>{fm.querySelector("#pp").onclick=e=>{const b=e.target.closest("button");if(!b)return;if(b.dataset.newp){closeSheet();sheetProduct(()=>sheetMove(type));return}pick=b.dataset.p;fm.querySelectorAll("#pp [data-p]").forEach(x=>x.setAttribute("aria-pressed",x.dataset.p===pick));fm.querySelector("#ps").innerHTML=stPills()};
     fm.querySelector("#ps").onclick=e=>{const b=e.target.closest("button");if(!b)return;state=b.dataset.s;fm.querySelector("#ps").innerHTML=stPills()}});
 }
@@ -663,6 +674,24 @@ document.addEventListener("click",async e=>{
   }catch(err){toast(errMsg(err))}finally{sqBusy=false}
 });
 
+/* jalar hacia abajo para actualizar */
+{const ind=document.createElement("div");ind.className="ptr";ind.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v5h-5"/></svg>';document.body.appendChild(ind);
+ let y0=null,dy=0,busy=false;const MAX=110,TRIG=75;
+ const set=(d,anim)=>{const k=Math.min(d,MAX);ind.style.transition=anim?"transform .2s,opacity .2s":"none";ind.style.transform=`translateY(${k-60}px) rotate(${k*3}deg)`;ind.style.opacity=String(Math.min(1,k/TRIG))};
+ document.addEventListener("touchstart",e=>{if(busy||sheetEl.innerHTML||!S.session||window.scrollY>0||e.touches.length>1||e.target.closest("[data-swipe],input,textarea,select"))return;y0=e.touches[0].clientY;dy=0},{passive:true});
+ document.addEventListener("touchmove",e=>{if(y0===null)return;dy=(e.touches[0].clientY-y0)*.55;if(dy<=0||window.scrollY>0){if(dy<-5)y0=null;set(0);return}if(e.cancelable)e.preventDefault();set(dy)},{passive:false});
+ document.addEventListener("touchend",async()=>{if(y0===null)return;y0=null;if(dy<TRIG){set(0,true);return}
+   busy=true;set(TRIG,true);ind.classList.add("spin");
+   try{await refreshAll()}catch(e){}
+   ind.classList.remove("spin");set(0,true);busy=false});}
+async function refreshAll(){
+  if(!db)return;const names=["freezers","products","supplies","orders","moves"];if(isStaff()&&auth&&auth.currentUser)names.push("tasks");
+  const t=setTimeout(()=>toast("Sin conexión: mostrando lo último guardado"),6000);
+  try{const snaps=await Promise.all(names.map(n=>db.collection(n).get({source:"server"})));
+    snaps.forEach((sn,i)=>{S.data[names[i]]=sn.docs.map(d=>({id:d.id,...d.data()}))});S.data.products.sort((a,b)=>(a.order||0)-(b.order||0));
+    S.offline=false;clearTimeout(t);render();toast("Actualizado")}
+  catch(e){clearTimeout(t);toast("Sin conexión: mostrando lo último guardado")}
+  navigator.serviceWorker&&navigator.serviceWorker.getRegistration().then(r=>r&&r.update()).catch(()=>{})}
 /* sin zoom con pellizco ni doble toque (iOS ignora user-scalable) */
 for(const ev of ["gesturestart","gesturechange","gestureend"])document.addEventListener(ev,e=>e.preventDefault(),{passive:false});
 document.addEventListener("touchmove",e=>{if(e.touches&&e.touches.length>1)e.preventDefault()},{passive:false});
