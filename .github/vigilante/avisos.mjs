@@ -54,12 +54,12 @@ for (const o of orders) {
   const kNew = `n:${o.id}`; keep.add(kNew);
   if (n <= 2) {
     const when = n < 0 ? `Venció hace ${-n} día${n === -1 ? "" : "s"}` : n === 0 ? "Es hoy" : n === 1 ? "Es mañana" : "En 2 días";
-    const a = { tag: `o:${o.id}`, title: `Pedido: ${o.title}`, body: `${when} (${fmtDate(o.due)})${where(o.bodega)}` };
+    const a = { tag: `o:${o.id}`, title: `Pedido: ${o.title}`, body: `${when} (${fmtDate(o.due)})${o.dest ? " · " + o.dest : ""}` };
     pending.push(a);
     const k = `o:${o.id}:${o.due}:${Math.max(n, -1)}`; keep.add(k);
     if (!seen[k]) { changes.push({ ...a, key: k }); seen[kNew] = seen[kNew] || Date.now(); continue; }
   }
-  if (!seen[kNew]) changes.push({ key: kNew, tag: `o:${o.id}`, title: `Nuevo pedido: ${o.title}`, body: `Para el ${fmtDate(o.due)}${where(o.bodega)}` });
+  if (!seen[kNew]) changes.push({ key: kNew, tag: `o:${o.id}`, title: `Nuevo pedido: ${o.title}`, body: `Para el ${fmtDate(o.due)}${o.dest ? " · " + o.dest : ""}` });
 }
 
 // Tareas: la tarea nueva le llega solo al bodeguero asignado; la tarea terminada, al administrador.
