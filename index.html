@@ -370,7 +370,7 @@ function viewFreezer(){
 function viewSupplies(){
   const list=S.data.supplies.filter(s=>s.bodega===S.bodega).sort((a,b)=>(a.order||0)-(b.order||0)||a.name.localeCompare(b.name));
   return `<h1>Insumos</h1><p class="lead">Material de empaque y limpieza de ${esc(bname(S.bodega))}. Aviso cuando quedan ${LOW} o menos.</p>
-  ${alertsHtml(false).includes("alert r")?`<div class="alerts">${lowSupplies().filter(s=>s.bodega===S.bodega).map(s=>`<div class="alert r"><i>!</i><div><b>Reponer ${esc(s.name)}</b><span class="muted">quedan ${fmt(s.qty)}</span></div></div>`).join("")}</div>`:""}
+  ${alertsHtml(false).includes("alert r")?`<div class="alerts">${lowSupplies().filter(s=>s.bodega===S.bodega).map(s=>`<div class="alert r"><i>!</i><div class="grow"><b>Reponer ${esc(s.name)}</b><span class="muted">quedan ${fmt(s.qty)}</span></div>${isAdmin()&&!S.readonly?`<button class="btn sm ghost" style="white-space:nowrap" data-a="ping" data-kind="s" data-id="${esc(s.id)}">🔔 Reenviar</button>`:""}</div>`).join("")}</div>`:""}
   <h2>Existencias</h2>
   <div class="card list">${list.map(s=>{const low=typeof s.qty==="number"&&s.qty<=LOW;const q=typeof s.qty==="number"?fmt(s.qty):"—";
     return `<div><div class="grow"><div class="${low?"lowq":""}" style="font-weight:${low?700:400}">${esc(s.name)}</div><div class="muted">${typeof s.qty!=="number"?"Sin contar":low?"Bajo, hay que reponer":esc(s.unit||"unidades")}</div></div>
