@@ -31,6 +31,15 @@ service cloud.firestore {
       allow create: if isBodeguero() && request.resource.data.img is string && request.resource.data.img.size() < 900000;
       allow update, delete: if false;
     }
+    // Reenvío de notificaciones (botón 🔔 de los administradores).
+    match /pings/{id} {
+      allow read: if true;
+      allow create: if isAdmin()
+        && request.resource.data.keys().hasOnly(['kind', 'ref', 'title', 'body', 'to', 'by', 'at', 'sent'])
+        && request.resource.data.sent == false
+        && request.resource.data.title is string && request.resource.data.title.size() < 150
+        && request.resource.data.body is string && request.resource.data.body.size() < 300;
+    }
     // Teléfonos suscritos a avisos: cualquiera registra el suyo, nadie los puede leer.
     match /tokens/{token} {
       allow create, update: if request.resource.data.keys().hasOnly(['token', 'role', 'user', 'at', 'ua'])

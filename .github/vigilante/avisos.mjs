@@ -29,6 +29,7 @@ const where = b => b ? " · " + (BODEGAS[b] || b) : "";
 const [supSnap, ordSnap, tokSnap, stateDoc, taskSnap] = await Promise.all([
   db.collection("supplies").get(), db.collection("orders").get(), db.collection("tokens").get(), db.doc("notif/state").get(), db.collection("tasks").get()
 ]);
+const pingSnap = await db.collection("pings").where("sent", "==", false).get();
 const state = stateDoc.exists ? stateDoc.data() : {};
 const seen = state.seen || {};
 const first = !state.v2;
@@ -79,6 +80,9 @@ for (const d of taskSnap.docs) {
 let toSend = MODE === "recordatorio" ? pending.map(a => ({ ...a, title: "Recordatorio · " + a.title })) : changes;
 if (first && MODE === "cambios") { console.log("Primera ejecución: se registran los avisos actuales sin enviarlos."); toSend = []; }
 for (const c of changes) seen[c.key] = Date.now();
+// Reenvíos pedidos por un administrador (botón 🔔): se mandan siempre, una sola vez cada uno.
+const pings = pingSnap.docs.filter(d => Date.now() - (d.data().at || 0) < 864e5);
+for (const d of pings) { const x = d.data(); toSend.push({ tag: `p:${x.kind}:${x.ref}`, to: x.to || "", title: x.title, body: x.body }); }
 
 const tokens = tokSnap.docs.map(d => d.id);
 const tokUser = Object.fromEntries(tokSnap.docs.map(d => [d.id, d.data().user || ""]));
@@ -105,6 +109,7 @@ for (const a of toSend) {
     console.log(`"${a.title}"${a.to ? " → " + a.to : ""}: ${res.successCount} enviados, ${res.failureCount} fallidos`);
   }
 }
+for (const d of pingSnap.docs) await d.ref.update({ sent: true, sentAt: Date.now() });
 for (const t of dead) await db.collection("tokens").doc(t).delete();
 if (dead.size) console.log(`Teléfonos dados de baja: ${dead.size}`);
 

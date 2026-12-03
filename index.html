@@ -262,12 +262,23 @@ function alertsHtml(all,noOrders,swipe){
       ${hd.map(o=>{const d=daysTo(o.due);const when=d<0?`venció hace ${-d} día${d===-1?"":"s"}`:d===0?"es hoy":d===1?"es mañana":"en 2 días";return `<div class="alert a" data-a="goalert" data-kind="o" data-id="${esc(o.id)}" data-b="${esc(o.bodega||"")}" style="cursor:pointer;opacity:.85"><i>⏰</i><div class="grow"><b>${esc(o.title)}</b><span class="muted">Pedido ${when}${o.bodega?" · "+esc(bname(o.bodega)):""}</span></div><button class="link" style="font-size:14px" data-a="undismiss" data-k="${esc(alertKey.o(o))}">Mostrar</button></div>`}).join("")}</div></details>`}
   if(!lows.length&&!dues.length)return hid;
   const attrs=(k,kind,x)=>swipe?` data-swipe="${esc(k)}" data-a="goalert" data-kind="${kind}" data-id="${esc(x.id)}" data-b="${esc(x.bodega||"")}"`:"";
-  const x=k=>swipe?`<button class="ax" data-a="dismiss" data-k="${esc(k)}" aria-label="Quitar aviso">✕</button>`:"";
-  return `<div class="alerts">${lows.map(s=>{const k=alertKey.s(s);return `<div class="alert r"${attrs(k,"s",s)}><i>!</i><div class="grow"><b>Reponer ${esc(s.name)}</b><span class="muted">${esc(bname(s.bodega))} · quedan ${fmt(s.qty)}</span></div>${x(k)}</div>`}).join("")}
-  ${dues.map(o=>{const k=alertKey.o(o);const d=daysTo(o.due);const when=d<0?`venció hace ${-d} día${d===-1?"":"s"}`:d===0?"es hoy":d===1?"es mañana":"en 2 días";return `<div class="alert a"${attrs(k,"o",o)}><i>⏰</i><div class="grow"><b>${esc(o.title)}</b><span class="muted">Pedido ${when}${o.bodega?" · "+esc(bname(o.bodega)):""}</span></div>${x(k)}</div>`}).join("")}</div>
+  const x=(k,kind,id)=>swipe?`${isAdmin()&&!S.readonly?`<button class="ax" data-a="ping" data-kind="${kind}" data-id="${esc(id)}" aria-label="Reenviar notificación" title="Reenviar notificación">🔔</button>`:""}<button class="ax" data-a="dismiss" data-k="${esc(k)}" aria-label="Quitar aviso">✕</button>`:"";
+  return `<div class="alerts">${lows.map(s=>{const k=alertKey.s(s);return `<div class="alert r"${attrs(k,"s",s)}><i>!</i><div class="grow"><b>Reponer ${esc(s.name)}</b><span class="muted">${esc(bname(s.bodega))} · quedan ${fmt(s.qty)}</span></div>${x(k,"s",s.id)}</div>`}).join("")}
+  ${dues.map(o=>{const k=alertKey.o(o);const d=daysTo(o.due);const when=d<0?`venció hace ${-d} día${d===-1?"":"s"}`:d===0?"es hoy":d===1?"es mañana":"en 2 días";return `<div class="alert a"${attrs(k,"o",o)}><i>⏰</i><div class="grow"><b>${esc(o.title)}</b><span class="muted">Pedido ${when}${o.bodega?" · "+esc(bname(o.bodega)):""}</span></div>${x(k,"o",o.id)}</div>`}).join("")}</div>
   ${swipe?'<p class="muted hint">Desliza un aviso a la izquierda para quitarlo · tócalo para resolverlo</p>':""}${hid}`;
 }
 window.__hidOpen=v=>{S.hidOpen=v};
+/* reenviar notificación (solo administradores): se guarda en "pings"; los teléfonos abiertos la muestran al instante y el vigilante la manda como push */
+function pingData(kind,id){
+  if(kind==="s"){const x=S.data.supplies.find(z=>z.id===id);if(!x)return null;return {title:"Reponer "+x.name,body:`${bname(x.bodega)}: quedan ${fmt(x.qty)}. Hay que reponer.`,to:""}}
+  if(kind==="o"){const x=S.data.orders.find(z=>z.id===id);if(!x)return null;const d=daysTo(x.due);const when=d<0?`Venció hace ${-d} día${d===-1?"":"s"}`:d===0?"Es hoy":d===1?"Es mañana":`En ${d} días`;return {title:"Pedido: "+x.title,body:`${when} (${fmtDate(x.due)})${x.bodega?" · "+bname(x.bodega):""}`,to:""}}
+  if(kind==="t"){const x=S.data.tasks.find(z=>z.id===id);if(!x)return null;return {title:"Tarea: "+x.title,body:(x.due?`Para el ${fmtDate(x.due)}. `:"")+"Termínala con una foto en la app.",to:x.assignee}}
+  return null}
+const lastPing={};
+async function sendPing(kind,id){
+  const k=kind+":"+id;if(lastPing[k]&&Date.now()-lastPing[k]<15000){toast("Ya se envió hace un momento");return}
+  const d=pingData(kind,id);if(!d||!db)return;
+  try{await db.collection("pings").add({kind,ref:id,title:d.title.slice(0,140),body:d.body.slice(0,280),to:d.to,by:S.session.user,at:Date.now(),sent:false});lastPing[k]=Date.now();toast(d.to?"Notificación reenviada a "+uname(d.to):"Notificación reenviada a todos")}catch(e){toast(errMsg(e))}}
 function dismissAlert(k){dismissed.add(k);store.set("cx_dismissed",[...dismissed].slice(-300));render()}
 /* deslizar para quitar */
 {let st=null;
@@ -444,10 +455,12 @@ function sheetTaskInfo(t){
   ${t.status==="hecha"?`<div><div class="grow"><div class="muted">Terminada</div>${dtf(t.doneAt)} por ${esc(uname(t.doneBy))}${t.note?`<div style="margin-top:4px">“${esc(t.note)}”</div>`:""}</div></div>`:""}
   ${t.status==="eliminada"?`<div><div class="grow"><div class="muted">Eliminada</div>${dtf(t.deletedAt)} por ${esc(uname(t.deletedBy))}</div></div>`:""}</div>
   ${t.hasPhoto?`<img class="photo-full" id="tph" alt="Foto de la tarea terminada">`:""}
+  ${isAdmin()&&pend&&!S.readonly?`<button type="button" class="btn ghost" data-pingt="1">🔔 Reenviar notificación a ${esc(uname(t.assignee))}</button>`:""}
   ${isAdmin()&&pend&&!S.readonly?`<button type="button" class="link" style="color:var(--red);justify-self:start" data-delt="1">Eliminar tarea</button><p class="muted" style="margin:-6px 0 0">Desaparece de las pendientes y queda en el registro.</p>`:""}`,
   async()=>{},
   fm=>{const sb=fm.querySelector("[type=submit]");if(t.assignee===S.session.user&&pend&&!S.readonly){sb.textContent="📷 Terminar con foto";sb.type="button";sb.onclick=()=>{closeSheet();sheetFinish(t)}}else{sb.textContent="Listo";fm.querySelector("[data-a=closesheet].btn").remove()}
     const ph=fm.querySelector("#tph");if(ph)getPhoto(t.id).then(v=>{if(v)ph.src=v}).catch(()=>{});
+    const pg=fm.querySelector("[data-pingt]");if(pg)pg.onclick=()=>sendPing("t",t.id);
     const d=fm.querySelector("[data-delt]");if(d)d.onclick=async()=>{if(!d.dataset.sure){d.dataset.sure="1";d.textContent="Toca otra vez para eliminar";return}
       try{await db.doc("tasks/"+t.id).update({status:"eliminada",deletedAt:Date.now(),deletedBy:S.session.user});closeSheet();toast("Tarea eliminada · queda en el registro")}catch(e){toast(errMsg(e))}}});
 }
@@ -552,12 +565,13 @@ function sheetOrder(o){
   <div class="row"><label>Fecha de entrega<input id="od" type="date" required value="${o?esc(o.due):def}"></label><label>Bodega<select id="ob"><option value="">Ambas</option>${BODEGAS.map(b=>`<option value="${b.id}" ${b.id===bsel?"selected":""}>${b.name}</option>`).join("")}</select></label></div>
   <label>Nota (opcional)<input id="on" maxlength="120" placeholder="Proveedor, teléfono…" value="${o?esc(o.note||""):""}"></label>
   ${o?`<label style="flex-direction:row;display:flex;align-items:center;gap:10px;color:var(--ink)"><input id="odn" type="checkbox" style="width:22px;height:22px" ${o.done?"checked":""}> Entregado</label>
+  ${isAdmin()&&!o.done?`<button type="button" class="btn ghost" data-pingo="1">🔔 Reenviar notificación a todos</button>`:""}
   <button type="button" class="link" style="color:var(--red);justify-self:start" data-delo="1">Eliminar pedido</button>`:""}`,
   async fm=>{need();const title=fm.querySelector("#ot").value.trim(),due=fm.querySelector("#od").value;if(!title||!due)throw new Error("Completa el pedido y la fecha.");
     const data={title,due,bodega:fm.querySelector("#ob").value,note:fm.querySelector("#on").value.trim()};
     if(o){data.done=fm.querySelector("#odn").checked;await db.doc("orders/"+o.id).update(data);toast("Pedido actualizado")}
     else{await db.collection("orders").add({...data,done:false,by:S.session.user,at:Date.now()});toast("Pedido guardado")}},
-  fm=>{const d=fm.querySelector("[data-delo]");if(d)d.onclick=async()=>{if(d.dataset.sure){try{await db.doc("orders/"+o.id).delete();closeSheet();toast("Pedido eliminado")}catch(e){toast(errMsg(e))}}else{d.dataset.sure="1";d.textContent="Toca otra vez para confirmar"}}});
+  fm=>{const pg=fm.querySelector("[data-pingo]");if(pg)pg.onclick=()=>sendPing("o",o.id);const d=fm.querySelector("[data-delo]");if(d)d.onclick=async()=>{if(d.dataset.sure){try{await db.doc("orders/"+o.id).delete();closeSheet();toast("Pedido eliminado")}catch(e){toast(errMsg(e))}}else{d.dataset.sure="1";d.textContent="Toca otra vez para confirmar"}}});
 }
 
 /* ---------- actions ---------- */
@@ -579,6 +593,7 @@ document.addEventListener("click",async e=>{
   if(a==="openfz"){S.freezer=id;window.scrollTo(0,0);return render()}
   if(a==="back"){S.freezer=null;return render()}
   if(a==="histall"){S.histAll=!S.histAll;return render()}
+  if(a==="ping"){e.stopPropagation();if(isAdmin()&&!S.readonly)sendPing(el.dataset.kind,id);return}
   if(a==="opentask"){if(e.target.closest("[data-a=finishtask]"))return;const t=S.data.tasks.find(x=>x.id===id);return t&&sheetTaskInfo(t)}
   if(a==="finishtask"){const t=S.data.tasks.find(x=>x.id===id);if(t&&!S.readonly)sheetFinish(t);return}
   if(a==="newtask"){if(isAdmin()&&!S.readonly)sheetTask();return}
@@ -630,6 +645,11 @@ render();
     if(!isStaff()||!auth.currentUser){S.data.tasks=[];return}
     unsubT=db.collection("tasks").onSnapshot(snap=>{S.data.tasks=snap.docs.map(d=>({id:d.id,...d.data()}));if(sheetEl.innerHTML)return;sched()},err=>console.warn("tasks",err));
   }
+  const pingStart=Date.now(),pingSeen=new Set();
+  db.collection("pings").where("at",">",pingStart-5000).onSnapshot(snap=>{
+    for(const ch of snap.docChanges()){if(ch.type!=="added")continue;const p=ch.doc.data();if(pingSeen.has(ch.doc.id))continue;pingSeen.add(ch.doc.id);
+      if(p.at<pingStart||!S.session)continue;if(p.to&&p.to!==S.session.user)continue;if(p.by===S.session.user)continue;
+      showLocal(p.title,p.body,"p:"+p.kind+":"+p.ref)}},()=>{});
   const names=["freezers","products","supplies","orders","moves"];const got=new Set();
   const timer=setTimeout(()=>{if(got.size<names.length){S.offline=true;S.loaded=true;render()}},10000);
   let raf=0;const sched=()=>{if(raf)return;raf=requestAnimationFrame(()=>{raf=0;render();notifyCheck()})};
@@ -648,6 +668,9 @@ render();
 
 setInterval(()=>{if(S.session&&S.loaded&&!sheetEl.innerHTML)render()},60000);
 
+function showLocal(t,b,tag){
+  if(!("Notification" in window)||Notification.permission!=="granted"){toast(t);return}
+  (navigator.serviceWorker?navigator.serviceWorker.ready.then(r=>r.showNotification(t,{body:b,icon:"icons/icon-192.png",badge:"icons/icon-192.png",tag,renotify:true})):Promise.reject()).catch(()=>{try{new Notification(t,{body:b})}catch(e){}})}
 /* ---------- avisos del sistema (mientras la app esté abierta o en segundo plano) ---------- */
 const seen=new Set(store.get("cx_seen")||[]);
 function notifyCheck(){
