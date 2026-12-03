@@ -1,10 +1,21 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{db}/documents {
-    match /{document=**} {
-      allow read: if true;
-      allow write: if request.auth != null
+    function isBodeguero() {
+      return request.auth != null
         && request.auth.token.email.matches('bodeguero[1-5]@carniceros[.]app');
     }
+    // Datos de la bodega: todos leen, solo bodegueros escriben.
+    match /{col}/{id} {
+      allow read: if col in ['freezers', 'products', 'supplies', 'orders', 'moves'];
+      allow write: if isBodeguero() && col in ['freezers', 'products', 'supplies', 'orders', 'moves'];
+    }
+    // Teléfonos suscritos a avisos: cualquiera registra el suyo, nadie los puede leer.
+    match /tokens/{token} {
+      allow create, update: if request.resource.data.keys().hasOnly(['token', 'role', 'user', 'at', 'ua'])
+        && request.resource.data.token == token
+        && token.size() < 500;
+    }
+    // notif/* lo usa solo el vigilante (Admin SDK); sin acceso desde la app.
   }
 }

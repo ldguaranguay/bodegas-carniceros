@@ -1,9 +1,17 @@
 // Service worker: siempre intenta la versión más nueva de la red y usa la copia guardada solo sin conexión.
 // Cambia VERSION en cada publicación para que todos los teléfonos se actualicen solos.
-const VERSION = "2026-12-03-3";
+const VERSION = "2026-12-03-4";
 const CACHE = "bodegas-" + VERSION;
+
+// Notificaciones push de Firebase Cloud Messaging (llegan con la app cerrada).
+// Los mensajes traen "webpush.notification", así que el SDK los muestra solo.
+try {
+  importScripts("vendor/firebase-app-compat.js", "vendor/firebase-messaging-compat.js", "config.js");
+  firebase.initializeApp(self.FIREBASE_CONFIG);
+  firebase.messaging();
+} catch (e) {}
 const CORE = ["./", "index.html", "config.js", "manifest.webmanifest",
-  "vendor/firebase-app-compat.js", "vendor/firebase-auth-compat.js", "vendor/firebase-firestore-compat.js",
+  "vendor/firebase-app-compat.js", "vendor/firebase-auth-compat.js", "vendor/firebase-firestore-compat.js", "vendor/firebase-messaging-compat.js",
   "icons/icon-192.png", "icons/icon-512.png", "icons/apple-touch-icon.png"];
 
 self.addEventListener("install", e => {

@@ -32,6 +32,19 @@ header{position:sticky;top:0;z-index:5;background:var(--bar);backdrop-filter:sat
 .hrow{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-block:10px 8px}
 .who{font-size:14px;color:var(--sub);display:flex;align-items:center;gap:8px}
 .chip{font-size:13px;font-weight:600;padding:4px 10px;border-radius:99px;background:var(--fill);white-space:nowrap}
+.bgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:12px}
+.bcard{background:var(--card);border-radius:18px;padding:16px;text-align:left;display:grid;gap:6px;transition:transform .15s}
+.bcard:active{transform:scale(.98)}
+.bhead{display:flex;justify-content:space-between;align-items:baseline;font-size:18px}
+.bstats{display:grid;gap:2px;margin-top:8px;font-size:14px;color:var(--sub)}
+.scroll{overflow-x:auto}
+.tbl{width:100%;border-collapse:collapse;font-size:15px}
+.tbl th{font-size:13px;color:var(--sub);font-weight:600;text-align:left;padding:12px 14px 8px;border-bottom:.5px solid var(--line);white-space:nowrap}
+.tbl td{padding:11px 14px;border-top:.5px solid var(--line);vertical-align:top}
+.tbl tbody tr:first-child td{border-top:0}
+.tbl .num{text-align:right}
+.tbl tfoot td{font-weight:700;border-top:1px solid var(--line)}
+.tiny{font-size:12px;font-weight:500}.tiny.fr{color:var(--ok)}
 .chip.st-fz{background:color-mix(in srgb,var(--ice) 15%,transparent);color:var(--ice)}
 .chip.st-fr{background:color-mix(in srgb,var(--ok) 15%,transparent);color:var(--ok)}
 .chip.r{background:color-mix(in srgb,var(--red) 14%,transparent);color:var(--red)}
@@ -119,6 +132,7 @@ input,select,textarea{font-size:16px;padding:12px 14px;border-radius:12px;border
 <script src="vendor/firebase-app-compat.js"></script>
 <script src="vendor/firebase-auth-compat.js"></script>
 <script src="vendor/firebase-firestore-compat.js"></script>
+<script src="vendor/firebase-messaging-compat.js"></script>
 <script src="config.js"></script>
 
 <script>
@@ -210,22 +224,38 @@ function stackHtml(stock){
   return `<div class="stack">${ps.map(p=>`<div style="width:${stock[p.id]/tot*100}%;background:${esc(prodColor(p))}"></div>`).join("")}</div>
   <div class="legend">${ps.map(p=>`<span><i class="dot" style="background:${esc(prodColor(p))}"></i>${esc(p.name)} ${U(stock[p.id])}</span>`).join("")}</div>`;
 }
-function viewHome(){
-  const dd=detail(fzIds(S.bodega)),st=totals(dd),tot=sum(st);
-  const fz=S.data.freezers.filter(f=>f.bodega===S.bodega);
-  const recent=S.data.moves.filter(m=>m.bodega===S.bodega).sort((a,b)=>(b.at||0)-(a.at||0)).slice(0,6);
-  return `<h1>${esc(bname(S.bodega))}</h1><p class="lead">${fz.length} congelador${fz.length===1?"":"es"} · ${S.data.supplies.filter(s=>s.bodega===S.bodega).length} insumos controlados</p>
-  ${alertsHtml(false)}
-  ${("Notification" in window)&&Notification.permission==="default"?`<div class="card list" style="margin-top:14px"><div><div class="grow"><b>Avisos en este teléfono</b><div class="muted">Recibe una notificación cuando falten insumos o se acerque un pedido.</div></div><button class="btn sm" onclick="enableNotifs()">Activar</button></div></div>`:""}
-  <h2>En congeladores</h2>
-  <div class="card" style="padding:18px"><div class="big">${fmt(tot)}<span>unidades</span></div>${stackHtml(st)}${stateChips(dd)}${!tot?'<p class="muted" style="margin:10px 0 0">Aún no hay carne registrada en esta bodega.</p>':""}</div>
-  <h2>Por producto</h2>
-  <div class="card list">${S.data.products.map(p=>{const v=Math.max(0,st[p.id]||0);return `<div><i class="dot" style="background:${esc(prodColor(p))}"></i><div class="grow">${esc(p.name)}${stateLine(dd[p.id])}<div class="bar2"><div style="width:${tot?v/tot*100:0}%;background:${esc(prodColor(p))}"></div></div></div><span class="num">${U(v)}</span></div>`}).join("")||'<div class="empty">Sin productos</div>'}</div>
-  <h2>Últimos movimientos</h2>
-  <div class="card list">${recent.map(moveRow).join("")||'<div class="empty">Todavía no hay movimientos.</div>'}</div>`;
+function notifCard(){
+  if(isIOS&&!standalone)return `<div class="card list" style="margin-top:14px"><div><div class="grow"><b>Recibe avisos en tu iPhone</b><div class="muted">Instala la app: botón Compartir de Safari y luego "Añadir a pantalla de inicio". Ábrela desde el ícono y toca Activar.</div></div></div></div>`;
+  if(pushOK()&&Notification.permission==="default")return `<div class="card list" style="margin-top:14px"><div><div class="grow"><b>Avisos en este teléfono</b><div class="muted">Te llega una notificación aunque la app esté cerrada cuando falten insumos o se acerque un pedido.</div></div><button class="btn sm" onclick="enableNotifs()">Activar</button></div></div>`;
+  return "";
 }
-function moveRow(m){const p=prodById(m.product)||{name:"Producto",color:"#999"};const f=S.data.freezers.find(x=>x.id===m.freezer);const d=new Date(m.at||0);
-  return `<div><i class="dot" style="background:${esc(prodColor(p))}"></i><div class="grow">${esc(p.name)} <span class="chip ${m.state==="fresco"?"st-fr":"st-fz"}" style="font-size:11px;padding:2px 8px">${m.state==="fresco"?"fresco":"❄ congelado"}</span><div class="muted">${esc(f?f.name:"")} · ${esc(m.by||"")} · ${d.toLocaleDateString("es-EC",{day:"numeric",month:"short"})} ${d.toLocaleTimeString("es-EC",{hour:"2-digit",minute:"2-digit"})}</div></div><span class="num" style="color:${m.type==="out"?"var(--sub)":"var(--ok)"}">${m.type==="out"?"−":"+"}${U(m.qty)}</span></div>`}
+function viewHome(){
+  const per=BODEGAS.map(b=>{const dd=detail(fzIds(b.id));return {b,dd,st:totals(dd),fz:S.data.freezers.filter(f=>f.bodega===b.id).length,
+    low:lowSupplies().filter(s=>s.bodega===b.id).length,ord:S.data.orders.filter(o=>!o.done&&(!o.bodega||o.bodega===b.id)&&o.due&&daysTo(o.due)>=0&&daysTo(o.due)<=7).length,
+    uncounted:S.data.supplies.filter(s=>s.bodega===b.id&&typeof s.qty!=="number").length}});
+  const all={};for(const x of per)for(const k in x.st)all[k]=(all[k]||0)+x.st[k];const tot=sum(all);
+  const nAlerts=lowSupplies().length+dueOrders().length;
+  const recent=S.data.moves.slice().sort((a,b)=>(b.at||0)-(a.at||0)).slice(0,6);
+  const cell=(x,p)=>{const d=x.dd[p]||{fresh:0,frozen:0};const v=d.fresh+d.frozen;return `<td class="num">${v?fmt(v):'<span class="muted">0</span>'}${d.fresh?`<div class="tiny fr">${fmt(d.fresh)} fresc.</div>`:""}</td>`};
+  return `<h1>Resumen</h1><p class="lead">${nAlerts?`${nAlerts} aviso${nAlerts===1?"":"s"} pendiente${nAlerts===1?"":"s"}`:"Todo en orden"} · ${fmt(tot)} unidades en las dos bodegas</p>
+  ${alertsHtml(true)}
+  ${notifCard()}
+  <h2>Bodegas</h2>
+  <div class="bgrid">${per.map(x=>`<button class="bcard" data-a="gobodega" data-id="${x.b.id}">
+    <div class="bhead"><b>${x.b.name}</b><span class="link">Entrar ›</span></div>
+    <div class="big" style="font-size:40px">${fmt(sum(x.st))}<span>unid.</span></div>
+    ${stateChips(x.dd)}
+    <div class="bstats"><span>${x.fz} congelador${x.fz===1?"":"es"}</span><span class="${x.low?"lowq":""}">${x.low?`${x.low} insumo${x.low===1?"":"s"} por reponer`:x.uncounted?`${x.uncounted} insumos sin contar`:"Insumos al día"}</span><span>${x.ord} pedido${x.ord===1?"":"s"} esta semana</span></div>
+  </button>`).join("")}</div>
+  <h2>Inventario por producto</h2>
+  <div class="card scroll"><table class="tbl"><thead><tr><th>Producto</th>${per.map(x=>`<th class="num">${x.b.name}</th>`).join("")}<th class="num">Total</th></tr></thead>
+  <tbody>${S.data.products.map(p=>`<tr><td><i class="dot" style="background:${esc(prodColor(p))};display:inline-block;vertical-align:-1px;margin-right:8px"></i>${esc(p.name)}</td>${per.map(x=>cell(x,p.id)).join("")}<td class="num"><b>${fmt(all[p.id]||0)}</b></td></tr>`).join("")||`<tr><td colspan="4" class="muted">Sin productos</td></tr>`}</tbody>
+  <tfoot><tr><td>Total</td>${per.map(x=>`<td class="num">${fmt(sum(x.st))}</td>`).join("")}<td class="num">${fmt(tot)}</td></tr></tfoot></table></div>
+  <h2>Últimos movimientos</h2>
+  <div class="card list">${recent.map(m=>moveRow(m,true)).join("")||'<div class="empty">Todavía no hay movimientos.</div>'}</div>`;
+}
+function moveRow(m,withB){const p=prodById(m.product)||{name:"Producto",color:"#999"};const f=S.data.freezers.find(x=>x.id===m.freezer);const d=new Date(m.at||0);
+  return `<div><i class="dot" style="background:${esc(prodColor(p))}"></i><div class="grow">${esc(p.name)} <span class="chip ${m.state==="fresco"?"st-fr":"st-fz"}" style="font-size:11px;padding:2px 8px">${m.state==="fresco"?"fresco":"❄ congelado"}</span><div class="muted">${withB?esc(bname(m.bodega))+" · ":""}${esc(f?f.name:"")} · ${esc(m.by||"")} · ${d.toLocaleDateString("es-EC",{day:"numeric",month:"short"})} ${d.toLocaleTimeString("es-EC",{hour:"2-digit",minute:"2-digit"})}</div></div><span class="num" style="color:${m.type==="out"?"var(--sub)":"var(--ok)"}">${m.type==="out"?"−":"+"}${U(m.qty)}</span></div>`}
 function chest(stock,h){const tot=sum(stock);const cap=Math.max(tot,1)*1;const ps=S.data.products.filter(p=>stock[p.id]>0);const full=Math.min(1,tot/150);
   return `<div class="chest" style="${h?`height:${h}px`:""}">${ps.map(p=>`<div style="height:${stock[p.id]/cap*full*86}%;background:${esc(prodColor(p))}"></div>`).join("")}</div>`}
 function viewFreezers(){
@@ -368,6 +398,7 @@ document.addEventListener("click",async e=>{
   if(a==="asguest"){S.session={role:"guest"};store.set("cx_session",S.session);return render()}
   if(a==="logout"){S.session=null;S.readonly=false;store.set("cx_session",null);if(auth)auth.signOut().catch(()=>{});return render()}
   if(a==="bodega"){S.bodega=id;S.freezer=null;store.set("cx_bodega",id);return render()}
+  if(a==="gobodega"){S.bodega=id;S.tab="congeladores";S.freezer=null;store.set("cx_bodega",id);window.scrollTo(0,0);return render()}
   if(a==="tab"){S.tab=id;S.freezer=null;window.scrollTo(0,0);return render()}
   if(a==="openfz"){S.freezer=id;window.scrollTo(0,0);return render()}
   if(a==="back"){S.freezer=null;return render()}
@@ -429,10 +460,32 @@ function notifyCheck(){
     ...dueOrders().map(o=>["o:"+o.id+":"+o.due,"Pedido: "+o.title,fmtDate(o.due)])];
   let changed=false;
   for(const [k,t,b] of items){if(seen.has(k))continue;seen.add(k);changed=true;
-    navigator.serviceWorker&&navigator.serviceWorker.ready.then(r=>r.showNotification(t,{body:b,icon:"icons/icon-192.png",badge:"icons/icon-192.png",tag:k})).catch(()=>{try{new Notification(t,{body:b})}catch(e){}})}
+    navigator.serviceWorker&&navigator.serviceWorker.ready.then(r=>r.showNotification(t,{body:b,icon:"icons/icon-192.png",badge:"icons/icon-192.png",tag:k.split(":").slice(0,2).join(":")})).catch(()=>{try{new Notification(t,{body:b})}catch(e){}})}
   if(changed)store.set("cx_seen",[...seen].slice(-200));
 }
-window.enableNotifs=async()=>{try{const p=await Notification.requestPermission();if(p==="granted"){toast("Avisos activados en este teléfono");notifyCheck()}else toast("Los avisos quedaron desactivados");render()}catch(e){toast("Este navegador no permite avisos")}};
+/* ---------- notificaciones push (llegan aunque la app esté cerrada) ---------- */
+const isIOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
+const standalone=window.matchMedia("(display-mode: standalone)").matches||navigator.standalone===true;
+const pushOK=()=>"Notification" in window&&"serviceWorker" in navigator&&"PushManager" in window;
+async function registerPush(){
+  if(!pushOK()||Notification.permission!=="granted"||!window.firebase||!firebase.messaging||!db)return false;
+  try{
+    const reg=await navigator.serviceWorker.ready;
+    const token=await firebase.messaging().getToken({vapidKey:self.VAPID_KEY,serviceWorkerRegistration:reg});
+    if(!token)return false;
+    const last=store.get("cx_push");
+    if(!last||last.t!==token||Date.now()-last.at>7*864e5||last.role!==(S.session&&S.session.role)){
+      await db.collection("tokens").doc(token).set({token,role:(S.session&&S.session.role)||"guest",user:(S.session&&S.session.user)||"",at:Date.now(),ua:navigator.userAgent.slice(0,180)});
+      store.set("cx_push",{t:token,at:Date.now(),role:(S.session&&S.session.role)})}
+    return true;
+  }catch(e){console.warn("push",e);return false}
+}
+window.enableNotifs=async()=>{
+  if(!pushOK()){toast(isIOS&&!standalone?"Primero instala la app en la pantalla de inicio":"Este navegador no permite avisos");return}
+  try{const p=await Notification.requestPermission();
+    if(p==="granted"){const ok=await registerPush();toast(ok?"Avisos activados en este teléfono":"Avisos activados (solo con la app abierta)");notifyCheck()}
+    else toast("Los avisos quedaron desactivados");render()}catch(e){toast("Este navegador no permite avisos")}};
+setTimeout(registerPush,4000);
 
 /* ---------- actualización automática ---------- */
 if("serviceWorker" in navigator){

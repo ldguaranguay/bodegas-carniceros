@@ -1,0 +1,34 @@
+name: Avisos push
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "Reenviar todos los avisos activos ahora (prueba)"
+        type: boolean
+        default: false
+
+concurrency:
+  group: avisos
+  cancel-in-progress: false
+
+jobs:
+  avisos:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Instalar dependencias
+        working-directory: .github/vigilante
+        run: npm install --no-audit --no-fund --silent
+      - name: Revisar insumos y pedidos y enviar avisos
+        working-directory: .github/vigilante
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          FORCE: ${{ github.event.inputs.force == 'true' && '1' || '0' }}
+        run: node avisos.mjs
