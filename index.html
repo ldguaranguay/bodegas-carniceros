@@ -109,7 +109,7 @@ h2 small{font-size:14px;font-weight:500;color:var(--sub)}
 .step .num{min-width:2.4em;text-align:center}
 .lowq{color:var(--red)}
 .tabs{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--bar);backdrop-filter:saturate(180%) blur(20px);-webkit-backdrop-filter:saturate(180%) blur(20px);border-top:.5px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px)}
-.tabs .wrap{display:grid;grid-template-columns:repeat(4,1fr)}
+.tabs .wrap{display:grid;grid-auto-flow:column;grid-auto-columns:1fr}
 .tabs button{padding:8px 0 6px;font-size:11px;font-weight:600;color:var(--sub);display:grid;justify-items:center;gap:2px;position:relative}
 .tabs button[aria-current=true]{color:var(--red)}
 .tabs svg{width:26px;height:26px}
@@ -137,6 +137,15 @@ input,select,textarea{font-size:16px;padding:12px 14px;border-radius:12px;border
 .done{text-decoration:line-through;color:var(--sub)}
 .bar2{height:6px;border-radius:3px;background:var(--fill);overflow:hidden;margin-top:6px}
 .bar2>div{height:100%;border-radius:3px}
+.task .grow b{font-weight:600}
+.task .who2{display:inline-block;font-size:12px;font-weight:600;padding:2px 8px;border-radius:99px;background:color-mix(in srgb,var(--ice) 14%,transparent);color:var(--ice);margin-right:6px}
+.thumb{width:56px;height:56px;border-radius:12px;object-fit:cover;flex:none;background:var(--fill)}
+.shot{display:grid;place-items:center;gap:8px;border:2px dashed var(--line);border-radius:16px;padding:22px;text-align:center;color:var(--sub);cursor:pointer}
+.shot img{width:100%;max-height:300px;object-fit:contain;border-radius:12px}
+.photo-full{width:100%;border-radius:14px;background:var(--fill)}
+.chip.ok{background:color-mix(in srgb,var(--ok) 15%,transparent);color:var(--ok)}
+.chip.gone{background:var(--fill);color:var(--sub)}
+textarea{min-height:80px;resize:vertical}
 </style>
 </head>
 <body>
@@ -151,7 +160,10 @@ input,select,textarea{font-size:16px;padding:12px 14px;border-radius:12px;border
 
 <script>
 {
-const USERS=["bodeguero1","bodeguero2","bodeguero3","bodeguero4","bodeguero5"];
+const WORKERS=["bodeguero1","bodeguero2","bodeguero3","bodeguero4","bodeguero5"];
+const ADMIN="administrador";
+const USERS=[...WORKERS,ADMIN];
+const uname=u=>u===ADMIN?"Administrador":String(u||"").replace(/^bodeguero(\d)$/,"Bodeguero $1");
 const DOMAIN="carniceros.app";
 const BODEGAS=[{id:"natabuela",name:"Natabuela"},{id:"ibarra",name:"Ibarra"}];
 const COLORS=["#d7263d","#f08a24","#e9b500","#8e44ad","#2a9d8f","#3a86ff","#ef476f","#6a994e","#9c6644","#5e60ce"];
@@ -161,9 +173,13 @@ const fmt=n=>(Math.round(n*10)/10).toLocaleString("es-EC");
 const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 
 const S={session:store.get("cx_session"),bodega:store.get("cx_bodega")||"natabuela",tab:"inicio",freezer:null,
-  data:{freezers:[],products:[],supplies:[],orders:[],moves:[]},loaded:false,offline:false,readonly:false};
+  data:{freezers:[],products:[],supplies:[],orders:[],moves:[],tasks:[]},loaded:false,offline:false,readonly:false};
 let db=null;
 const canEdit=()=>S.session&&S.session.role==="bodeguero"&&!S.readonly;
+const isStaff=()=>S.session&&S.session.role==="bodeguero";
+const isAdmin=()=>isStaff()&&S.session.user===ADMIN;
+const myTasks=()=>S.data.tasks.filter(t=>t.status==="pendiente"&&t.assignee===(S.session&&S.session.user));
+const openTasks=()=>S.data.tasks.filter(t=>t.status==="pendiente");
 const app=document.getElementById("app"),sheetEl=document.getElementById("sheet");
 
 /* ---------- derived ---------- */
@@ -205,6 +221,7 @@ const IC={
  inicio:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>',
  congeladores:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><rect x="3" y="7" width="18" height="13" rx="2.5"/><path d="M3 11h18M8 4.5h8"/><path d="M12 14v3M10.5 15.5h3"/></svg>',
  insumos:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6v4l2 3v10a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V10l2-3z"/><path d="M9 7h6M7 13h10"/></svg>',
+ tareas:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3.5" width="16" height="17" rx="2.5"/><path d="m8 9 1.5 1.5L12.5 7.5M8 15.5h8"/></svg>',
  pedidos:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4M8 14h3"/></svg>'};
 const pig='<svg width="50" height="50" viewBox="0 0 64 64"><ellipse cx="32" cy="36" rx="20" ry="16" fill="#fff"/><path d="M16 26 12 14l12 7M48 26l4-12-12 7" fill="#fff"/><ellipse cx="32" cy="40" rx="8" ry="6" fill="#ffc2c9"/><circle cx="29" cy="40" r="1.7" fill="#c3172c"/><circle cx="35" cy="40" r="1.7" fill="#c3172c"/><circle cx="25" cy="31" r="2" fill="#1d1d1f"/><circle cx="39" cy="31" r="2" fill="#1d1d1f"/></svg>';
 
@@ -212,11 +229,12 @@ const pig='<svg width="50" height="50" viewBox="0 0 64 64"><ellipse cx="32" cy="
 function render(){
   if(!S.session){if(!document.getElementById("lf"))renderLogin();return}
   const lows=lowSupplies(),dues=dueOrders();
-  const badge={insumos:lows.length,pedidos:dues.length};
-  const tabs=[["inicio","Inicio"],["congeladores","Congeladores"],["insumos","Insumos"],["pedidos","Pedidos"]];
-  const who=S.session.role==="bodeguero"?`<span class="chip r">${esc(S.session.user)}</span>`:`<span class="chip">Invitado · solo ver</span>`;
+  const badge={insumos:lows.length,pedidos:dues.length,tareas:isAdmin()?openTasks().length:isStaff()?myTasks().length:0};
+  const tabs=[["inicio","Inicio"],["congeladores","Congeladores"],["insumos","Insumos"],["pedidos","Pedidos"],...(isStaff()?[["tareas","Tareas"]]:[])];
+  if(S.tab==="tareas"&&!isStaff())S.tab="inicio";
+  const who=S.session.role==="bodeguero"?`<span class="chip r">${esc(uname(S.session.user))}</span>`:`<span class="chip">Invitado · solo ver</span>`;
   app.innerHTML=`<header><div class="wrap"><div class="hrow"><div class="who">${who}${S.readonly&&S.session.role==="bodeguero"?'<span class="chip">sin permiso de escritura</span>':''}</div><button class="link" data-a="logout">Salir</button></div>
-  ${S.tab==="inicio"?"":`<div class="seg" role="group" aria-label="Bodega">${BODEGAS.map(b=>`<button data-a="bodega" data-id="${b.id}" aria-pressed="${S.bodega===b.id}">${b.name}</button>`).join("")}</div>`}</div></header>
+  ${S.tab==="inicio"||S.tab==="tareas"?"":`<div class="seg" role="group" aria-label="Bodega">${BODEGAS.map(b=>`<button data-a="bodega" data-id="${b.id}" aria-pressed="${S.bodega===b.id}">${b.name}</button>`).join("")}</div>`}</div></header>
   <main><div class="wrap">${S.loaded?view():'<p class="empty">Conectando con la bodega…</p>'}${S.offline?`<p class="muted" style="text-align:center">${window.FIREBASE_CONFIG&&window.FIREBASE_CONFIG.apiKey?"Sin conexión. Mostrando los últimos datos guardados en este teléfono.":"La app aún no está conectada al servidor."}</p>`:''}</div></main>
   <nav class="tabs"><div class="wrap">${tabs.map(([k,l])=>`<button data-a="tab" data-id="${k}" aria-current="${S.tab===k}">${IC[k]}${badge[k]?`<span class="badge">${badge[k]}</span>`:""}${l}</button>`).join("")}</div></nav>`;
 }
@@ -224,6 +242,7 @@ function view(){
   if(S.tab==="congeladores")return S.freezer?viewFreezer():viewFreezers();
   if(S.tab==="insumos")return viewSupplies();
   if(S.tab==="pedidos")return viewOrders();
+  if(S.tab==="tareas")return viewTasks();
   return viewHome();
 }
 const dismissed=new Set(store.get("cx_dismissed")||[]);
@@ -281,6 +300,7 @@ function viewHome(){
   const recent=S.data.moves.slice().sort((a,b)=>(b.at||0)-(a.at||0)).slice(0,6);
   const cell=(x,p)=>{const d=x.dd[p]||{fresh:0,frozen:0};const v=d.fresh+d.frozen;return `<td class="num">${v?fmt(v):'<span class="muted">0</span>'}${d.fresh?`<div class="tiny fr">${fmt(d.fresh)} fresc.</div>`:""}</td>`};
   return `<h1>Resumen</h1><p class="lead">${nAlerts?`${nAlerts} aviso${nAlerts===1?"":"s"} pendiente${nAlerts===1?"":"s"}`:"Todo en orden"} · ${fmt(tot)} unidades en las dos bodegas</p>
+  ${homeTasks()}
   ${alertsHtml(true,false,true)}
   ${notifCard()}
   ${homeOrders()}
@@ -346,19 +366,91 @@ function viewOrders(){
    <span class="chip" style="${!o.done&&d<=2?"background:color-mix(in srgb,var(--amber) 20%,transparent);color:var(--amber)":""}">${tag}</span>
    ${canEdit()?`<button data-a="delorder" data-id="${esc(o.id)}" class="muted" aria-label="Eliminar">✕</button>`:""}</div>`}).join("")||'<div class="empty">No hay pedidos programados.</div>'}</div>`;
 }
+/* ---------- tareas ---------- */
+function homeTasks(){
+  if(!isStaff())return"";
+  const n=isAdmin()?openTasks().length:myTasks().length;if(!n)return"";
+  return `<div class="alerts"><div class="alert" style="background:color-mix(in srgb,var(--ice) 13%,var(--card));cursor:pointer" data-a="tab" data-id="tareas"><i style="background:var(--ice)">✓</i><div class="grow"><b>${isAdmin()?`${n} tarea${n===1?"":"s"} sin terminar`:`Tienes ${n} tarea${n===1?"":"s"} asignada${n===1?"":"s"}`}</b><span class="muted">${isAdmin()?"Toca para ver quién las tiene":"Tócala para terminarla con una foto"}</span></div><span class="muted">›</span></div></div>`}
+const dtf=t=>{const d=new Date(t||0);return d.toLocaleDateString("es-EC",{day:"numeric",month:"short"})+" "+d.toLocaleTimeString("es-EC",{hour:"2-digit",minute:"2-digit"})};
+function taskRow(t){
+  const due=t.due?daysTo(t.due):null;const cls=t.status!=="pendiente"||due===null?"":due<0?"late":due<=1?"soon":"";
+  const st=t.status==="hecha"?`<span class="chip ok">✓ Hecha</span>`:t.status==="eliminada"?`<span class="chip gone">Eliminada</span>`:due!==null?`<span class="chip otag">${due<0?`Vencida`:due===0?"Hoy":due===1?"Mañana":fmtDate(t.due).split(",")[0]}</span>`:"";
+  const sub=t.status==="hecha"?`Terminada ${dtf(t.doneAt)}${t.note?` · “${esc(t.note)}”`:""}`:t.status==="eliminada"?`Eliminada ${dtf(t.deletedAt)} por ${esc(uname(t.deletedBy))}`:`${t.detail?esc(t.detail)+" · ":""}Asignada ${dtf(t.createdAt)}${t.due?" · para el "+esc(fmtDate(t.due)):""}`;
+  const mine=t.status==="pendiente"&&t.assignee===S.session.user;
+  return `<div class="orow task ${cls}" data-a="opentask" data-id="${esc(t.id)}" style="cursor:pointer">${t.hasPhoto?`<img class="thumb" data-thumb="${esc(t.id)}" alt="">`:""}<div class="grow"><div>${isAdmin()||t.assignee!==S.session.user?`<span class="who2">${esc(uname(t.assignee))}</span>`:""}<b class="${t.status==="eliminada"?"done":""}">${esc(t.title)}</b></div><div class="muted">${sub}</div>
+  ${mine&&!S.readonly?`<button class="btn sm" style="margin-top:8px" data-a="finishtask" data-id="${esc(t.id)}">📷 Terminar con foto</button>`:""}</div>${st}</div>`}
+function viewTasks(){
+  const all=S.data.tasks.slice();
+  const pend=(isAdmin()?all.filter(t=>t.status==="pendiente"):myTasks()).sort((a,b)=>String(a.due||"9").localeCompare(String(b.due||"9"))||(a.createdAt||0)-(b.createdAt||0));
+  const hist=all.filter(t=>t.status!=="pendiente"&&(isAdmin()||t.assignee===S.session.user)).sort((a,b)=>(b.doneAt||b.deletedAt||0)-(a.doneAt||a.deletedAt||0));
+  const showH=S.histAll?hist:hist.slice(0,15);
+  setTimeout(loadThumbs,0);
+  return `<h1>Tareas</h1><p class="lead">${isAdmin()?"Asigna tareas a cada bodeguero. Se terminan solo con una foto del trabajo hecho.":"Tus tareas asignadas. Para terminar una, toma una foto del trabajo hecho."}</p>
+  ${isAdmin()?`<p style="margin-top:16px"><button class="btn" data-a="newtask">＋ Asignar tarea</button></p>`:""}
+  <h2>${isAdmin()?"Pendientes":"Mis tareas"} <small>${pend.length||""}</small></h2>
+  <div class="card list olist">${pend.map(taskRow).join("")||`<div class="empty">${isAdmin()?"No hay tareas pendientes.":"No tienes tareas pendientes."}</div>`}</div>
+  <h2>Registro de actividades <small>${hist.length||""}</small></h2>
+  <div class="card list olist">${showH.map(taskRow).join("")||'<div class="empty">Aún no hay actividades terminadas.</div>'}
+  ${hist.length>15?`<button class="omore" data-a="histall">${S.histAll?"Ver menos ⌃":`Ver todo el registro (${hist.length}) ⌄`}</button>`:""}</div>`}
+const photoCache={};
+async function getPhoto(id){if(photoCache[id])return photoCache[id];const d=await db.doc("taskPhotos/"+id).get();const v=d.exists?d.data().img:"";if(v)photoCache[id]=v;return v}
+function loadThumbs(){document.querySelectorAll("img[data-thumb]").forEach(async im=>{if(im.src)return;try{const v=await getPhoto(im.dataset.thumb);if(v)im.src=v}catch(e){}})}
+function sheetTask(){
+  const t=new Date();const iso=x=>x.getFullYear()+"-"+String(x.getMonth()+1).padStart(2,"0")+"-"+String(x.getDate()).padStart(2,"0");
+  openSheet(`<h3>Asignar tarea</h3>
+  <label>Para quién<select id="ta" required><option value="">Elige un bodeguero</option>${WORKERS.map(u=>`<option value="${u}">${uname(u)}</option>`).join("")}</select></label>
+  <label>Tarea<input id="tt" required maxlength="80" placeholder="Ej. Limpiar congelador 2 de Ibarra"></label>
+  <label>Detalle (opcional)<textarea id="td" maxlength="300" placeholder="Qué hay que hacer exactamente"></textarea></label>
+  <label>Para cuándo (opcional)<input id="tdu" type="date" min="${iso(t)}"></label>`,
+  async fm=>{need();const assignee=fm.querySelector("#ta").value,title=fm.querySelector("#tt").value.trim();if(!assignee)throw new Error("Elige a quién se la asignas.");if(!title)throw new Error("Escribe la tarea.");
+    await db.collection("tasks").add({title,detail:fm.querySelector("#td").value.trim(),assignee,due:fm.querySelector("#tdu").value||"",status:"pendiente",createdBy:S.session.user,createdAt:Date.now()});toast("Tarea asignada a "+uname(assignee))});
+}
+function shrink(file){return new Promise((ok,ko)=>{const url=URL.createObjectURL(file);const im=new Image();im.onload=()=>{const M=1280;let w=im.naturalWidth,h=im.naturalHeight;const k=Math.min(1,M/Math.max(w,h));w=Math.round(w*k);h=Math.round(h*k);
+  const c=document.createElement("canvas");c.width=w;c.height=h;c.getContext("2d").drawImage(im,0,0,w,h);URL.revokeObjectURL(url);
+  let q=.7,out=c.toDataURL("image/jpeg",q);while(out.length>700000&&q>.3){q-=.1;out=c.toDataURL("image/jpeg",q)}ok(out)};im.onerror=()=>ko(new Error("No se pudo leer la foto. Intenta otra vez."));im.src=url})}
+function sheetFinish(t){
+  let img="";
+  openSheet(`<h3>Terminar: ${esc(t.title)}</h3>${t.detail?`<p class="muted" style="margin:0">${esc(t.detail)}</p>`:""}
+  <label>Foto del trabajo terminado (obligatoria)</label>
+  <label class="shot" id="sh"><input id="tf" type="file" accept="image/*" capture="environment" hidden><span style="font-size:34px">📷</span><b style="color:var(--ink)">Abrir la cámara</b><span>Toma una foto de la tarea hecha</span></label>
+  <label>Observación (opcional)<textarea id="tn" maxlength="300" placeholder="Algo que el administrador deba saber"></textarea></label>`,
+  async fm=>{need();if(!img)throw new Error("Toma la foto del trabajo terminado para poder cerrarla.");
+    const now=Date.now(),b=db.batch();
+    b.set(db.doc("taskPhotos/"+t.id),{img,by:S.session.user,at:now});
+    b.update(db.doc("tasks/"+t.id),{status:"hecha",note:fm.querySelector("#tn").value.trim(),doneAt:now,doneBy:S.session.user,hasPhoto:true});
+    await b.commit();photoCache[t.id]=img;toast("Tarea terminada ✓")},
+  fm=>{fm.querySelector("[type=submit]").textContent="Terminar tarea";const inp=fm.querySelector("#tf"),box=fm.querySelector("#sh");
+    inp.onchange=async()=>{const f=inp.files&&inp.files[0];if(!f)return;document.getElementById("se").textContent="";box.innerHTML='<span class="muted">Preparando foto…</span>';try{img=await shrink(f);box.innerHTML=`<img src="${img}" alt="Foto"><span>Toca para tomar otra</span>`;box.appendChild(inp)}catch(e){box.innerHTML=`<span class="err">${esc(e.message)}</span>`;box.appendChild(inp)}}});
+}
+function sheetTaskInfo(t){
+  const pend=t.status==="pendiente";
+  openSheet(`<h3>${esc(t.title)}</h3>
+  <div class="card list"><div><div class="grow"><div class="muted">Asignada a</div><b>${esc(uname(t.assignee))}</b></div>${pend?"":t.status==="hecha"?`<span class="chip ok">✓ Hecha</span>`:`<span class="chip gone">Eliminada</span>`}</div>
+  ${t.detail?`<div><div class="grow"><div class="muted">Detalle</div>${esc(t.detail)}</div></div>`:""}
+  <div><div class="grow"><div class="muted">Asignada</div>${dtf(t.createdAt)} por ${esc(uname(t.createdBy))}${t.due?`<div class="muted">Para el ${esc(fmtDate(t.due))}</div>`:""}</div></div>
+  ${t.status==="hecha"?`<div><div class="grow"><div class="muted">Terminada</div>${dtf(t.doneAt)} por ${esc(uname(t.doneBy))}${t.note?`<div style="margin-top:4px">“${esc(t.note)}”</div>`:""}</div></div>`:""}
+  ${t.status==="eliminada"?`<div><div class="grow"><div class="muted">Eliminada</div>${dtf(t.deletedAt)} por ${esc(uname(t.deletedBy))}</div></div>`:""}</div>
+  ${t.hasPhoto?`<img class="photo-full" id="tph" alt="Foto de la tarea terminada">`:""}
+  ${isAdmin()&&pend&&!S.readonly?`<button type="button" class="link" style="color:var(--red);justify-self:start" data-delt="1">Eliminar tarea</button><p class="muted" style="margin:-6px 0 0">Desaparece de las pendientes y queda en el registro.</p>`:""}`,
+  async()=>{},
+  fm=>{const sb=fm.querySelector("[type=submit]");if(t.assignee===S.session.user&&pend&&!S.readonly){sb.textContent="📷 Terminar con foto";sb.type="button";sb.onclick=()=>{closeSheet();sheetFinish(t)}}else{sb.textContent="Listo";fm.querySelector("[data-a=closesheet].btn").remove()}
+    const ph=fm.querySelector("#tph");if(ph)getPhoto(t.id).then(v=>{if(v)ph.src=v}).catch(()=>{});
+    const d=fm.querySelector("[data-delt]");if(d)d.onclick=async()=>{if(!d.dataset.sure){d.dataset.sure="1";d.textContent="Toca otra vez para eliminar";return}
+      try{await db.doc("tasks/"+t.id).update({status:"eliminada",deletedAt:Date.now(),deletedBy:S.session.user});closeSheet();toast("Tarea eliminada · queda en el registro")}catch(e){toast(errMsg(e))}}});
+}
 const fmtDate=d=>d?new Date(d+"T00:00:00").toLocaleDateString("es-EC",{weekday:"long",day:"numeric",month:"long"}):"";
 
 function renderLogin(step){
   if(step==="pass"){
     app.innerHTML=`<div class="login"><form class="box" id="lf"><button type="button" class="link" data-a="loginback" style="justify-self:start">‹ Atrás</button>
     <h1 style="margin:0">Bodeguero</h1><p class="lead" style="margin:0">Ingresa tu usuario y contraseña para registrar y editar.</p>
-    <label>Usuario<select id="lu">${USERS.map(u=>`<option>${u}</option>`).join("")}</select></label>
+    <label>Usuario<select id="lu">${USERS.map(u=>`<option value="${u}">${uname(u)}</option>`).join("")}</select></label>
     <label>Contraseña<input id="lp" type="password" autocomplete="current-password" required></label>
     <div class="err" id="le"></div><button class="btn red" type="submit">Entrar</button></form></div>`;
     document.getElementById("lf").onsubmit=e=>{e.preventDefault();const u=document.getElementById("lu").value,p=document.getElementById("lp").value;
       const btn=e.target.querySelector("[type=submit]");btn.disabled=true;document.getElementById("le").textContent="";
       if(!auth){document.getElementById("le").textContent="La app aún no está conectada al servidor.";btn.disabled=false;return}
-      auth.signInWithEmailAndPassword(u+"@"+DOMAIN,p).then(()=>{S.session={role:"bodeguero",user:u};store.set("cx_session",S.session);render()}).catch(err=>{btn.disabled=false;document.getElementById("le").textContent=/network/.test(err.code||"")?"Sin conexión. Intenta de nuevo.":"Usuario o contraseña incorrectos."})};
+      auth.signInWithEmailAndPassword(u+"@"+DOMAIN,p).then(()=>{S.session={role:"bodeguero",user:u};store.set("cx_session",S.session);render();setTimeout(registerPush,1500)}).catch(err=>{btn.disabled=false;document.getElementById("le").textContent=/network/.test(err.code||"")?"Sin conexión. Intenta de nuevo.":"Usuario o contraseña incorrectos."})};
     return;
   }
   app.innerHTML=`<div class="login"><div class="box"><div class="logo">${pig}</div>
@@ -456,8 +548,8 @@ document.addEventListener("click",async e=>{
   if(a==="closesheet"){if(e.target===el)closeSheet();return}
   if(a==="asbod")return renderLogin("pass");
   if(a==="loginback")return renderLogin();
-  if(a==="asguest"){S.session={role:"guest"};store.set("cx_session",S.session);return render()}
-  if(a==="logout"){S.session=null;S.readonly=false;store.set("cx_session",null);if(auth)auth.signOut().catch(()=>{});return render()}
+  if(a==="asguest"){S.session={role:"guest"};store.set("cx_session",S.session);setTimeout(registerPush,1500);return render()}
+  if(a==="logout"){S.session=null;S.data.tasks=[];S.readonly=false;store.set("cx_session",null);if(auth)auth.signOut().catch(()=>{});return render()}
   if(a==="bodega"){S.bodega=id;S.freezer=null;store.set("cx_bodega",id);return render()}
   if(a==="gobodega"){S.bodega=id;S.tab="congeladores";S.freezer=null;store.set("cx_bodega",id);window.scrollTo(0,0);return render()}
   if(a==="goalert"){if(window.__swiped&&Date.now()-window.__swiped<400)return;const k=el.dataset.kind;if(el.dataset.b){S.bodega=el.dataset.b;store.set("cx_bodega",S.bodega)}S.tab=k==="s"?"insumos":"pedidos";S.freezer=null;window.scrollTo(0,0);return render()}
@@ -466,6 +558,10 @@ document.addEventListener("click",async e=>{
   if(a==="tab"){S.tab=id;S.freezer=null;window.scrollTo(0,0);return render()}
   if(a==="openfz"){S.freezer=id;window.scrollTo(0,0);return render()}
   if(a==="back"){S.freezer=null;return render()}
+  if(a==="histall"){S.histAll=!S.histAll;return render()}
+  if(a==="opentask"){if(e.target.closest("[data-a=finishtask]"))return;const t=S.data.tasks.find(x=>x.id===id);return t&&sheetTaskInfo(t)}
+  if(a==="finishtask"){const t=S.data.tasks.find(x=>x.id===id);if(t&&!S.readonly)sheetFinish(t);return}
+  if(a==="newtask"){if(isAdmin()&&!S.readonly)sheetTask();return}
   if(!canEdit())return;
   const fz=S.data.freezers.find(x=>x.id===S.freezer);
   if(a==="newfz")return sheetFreezer();
@@ -504,8 +600,15 @@ render();
   auth.onAuthStateChanged(u=>{
     if(u){const name=(u.email||"").split("@")[0];if(!S.session||S.session.role!=="bodeguero"||S.session.user!==name){S.session={role:"bodeguero",user:name};store.set("cx_session",S.session)}}
     else if(S.session&&S.session.role==="bodeguero"){S.session=null;store.set("cx_session",null)}
+    subTasks();
     render();
   });
+  let unsubT=null;
+  function subTasks(){
+    if(unsubT){unsubT();unsubT=null}
+    if(!isStaff()||!auth.currentUser){S.data.tasks=[];return}
+    unsubT=db.collection("tasks").onSnapshot(snap=>{S.data.tasks=snap.docs.map(d=>({id:d.id,...d.data()}));if(sheetEl.innerHTML)return;sched()},err=>console.warn("tasks",err));
+  }
   const names=["freezers","products","supplies","orders","moves"];const got=new Set();
   const timer=setTimeout(()=>{if(got.size<names.length){S.offline=true;S.loaded=true;render()}},10000);
   let raf=0;const sched=()=>{if(raf)return;raf=requestAnimationFrame(()=>{raf=0;render();notifyCheck()})};
@@ -546,9 +649,9 @@ async function registerPush(){
     const token=await firebase.messaging().getToken({vapidKey:self.VAPID_KEY,serviceWorkerRegistration:reg});
     if(!token)return false;
     const last=store.get("cx_push");
-    if(!last||last.t!==token||Date.now()-last.at>7*864e5||last.role!==(S.session&&S.session.role)){
+    if(!last||last.t!==token||Date.now()-last.at>7*864e5||last.role!==(S.session&&S.session.role)||last.user!==((S.session&&S.session.user)||"")){
       await db.collection("tokens").doc(token).set({token,role:(S.session&&S.session.role)||"guest",user:(S.session&&S.session.user)||"",at:Date.now(),ua:navigator.userAgent.slice(0,180)});
-      store.set("cx_push",{t:token,at:Date.now(),role:(S.session&&S.session.role)})}
+      store.set("cx_push",{t:token,at:Date.now(),role:(S.session&&S.session.role),user:(S.session&&S.session.user)||""})}
     return true;
   }catch(e){console.warn("push",e);return false}
 }

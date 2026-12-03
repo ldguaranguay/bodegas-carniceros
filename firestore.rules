@@ -1,14 +1,35 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{db}/documents {
-    function isBodeguero() {
-      return request.auth != null
-        && request.auth.token.email.matches('bodeguero[1-5]@carniceros[.]app');
-    }
-    // Datos de la bodega: todos leen, solo bodegueros escriben.
+    function email() { return request.auth.token.email; }
+    function isWorker() { return request.auth != null && email().matches('bodeguero[1-5]@carniceros[.]app'); }
+    function isAdmin() { return request.auth != null && email() == 'administrador@carniceros.app'; }
+    function isBodeguero() { return isWorker() || isAdmin(); }
+    // Datos de la bodega: todos leen, bodegueros y administrador escriben.
     match /{col}/{id} {
       allow read: if col in ['freezers', 'products', 'supplies', 'orders', 'moves'];
       allow write: if isBodeguero() && col in ['freezers', 'products', 'supplies', 'orders', 'moves'];
+    }
+    // Tareas: el administrador asigna y elimina (queda marcada, nunca se borra).
+    // El bodeguero asignado solo puede terminarla, y solo con foto.
+    match /tasks/{id} {
+      allow read: if isBodeguero();
+      allow create: if isAdmin() && request.resource.data.status == 'pendiente';
+      allow update: if isAdmin()
+        || (isWorker()
+            && resource.data.status == 'pendiente'
+            && resource.data.assignee + '@carniceros.app' == email()
+            && request.resource.data.status == 'hecha'
+            && request.resource.data.hasPhoto == true
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'note', 'doneAt', 'doneBy', 'hasPhoto'])
+            && existsAfter(/databases/$(db)/documents/taskPhotos/$(id)));
+      allow delete: if false;
+    }
+    // Fotos de tareas terminadas: se guardan una vez y no se pueden cambiar ni borrar.
+    match /taskPhotos/{id} {
+      allow read: if isBodeguero();
+      allow create: if isBodeguero() && request.resource.data.img is string && request.resource.data.img.size() < 900000;
+      allow update, delete: if false;
     }
     // Teléfonos suscritos a avisos: cualquiera registra el suyo, nadie los puede leer.
     match /tokens/{token} {

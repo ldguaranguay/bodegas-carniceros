@@ -26,8 +26,8 @@ const daysTo = d => Math.round((Date.parse(d + "T00:00:00Z") - Date.parse(today 
 const fmtDate = d => new Intl.DateTimeFormat("es-EC", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }).format(new Date(d + "T00:00:00Z"));
 const where = b => b ? " · " + (BODEGAS[b] || b) : "";
 
-const [supSnap, ordSnap, tokSnap, stateDoc] = await Promise.all([
-  db.collection("supplies").get(), db.collection("orders").get(), db.collection("tokens").get(), db.doc("notif/state").get()
+const [supSnap, ordSnap, tokSnap, stateDoc, taskSnap] = await Promise.all([
+  db.collection("supplies").get(), db.collection("orders").get(), db.collection("tokens").get(), db.doc("notif/state").get(), db.collection("tasks").get()
 ]);
 const state = stateDoc.exists ? stateDoc.data() : {};
 const seen = state.seen || {};
@@ -61,17 +61,34 @@ for (const o of orders) {
   if (!seen[kNew]) changes.push({ key: kNew, tag: `o:${o.id}`, title: `Nuevo pedido: ${o.title}`, body: `Para el ${fmtDate(o.due)}${where(o.bodega)}` });
 }
 
+// Tareas: la tarea nueva le llega solo al bodeguero asignado; la tarea terminada, al administrador.
+const uname = u => u === "administrador" ? "Administrador" : String(u || "").replace(/^bodeguero(\d)$/, "Bodeguero $1");
+for (const d of taskSnap.docs) {
+  const t = d.data();
+  if (t.status === "pendiente") {
+    const a = { tag: `t:${d.id}`, to: t.assignee, title: `Tarea: ${t.title}`, body: (t.due ? `Para el ${fmtDate(t.due)}. ` : "") + "Termínala con una foto en la app." };
+    pending.push(a);
+    const k = `t:${d.id}`; keep.add(k);
+    if (!seen[k]) changes.push({ ...a, title: `Nueva tarea: ${t.title}`, key: k });
+  } else if (t.status === "hecha" && t.doneAt && Date.now() - t.doneAt < 7 * 864e5) {
+    const k = `td:${d.id}`; keep.add(k);
+    if (!seen[k]) changes.push({ key: k, tag: `td:${d.id}`, to: "administrador", title: `Tarea terminada: ${t.title}`, body: `${uname(t.doneBy)} la terminó${t.note ? ": " + t.note : "."} Mira la foto en la app.` });
+  }
+}
+
 let toSend = MODE === "recordatorio" ? pending.map(a => ({ ...a, title: "Recordatorio · " + a.title })) : changes;
 if (first && MODE === "cambios") { console.log("Primera ejecución: se registran los avisos actuales sin enviarlos."); toSend = []; }
 for (const c of changes) seen[c.key] = Date.now();
 
 const tokens = tokSnap.docs.map(d => d.id);
+const tokUser = Object.fromEntries(tokSnap.docs.map(d => [d.id, d.data().user || ""]));
 console.log(`Modo ${MODE}. Pendientes: ${pending.length}, cambios nuevos: ${changes.length}, a enviar: ${toSend.length}, teléfonos: ${tokens.length}`);
 
 const dead = new Set();
 for (const a of toSend) {
-  for (let i = 0; i < tokens.length; i += 500) {
-    const batch = tokens.slice(i, i + 500).filter(t => !dead.has(t));
+  const list = a.to ? tokens.filter(t => tokUser[t] === a.to) : tokens;
+  for (let i = 0; i < list.length; i += 500) {
+    const batch = list.slice(i, i + 500).filter(t => !dead.has(t));
     if (!batch.length) continue;
     const res = await fcm.sendEachForMulticast({
       tokens: batch,
@@ -85,7 +102,7 @@ for (const a of toSend) {
       const code = r.error && r.error.code;
       if (code === "messaging/registration-token-not-registered" || code === "messaging/invalid-registration-token" || code === "messaging/invalid-argument") dead.add(batch[j]);
     });
-    console.log(`"${a.title}": ${res.successCount} enviados, ${res.failureCount} fallidos`);
+    console.log(`"${a.title}"${a.to ? " → " + a.to : ""}: ${res.successCount} enviados, ${res.failureCount} fallidos`);
   }
 }
 for (const t of dead) await db.collection("tokens").doc(t).delete();
