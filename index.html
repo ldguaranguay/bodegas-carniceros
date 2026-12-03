@@ -142,7 +142,7 @@ input,select,textarea{font-size:16px;padding:12px 14px;border-radius:12px;border
 .empty{padding:28px 18px;text-align:center;color:var(--sub)}
 .upd{position:fixed;left:12px;right:12px;bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:40;max-width:620px;margin:0 auto;display:flex;gap:12px;align-items:center;background:var(--card);border-radius:16px;padding:14px 16px;box-shadow:0 10px 40px rgba(0,0,0,.25);animation:up .25s ease}
 .upd b{font-weight:700}
-.ptr{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 8px);z-index:15;width:38px;height:38px;margin-left:-19px;border-radius:50%;background:var(--card);box-shadow:0 4px 16px rgba(0,0,0,.18);display:grid;place-items:center;color:var(--red);opacity:0;transform:translateY(-60px);pointer-events:none}
+.ptr{position:fixed;left:50%;top:60px;z-index:4;width:38px;height:38px;margin-left:-19px;border-radius:50%;background:var(--card);box-shadow:0 4px 16px rgba(0,0,0,.18);display:grid;place-items:center;color:var(--red);opacity:0;transform:translateY(-60px);pointer-events:none}
 .ptr svg{width:22px;height:22px}.ptr.spin svg{animation:spin .8s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
 html,body{overscroll-behavior-y:contain}
@@ -677,7 +677,10 @@ document.addEventListener("click",async e=>{
 /* jalar hacia abajo para actualizar */
 {const ind=document.createElement("div");ind.className="ptr";ind.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v5h-5"/></svg>';document.body.appendChild(ind);
  let y0=null,dy=0,busy=false;const MAX=110,TRIG=75;
- const set=(d,anim)=>{const k=Math.min(d,MAX);ind.style.transition=anim?"transform .2s,opacity .2s":"none";ind.style.transform=`translateY(${k-60}px) rotate(${k*3}deg)`;ind.style.opacity=String(Math.min(1,k/TRIG))};
+ /* baja todo el contenido con el dedo; el ícono aparece en el espacio que queda arriba */
+ const set=(d,anim)=>{const k=Math.min(d,MAX);const m=app.querySelector("main");const h=(app.querySelector("header")||{}).offsetHeight||0;const tr=anim?"transform .25s ease":"none";
+   if(m){m.style.transition=tr;m.style.transform=k?`translateY(${k}px)`:""}
+   ind.style.transition=anim?"transform .25s ease,opacity .25s":"none";ind.style.top=(h+6)+"px";ind.style.transform=`translateY(${Math.max(0,k/2-22)}px) rotate(${k*3}deg)`;ind.style.opacity=String(Math.min(1,k/TRIG))};
  document.addEventListener("touchstart",e=>{if(busy||sheetEl.innerHTML||!S.session||window.scrollY>0||e.touches.length>1||e.target.closest("[data-swipe],input,textarea,select"))return;y0=e.touches[0].clientY;dy=0},{passive:true});
  document.addEventListener("touchmove",e=>{if(y0===null)return;dy=(e.touches[0].clientY-y0)*.55;if(dy<=0||window.scrollY>0){if(dy<-5)y0=null;set(0);return}if(e.cancelable)e.preventDefault();set(dy)},{passive:false});
  document.addEventListener("touchend",async()=>{if(y0===null)return;y0=null;if(dy<TRIG){set(0,true);return}
@@ -752,7 +755,8 @@ function notifyCheck(){
   if(!S.loaded||!("Notification" in window)||Notification.permission!=="granted")return;
   const items=[...lowSupplies().map(s=>["s:"+s.id+":"+s.qty,"Reponer "+s.name,bname(s.bodega)+" · quedan "+fmt(s.qty)]),
     ...dueOrders().map(o=>["o:"+o.id+":"+o.due,"Pedido: "+o.title,fmtDate(o.due)]),
-    ...myTasks().map(t=>["t:"+t.id+":"+t.assignee,"Nueva tarea: "+t.title,"Termínala con una foto en la app"])];
+    ...myTasks().map(t=>["t:"+t.id+":"+t.assignee,"Nueva tarea: "+t.title,"Termínala con una foto en la app"]),
+    ...(isAdmin()?S.data.tasks.filter(t=>t.status==="hecha"&&t.createdBy===S.session.user&&t.doneBy!==S.session.user&&Date.now()-(t.doneAt||0)<864e5).map(t=>["td:"+t.id,"Tarea terminada: "+t.title,uname(t.doneBy)+" la terminó"+(t.note?": "+t.note:".")+" Mira la foto en la app."]):[])];
   let changed=false;
   for(const [k,t,b] of items){if(seen.has(k))continue;seen.add(k);changed=true;
     navigator.serviceWorker&&navigator.serviceWorker.ready.then(r=>r.showNotification(t,{body:b,icon:"icons/icon-192.png",badge:"icons/icon-192.png",tag:k.split(":").slice(0,2).join(":")})).catch(()=>{try{new Notification(t,{body:b})}catch(e){}})}
