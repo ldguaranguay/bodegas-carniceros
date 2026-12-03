@@ -114,8 +114,9 @@ h2 small{font-size:14px;font-weight:500;color:var(--sub)}
 .tabs button[aria-current=true]{color:var(--red)}
 .tabs svg{width:26px;height:26px}
 .badge{position:absolute;top:4px;left:calc(50% + 6px);background:var(--red);color:#fff;font-size:11px;min-width:18px;height:18px;border-radius:9px;display:grid;place-items:center;padding:0 5px}
-.sheet{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.4);display:flex;align-items:flex-end;justify-content:center}
-.sheet>form{background:var(--bg);width:100%;max-width:640px;border-radius:20px 20px 0 0;padding:18px max(16px,env(safe-area-inset-left,0px)) calc(20px + env(safe-area-inset-bottom,0px));max-height:92%;overflow:auto;display:grid;gap:12px;animation:up .25s ease}
+.sheet{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.4);display:flex;align-items:flex-end;justify-content:center;overscroll-behavior:contain;touch-action:none}
+body.locked{position:fixed;left:0;right:0;overflow:hidden}
+.sheet>form{background:var(--bg);width:100%;max-width:640px;border-radius:20px 20px 0 0;padding:18px max(16px,env(safe-area-inset-left,0px)) calc(20px + env(safe-area-inset-bottom,0px));max-height:92%;max-height:92dvh;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;-webkit-overflow-scrolling:touch;display:grid;gap:12px;align-content:start;animation:up .25s ease}
 @keyframes up{from{transform:translateY(40px);opacity:0}}
 @media(prefers-reduced-motion:reduce){.sheet>form{animation:none}.fzc{transition:none}}
 .sheet h3{margin:0;font-size:22px;letter-spacing:-.01em}
@@ -379,8 +380,8 @@ function viewOrders(){
 /* ---------- tareas ---------- */
 function homeTasks(){
   if(!isStaff())return"";
-  const n=isAdmin()?openTasks().length:myTasks().length;if(!n)return"";
-  return `<div class="alerts"><div class="alert" style="background:color-mix(in srgb,var(--ice) 13%,var(--card));cursor:pointer" data-a="tab" data-id="tareas"><i style="background:var(--ice)">✓</i><div class="grow"><b>${isAdmin()?`${n} tarea${n===1?"":"s"} sin terminar`:`Tienes ${n} tarea${n===1?"":"s"} asignada${n===1?"":"s"}`}</b><span class="muted">${isAdmin()?"Toca para ver quién las tiene":"Tócala para terminarla con una foto"}</span></div><span class="muted">›</span></div></div>`}
+  const mine=myTasks().length;const n=isAdmin()&&!mine?openTasks().length:mine;if(!n)return"";const adm=isAdmin()&&!mine;
+  return `<div class="alerts"><div class="alert" style="background:color-mix(in srgb,var(--ice) 13%,var(--card));cursor:pointer" data-a="tab" data-id="tareas"><i style="background:var(--ice)">✓</i><div class="grow"><b>${adm?`${n} tarea${n===1?"":"s"} sin terminar en el equipo`:`Tienes ${n} tarea${n===1?"":"s"} asignada${n===1?"":"s"}`}</b><span class="muted">${adm?"Toca para ver quién las tiene":"Tócala para terminarla con una foto"}</span></div><span class="muted">›</span></div></div>`}
 const dtf=t=>{const d=new Date(t||0);return d.toLocaleDateString("es-EC",{day:"numeric",month:"short"})+" "+d.toLocaleTimeString("es-EC",{hour:"2-digit",minute:"2-digit"})};
 function taskRow(t){
   const due=t.due?daysTo(t.due):null;const cls=t.status!=="pendiente"||due===null?"":due<0?"late":due<=1?"soon":"";
@@ -391,13 +392,15 @@ function taskRow(t){
   ${mine&&!S.readonly?`<button class="btn sm" style="margin-top:8px" data-a="finishtask" data-id="${esc(t.id)}">📷 Terminar con foto</button>`:""}</div>${st}</div>`}
 function viewTasks(){
   const all=S.data.tasks.slice();
-  const pend=(isAdmin()?all.filter(t=>t.status==="pendiente"):myTasks()).sort((a,b)=>String(a.due||"9").localeCompare(String(b.due||"9"))||(a.createdAt||0)-(b.createdAt||0));
+  const mineA=isAdmin()?myTasks():[];
+  const pend=(isAdmin()?all.filter(t=>t.status==="pendiente"&&t.assignee!==S.session.user):myTasks()).sort((a,b)=>String(a.due||"9").localeCompare(String(b.due||"9"))||(a.createdAt||0)-(b.createdAt||0));
   const hist=all.filter(t=>t.status!=="pendiente"&&(isAdmin()||t.assignee===S.session.user)).sort((a,b)=>(b.doneAt||b.deletedAt||0)-(a.doneAt||a.deletedAt||0));
   const showH=S.histAll?hist:hist.slice(0,15);
   setTimeout(loadThumbs,0);
   return `<h1>Tareas</h1><p class="lead">${isAdmin()?"Asigna tareas a cada bodeguero. Se terminan solo con una foto del trabajo hecho.":"Tus tareas asignadas. Para terminar una, toma una foto del trabajo hecho."}</p>
   ${isAdmin()?`<p style="margin-top:16px"><button class="btn" data-a="newtask">＋ Asignar tarea</button></p>`:""}
-  <h2>${isAdmin()?"Pendientes":"Mis tareas"} <small>${pend.length||""}</small></h2>
+  ${mineA.length?`<h2>Mis tareas <small>${mineA.length}</small></h2><div class="card list olist">${mineA.map(taskRow).join("")}</div>`:""}
+  <h2>${isAdmin()?"Pendientes del equipo":"Mis tareas"} <small>${pend.length||""}</small></h2>
   <div class="card list olist">${pend.map(taskRow).join("")||`<div class="empty">${isAdmin()?"No hay tareas pendientes.":"No tienes tareas pendientes."}</div>`}</div>
   <h2>Registro de actividades <small>${hist.length||""}</small></h2>
   <div class="card list olist">${showH.map(taskRow).join("")||'<div class="empty">Aún no hay actividades terminadas.</div>'}
@@ -408,7 +411,7 @@ function loadThumbs(){document.querySelectorAll("img[data-thumb]").forEach(async
 function sheetTask(){
   const t=new Date();const iso=x=>x.getFullYear()+"-"+String(x.getMonth()+1).padStart(2,"0")+"-"+String(x.getDate()).padStart(2,"0");
   openSheet(`<h3>Asignar tarea</h3>
-  <label>Para quién<select id="ta" required><option value="">Elige un bodeguero</option>${WORKERS.map(u=>`<option value="${u}">${uname(u)}</option>`).join("")}</select></label>
+  <label>Para quién<select id="ta" required><option value="">Elige a quién</option>${USERS.map(u=>`<option value="${u}">${uname(u)}${ADMINS.includes(u)?" (administrador)":""}</option>`).join("")}</select></label>
   <label>Tarea<input id="tt" required maxlength="80" placeholder="Ej. Limpiar congelador 2 de Ibarra"></label>
   <label>Detalle (opcional)<textarea id="td" maxlength="300" placeholder="Qué hay que hacer exactamente"></textarea></label>
   <label>Para cuándo (opcional)<input id="tdu" type="date" min="${iso(t)}"></label>`,
@@ -473,13 +476,17 @@ function renderLogin(step){
 
 /* ---------- sheets ---------- */
 function openSheet(html,onSubmit,after){
+  lockBody();
   sheetEl.innerHTML=`<div class="sheet" data-a="closesheet"><form id="sf">${html}<div class="err" id="se"></div><div class="row"><button type="button" class="btn ghost" data-a="closesheet">Cancelar</button><button class="btn" type="submit">Guardar</button></div></form></div>`;
   const f=document.getElementById("sf");
   f.onsubmit=async e=>{e.preventDefault();const b=f.querySelector("[type=submit]");b.disabled=true;try{await onSubmit(f);closeSheet()}catch(err){document.getElementById("se").textContent=errMsg(err);b.disabled=false}};
   if(after)after(f);
   const first=f.querySelector("input,select");if(first)setTimeout(()=>first.focus(),50);
 }
-function closeSheet(){if(!sheetEl.innerHTML)return;sheetEl.innerHTML="";render()}
+let lockY=null;
+function lockBody(){if(lockY!==null)return;lockY=window.scrollY;document.body.style.top=(-lockY)+"px";document.body.classList.add("locked")}
+function unlockBody(){if(lockY===null)return;document.body.classList.remove("locked");document.body.style.top="";window.scrollTo(0,lockY);lockY=null}
+function closeSheet(){if(!sheetEl.innerHTML)return;sheetEl.innerHTML="";unlockBody();render()}
 function errMsg(e){if(e&&e.message&&!e.code)return e.message;if(e&&e.code==="permission-denied"){return"No tienes permiso para guardar. Vuelve a entrar como bodeguero."}if(e&&e.code==="resource-exhausted")return"Se alcanzó el límite gratuito de hoy.";return"No se pudo guardar. Revisa la conexión e intenta de nuevo."}
 function toast(t){const d=document.createElement("div");d.className="toast";d.textContent=t;document.body.appendChild(d);setTimeout(()=>d.remove(),2200)}
 const need=()=>{if(!db)throw new Error("Sin conexión a la base de datos.")};
@@ -598,7 +605,7 @@ document.addEventListener("click",async e=>{
 /* sin zoom con pellizco ni doble toque (iOS ignora user-scalable) */
 for(const ev of ["gesturestart","gesturechange","gestureend"])document.addEventListener(ev,e=>e.preventDefault(),{passive:false});
 document.addEventListener("touchmove",e=>{if(e.touches&&e.touches.length>1)e.preventDefault()},{passive:false});
-{let lastTouch=0;document.addEventListener("touchend",e=>{const n=Date.now();if(n-lastTouch<300&&!e.target.closest("input,textarea,select,button,[data-a]"))e.preventDefault();lastTouch=n},{passive:false});}
+{let lastTouch=0;document.addEventListener("touchend",e=>{const n=Date.now();if(n-lastTouch<300&&!e.target.closest("input,textarea,select,button,label,a,summary,img,[data-a],.sheet"))e.preventDefault();lastTouch=n},{passive:false});}
 
 /* ---------- data ---------- */
 let auth=null;
@@ -646,7 +653,8 @@ const seen=new Set(store.get("cx_seen")||[]);
 function notifyCheck(){
   if(!S.loaded||!("Notification" in window)||Notification.permission!=="granted")return;
   const items=[...lowSupplies().map(s=>["s:"+s.id+":"+s.qty,"Reponer "+s.name,bname(s.bodega)+" · quedan "+fmt(s.qty)]),
-    ...dueOrders().map(o=>["o:"+o.id+":"+o.due,"Pedido: "+o.title,fmtDate(o.due)])];
+    ...dueOrders().map(o=>["o:"+o.id+":"+o.due,"Pedido: "+o.title,fmtDate(o.due)]),
+    ...myTasks().map(t=>["t:"+t.id,"Nueva tarea: "+t.title,"Termínala con una foto en la app"])];
   let changed=false;
   for(const [k,t,b] of items){if(seen.has(k))continue;seen.add(k);changed=true;
     navigator.serviceWorker&&navigator.serviceWorker.ready.then(r=>r.showNotification(t,{body:b,icon:"icons/icon-192.png",badge:"icons/icon-192.png",tag:k.split(":").slice(0,2).join(":")})).catch(()=>{try{new Notification(t,{body:b})}catch(e){}})}
