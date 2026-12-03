@@ -564,6 +564,7 @@ function sheetMove(type){
   const SL={congelado:"❄ Congelado",semi:"Semicongelado",fresco:"Fresco"};
   const stPills=()=>(type==="out"?["congelado","semi","fresco"]:["congelado","fresco"]).map(k=>`<button type="button" data-s="${k}" aria-pressed="${state===k}">${SL[k]}${type==="out"&&pick?` · ${fmt(avail(pick,k))}`:""}</button>`).join("");
   openSheet(`<h3>${type==="in"?"Ingresar a":"Sacar de"} ${esc(f.name)}</h3>
+  ${type==="in"?`<button type="button" class="btn ghost" data-voice="1">🎤 Ingresar por voz</button>`:""}
   <label>Producto</label><div class="pills" id="pp">${S.data.products.map(p=>`<button type="button" data-p="${esc(p.id)}" aria-pressed="${p.id===pick}"><i class="dot" style="background:${esc(prodColor(p))}"></i>${esc(p.name)}${type==="out"?` · ${fmt(avail(p.id,"congelado")+avail(p.id,"semi")+avail(p.id,"fresco"))}`:""}</button>`).join("")}
   <button type="button" data-newp="1">＋ Otro tipo</button></div>
   <label>Estado <span style="color:var(--red)">*</span></label><div class="pills" id="ps">${stPills()}</div>
@@ -573,8 +574,95 @@ function sheetMove(type){
   async fm=>{need();const q=parseInt(fm.querySelector("#mq").value,10);if(!pick)throw new Error("Elige un producto.");if(!state)throw new Error("Elige el estado de las unidades.");if(!(q>0))throw new Error("Ingresa una cantidad de unidades válida.");
     if(type==="out"){const a=avail(pick,state);if(q>a)throw new Error(`Solo hay ${U(a)} ${state==="fresco"?"frescas":state==="semi"?"semicongeladas":"congeladas"} de ese producto.`)}
     await db.collection("moves").add({freezer:f.id,bodega:f.bodega,product:pick,qty:q,unit:"u",state,type,note:fm.querySelector("#mn").value.trim(),by:S.session.user,at:Date.now()});toast(type==="in"?`Ingreso registrado (${state})`:`Salida registrada (${SL[state].replace("❄ ","").toLowerCase()})`)},
-  fm=>{fm.querySelector("#pp").onclick=e=>{const b=e.target.closest("button");if(!b)return;if(b.dataset.newp){closeSheet();sheetProduct(()=>sheetMove(type));return}pick=b.dataset.p;fm.querySelectorAll("#pp [data-p]").forEach(x=>x.setAttribute("aria-pressed",x.dataset.p===pick));fm.querySelector("#ps").innerHTML=stPills()};
+  fm=>{const vb=fm.querySelector("[data-voice]");if(vb)vb.onclick=()=>{closeSheet();sheetVoice(f)};
+    fm.querySelector("#pp").onclick=e=>{const b=e.target.closest("button");if(!b)return;if(b.dataset.newp){closeSheet();sheetProduct(()=>sheetMove(type));return}pick=b.dataset.p;fm.querySelectorAll("#pp [data-p]").forEach(x=>x.setAttribute("aria-pressed",x.dataset.p===pick));fm.querySelector("#ps").innerHTML=stPills()};
     fm.querySelector("#ps").onclick=e=>{const b=e.target.closest("button");if(!b)return;state=b.dataset.s;fm.querySelector("#ps").innerHTML=stPills()}});
+}
+/* ---------- ingresar por voz ---------- */
+const NUMW={un:1,uno:1,una:1,dos:2,tres:3,cuatro:4,cinco:5,seis:6,siete:7,ocho:8,nueve:9,diez:10,once:11,doce:12,trece:13,catorce:14,quince:15,dieciseis:16,diecisiete:17,dieciocho:18,diecinueve:19,veinte:20,veintiun:21,veintiuno:21,veintiuna:21,veintidos:22,veintitres:23,veinticuatro:24,veinticinco:25,veintiseis:26,veintisiete:27,veintiocho:28,veintinueve:29,treinta:30,cuarenta:40,cincuenta:50,sesenta:60,setenta:70,ochenta:80,noventa:90,cien:100,ciento:100,doscientos:200,doscientas:200,trescientos:300,trescientas:300,cuatrocientos:400,quinientos:500,media:0.5,docena:12};
+const nrm=t=>String(t||"").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"");
+const sing=w=>w.length>4&&/es$/.test(w)&&!/(ces|ses)$/.test(w)?w.slice(0,-2):w.length>3&&/s$/.test(w)?w.slice(0,-1):w;
+function lev(a,b){const m=a.length,n=b.length;if(!m)return n;if(!n)return m;let p=[...Array(n+1).keys()];for(let i=1;i<=m;i++){const c=[i];for(let j=1;j<=n;j++)c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));p=c}return p[n]}
+const FILL=new Set("de del el la los las y e en con unidad unidades u piezas pieza ingresa ingresar ingreso agrega agregar pon poner meter mete al a para tambien mas luego despues son estan esta hay que kilos kilo libras cajas caja".split(" "));
+function matchProduct(words){
+  const w=words.map(sing).filter(x=>x&&!FILL.has(x));if(!w.length)return null;
+  let best=null,bs=0;
+  for(const p of S.data.products){const pw=nrm(p.name).split(/[^a-z0-9ñ]+/).filter(Boolean).map(sing).filter(x=>!FILL.has(x));let sc=0;
+    for(const a of w)for(const b of pw){if(a===b)sc+=2;else if(Math.min(a.length,b.length)>=4&&(a.startsWith(b)||b.startsWith(a)))sc+=1.5;else if(Math.min(a.length,b.length)>=5&&(lev(a,b)<=2||a.slice(0,5)===b.slice(0,5)))sc+=1}
+    if(sc>bs){bs=sc;best=p}}
+  if(bs>=1)return {p:best};
+  let ws=words.slice();while(ws.length&&FILL.has(ws[0]))ws.shift();while(ws.length&&FILL.has(ws[ws.length-1]))ws.pop();
+  const nm=ws.join(" ");return {name:nm.charAt(0).toUpperCase()+nm.slice(1)}}
+function parseDictation(text,fz){
+  let t=nrm(text).replace(/(\d+)[.,](\d+)/g,"$1.$2").replace(/[,;:.!?¿¡]/g," , ");
+  // congelador N
+  let freezer=fz;
+  const fm=t.match(/(?:en (?:el )?)?congelador (?:numero )?(\d+|uno|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez)/);
+  if(fm){const n=String(/\d/.test(fm[1])?fm[1]:NUMW[fm[1]]);const cand=S.data.freezers.filter(x=>x.bodega===fz.bodega&&nrm(x.name).replace(/\D+/g," ").trim().split(" ").includes(n));if(cand.length===1)freezer=cand[0];t=t.replace(fm[0]," , ")}
+  const toks=t.split(/\s+/).filter(Boolean);
+  const items=[];let cur=null,global=null,pendState=null;
+  const stOf=w=>/^fresc[oa]s?$/.test(w)?"fresco":/^congelad[oa]s?$/.test(w)?"congelado":/^semi/.test(w)?"semi":null;
+  for(let i=0;i<toks.length;i++){const w=toks[i];
+    let n=/^\d+(\.\d+)?$/.test(w)?parseFloat(w):(w in NUMW&&w!=="media"&&w!=="docena")?NUMW[w]:null;
+    if(n!==null){ // "treinta y cinco", "ciento veinte"
+      while(i+2<toks.length&&toks[i+1]==="y"&&NUMW[toks[i+2]]&&NUMW[toks[i+2]]<10&&n%10===0&&n>=30){n+=NUMW[toks[i+2]];i+=2}
+      while(i+1<toks.length&&NUMW[toks[i+1]]&&n>=100&&NUMW[toks[i+1]]<100){n+=NUMW[toks[i+1]];i++}
+      if(i+1<toks.length&&toks[i+1].startsWith("docena")){n*=12;i++}
+      if(!items.length&&pendState&&!global)global=pendState;cur={qty:n,words:[],state:null};items.push(cur);continue}
+    const st=stOf(w);
+    if(st){if(/^(todo|todos|todas|toda)$/.test(toks[i-1]||""))global=st;else if(cur&&cur.words.length)cur.state=cur.state||st;else if(cur)cur.state=st;else pendState=st;continue}
+    if(w===",")continue;
+    if(/^(todo|todos|todas|toda)$/.test(w))continue;
+    if(cur)cur.words.push(w)}
+  const out=[];
+  for(const it of items){if(!(it.qty>0))continue;const m=matchProduct(it.words);if(!m)continue;
+    out.push({qty:Math.round(it.qty),state:it.state||global||null,product:m.p?m.p.id:null,newName:m.p?null:m.name})}
+  // unir líneas repetidas
+  const merged=[];for(const x of out){const y=merged.find(z=>z.product&&z.product===x.product&&z.state===x.state);if(y)y.qty+=x.qty;else merged.push(x)}
+  return {items:merged,freezer}}
+window.__parseDictation=parseDictation;
+function sheetVoice(f){
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let rec=null,on=false;
+  openSheet(`<h3>Ingresar por voz</h3><p class="muted" style="margin:0">${esc(f.name)} · ${esc(bname(f.bodega))}. Di qué ingresas, por ejemplo: <i>"10 chuleteros frescos, 5 nucas congeladas y 8 costillas frescas"</i>.</p>
+  ${SR?`<button type="button" class="btn red" id="mic">🎤 Empezar a hablar</button>`:""}
+  <label>${SR?"Lo que dijiste (puedes corregirlo)":"Dicta con el micrófono del teclado o escribe"}<textarea id="vt" rows="4" placeholder="10 chuleteros frescos y 5 nucas congeladas"></textarea></label>
+  ${SR?"":`<p class="muted" style="margin:-6px 0 0">En este teléfono la app no puede escuchar directamente: toca el cuadro y usa el 🎤 de tu teclado.</p>`}`,
+  async fm=>{if(rec&&on)rec.stop();const txt=fm.querySelector("#vt").value.trim();if(!txt)throw new Error("Dicta o escribe lo que vas a ingresar.");
+    const r=parseDictation(txt,f);if(!r.items.length)throw new Error("No entendí cantidades y productos. Ejemplo: 10 chuleteros frescos.");
+    setTimeout(()=>sheetVoiceConfirm(r.freezer,r.items,txt),60)},
+  fm=>{fm.querySelector("[type=submit]").textContent="Revisar";const ta=fm.querySelector("#vt");if(!SR){setTimeout(()=>ta.focus(),80);return}
+    const mic=fm.querySelector("#mic");let base="";
+    mic.onclick=()=>{if(on){rec.stop();return}
+      try{rec=new SR();rec.lang="es-EC";rec.interimResults=true;rec.continuous=true;base=ta.value?ta.value.trim()+" ":"";
+        rec.onresult=e=>{let fin="",tmp="";for(let i=0;i<e.results.length;i++){const r=e.results[i];if(r.isFinal)fin+=r[0].transcript+" ";else tmp+=r[0].transcript}ta.value=(base+fin+tmp).replace(/\s+/g," ").trim()};
+        rec.onend=()=>{on=false;mic.textContent="🎤 Seguir hablando";mic.classList.add("red")};
+        rec.onerror=e=>{on=false;mic.textContent="🎤 Intentar de nuevo";document.getElementById("se").textContent=e.error==="not-allowed"?"Permite el micrófono para dictar, o usa el 🎤 del teclado.":"No se pudo escuchar. Usa el 🎤 del teclado o escribe."};
+        rec.start();on=true;mic.textContent="⏹ Terminar de hablar";mic.classList.remove("red")}
+      catch(e){document.getElementById("se").textContent="No se pudo usar el micrófono. Usa el 🎤 del teclado o escribe."}}});
+}
+function sheetVoiceConfirm(f,items,txt){
+  const fzs=S.data.freezers.filter(x=>x.bodega===f.bodega);
+  const pname=it=>it.product?(prodById(it.product)||{}).name:it.newName;
+  const row=(it,i)=>`<div class="card" style="padding:12px 14px;display:grid;gap:8px" data-row="${i}">
+    <div style="display:flex;gap:10px;align-items:center"><div class="grow"><b>${esc(pname(it))}</b>${it.product?"":` <span class="chip r" style="font-size:11px;padding:2px 8px">nuevo producto</span>`}</div>
+    <input type="number" inputmode="numeric" min="1" step="1" value="${it.qty}" data-q="${i}" style="width:84px;text-align:right"><span class="muted">u.</span>
+    <button type="button" class="ax" data-rm="${i}" aria-label="Quitar">✕</button></div>
+    <div class="pills" data-st="${i}">${["congelado","fresco"].map(k=>`<button type="button" data-s="${k}" aria-pressed="${it.state===k}">${k==="congelado"?"❄ Congelado":"Fresco"}</button>`).join("")}</div>
+    ${it.state?"":`<span class="err" style="margin:0">¿Están frescas o congeladas?</span>`}</div>`;
+  const draw=fm=>{fm.querySelector("#vl").innerHTML=items.map(row).join("")||'<div class="empty">No quedó nada para ingresar.</div>'};
+  openSheet(`<h3>Confirma el ingreso</h3><p class="muted" style="margin:0">“${esc(txt)}”</p>
+  <label>Congelador<select id="vf">${fzs.map(x=>`<option value="${esc(x.id)}" ${x.id===f.id?"selected":""}>${esc(x.name)}</option>`).join("")}</select></label>
+  <div id="vl" style="display:grid;gap:10px"></div>`,
+  async fm=>{need();if(!items.length)throw new Error("No hay nada para ingresar.");const miss=items.filter(x=>!x.state);if(miss.length)throw new Error(`Elige si ${pname(miss[0])} está fresco o congelado.`);
+    const fid=fm.querySelector("#vf").value;const F=S.data.freezers.find(x=>x.id===fid)||f;
+    for(const it of items)if(!it.product){const ex=S.data.products.find(p=>nrm(p.name)===nrm(it.newName));if(ex)it.product=ex.id;else{const ref=await db.collection("products").add({name:it.newName,color:COLORS[S.data.products.length%COLORS.length],order:Date.now()});it.product=ref.id}}
+    const b=db.batch(),now=Date.now();items.forEach((it,k)=>b.set(db.collection("moves").doc(),{freezer:F.id,bodega:F.bodega,product:it.product,qty:it.qty,unit:"u",state:it.state,type:"in",note:"Por voz",by:S.session.user,at:now+k}));
+    await b.commit();S.freezer=F.id;toast(`Ingresado: ${items.reduce((a,x)=>a+x.qty,0)} u. en ${F.name}`)},
+  fm=>{fm.querySelector("[type=submit]").textContent="Guardar ingreso";draw(fm);
+    fm.querySelector("#vl").onclick=e=>{const b=e.target.closest("button");if(!b)return;
+      if(b.dataset.rm!==undefined){items.splice(+b.dataset.rm,1);draw(fm);return}
+      const g=b.closest("[data-st]");if(g&&b.dataset.s){items[+g.dataset.st].state=b.dataset.s;draw(fm)}};
+    fm.querySelector("#vl").oninput=e=>{const i=e.target.dataset.q;if(i!==undefined){const v=parseInt(e.target.value,10);if(v>0)items[+i].qty=v}}});
 }
 function sheetProducts(){
   const all={};for(const b of BODEGAS){const t=bodegaStock(b.id);for(const k in t)all[k]=(all[k]||0)+Math.max(0,t[k])}
