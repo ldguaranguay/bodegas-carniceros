@@ -16,7 +16,7 @@
 <style>
 /* VOICE everyday work tool for a butcher's cold rooms, Apple-calm
    IDEA an iOS app: grouped lists, large titles, segmented bodega switch, bottom tab bar
-   PICTURE each freezer drawn as a chest whose fill shows kg by cut, colour per product
+   PICTURE each freezer drawn as a chest whose fill shows units by cut, colour per product
    COLOUR white/near-black grounds, ink, meat red accent, ice blue for cold, amber/red alerts
    TYPE system SF stack, heavy large titles, regular body
    LAYOUT single column max 640px, sticky header with segmented control, fixed tab bar */
@@ -32,6 +32,8 @@ header{position:sticky;top:0;z-index:5;background:var(--bar);backdrop-filter:sat
 .hrow{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-block:10px 8px}
 .who{font-size:14px;color:var(--sub);display:flex;align-items:center;gap:8px}
 .chip{font-size:13px;font-weight:600;padding:4px 10px;border-radius:99px;background:var(--fill);white-space:nowrap}
+.chip.st-fz{background:color-mix(in srgb,var(--ice) 15%,transparent);color:var(--ice)}
+.chip.st-fr{background:color-mix(in srgb,var(--ok) 15%,transparent);color:var(--ok)}
 .chip.r{background:color-mix(in srgb,var(--red) 14%,transparent);color:var(--red)}
 .seg{display:grid;grid-template-columns:1fr 1fr;background:var(--fill);border-radius:10px;padding:2px;margin-bottom:10px}
 .seg button{padding:7px 0;border-radius:8px;font-size:14px;font-weight:600;color:var(--sub)}
@@ -139,8 +141,31 @@ const app=document.getElementById("app"),sheetEl=document.getElementById("sheet"
 /* ---------- derived ---------- */
 const prodColor=p=>p.color||COLORS[0];
 const prodById=id=>S.data.products.find(p=>p.id===id);
-function stockOf(freezerId){const m={};for(const mv of S.data.moves){if(mv.freezer!==freezerId)continue;m[mv.product]=(m[mv.product]||0)+(mv.type==="out"?-mv.qty:mv.qty);}return m}
-function bodegaStock(b){const m={};for(const f of S.data.freezers.filter(f=>f.bodega===b)){const s=stockOf(f.id);for(const k in s)m[k]=(m[k]||0)+s[k];}return m}
+/* Unidades por estado. Lo ingresado "fresco" pasa solo a "congelado" a las 48 h.
+   Las salidas de fresco consumen primero las unidades frescas más antiguas. */
+const FREEZE_MS=2*864e5;
+function detail(fids){
+  const set=new Set(fids),by={};
+  const mature=(x,t)=>{while(x.b.length&&x.b[0].at+FREEZE_MS<=t)x.fz+=x.b.shift().q};
+  const ev=S.data.moves.filter(m=>set.has(m.freezer)).sort((a,b)=>(a.at||0)-(b.at||0));
+  for(const m of ev){const k=m.freezer+"|"+m.product;const x=by[k]||(by[k]={p:m.product,b:[],fz:0});mature(x,m.at||0);
+    const fresh=m.state==="fresco";
+    if(m.type!=="out"){if(fresh)x.b.push({at:m.at||0,q:m.qty});else x.fz+=m.qty}
+    else if(fresh){let r=m.qty;while(r>0&&x.b.length){const t=Math.min(r,x.b[0].q);x.b[0].q-=t;r-=t;if(!x.b[0].q)x.b.shift()}}
+    else x.fz-=m.qty}
+  const now=Date.now(),out={};
+  for(const x of Object.values(by)){mature(x,now);const o=out[x.p]||(out[x.p]={fresh:0,frozen:0,next:null});o.frozen+=Math.max(0,x.fz);
+    for(const b of x.b){o.fresh+=b.q;const t=b.at+FREEZE_MS;if(!o.next||t<o.next)o.next=t}}
+  return out}
+const totals=d=>{const m={};for(const k in d)m[k]=d[k].fresh+d[k].frozen;return m};
+const fzIds=b=>S.data.freezers.filter(f=>f.bodega===b).map(f=>f.id);
+function stockOf(freezerId){return totals(detail([freezerId]))}
+function bodegaStock(b){return totals(detail(fzIds(b)))}
+const sumK=(d,k)=>Object.values(d).reduce((a,x)=>a+x[k],0);
+const U=n=>fmt(n)+" u.";
+function inTime(t){const h=Math.max(0,Math.ceil((t-Date.now())/36e5));return h>=24?`en ${Math.floor(h/24)} d ${h%24} h`:`en ${h} h`}
+function stateLine(x){if(!x||(!x.fresh&&!x.frozen))return"";const parts=[];if(x.frozen)parts.push(`❄ ${fmt(x.frozen)} congelada${x.frozen===1?"":"s"}`);if(x.fresh)parts.push(`${fmt(x.fresh)} fresca${x.fresh===1?"":"s"} · se congela${x.fresh===1?"":"n"} ${inTime(x.next)}`);return `<div class="muted">${parts.join(" · ")}</div>`}
+function stateChips(d){const fr=sumK(d,"fresh"),fz=sumK(d,"frozen");if(!fr&&!fz)return"";return `<div class="legend" style="margin-top:12px"><span class="chip st-fz">❄ ${fmt(fz)} congeladas</span>${fr?`<span class="chip st-fr">${fmt(fr)} frescas</span>`:""}</div>`}
 const sum=o=>Object.values(o).reduce((a,b)=>a+Math.max(0,b),0);
 function daysTo(d){const t=new Date();t.setHours(0,0,0,0);const x=new Date(d+"T00:00:00");return Math.round((x-t)/864e5)}
 function lowSupplies(){return S.data.supplies.filter(s=>typeof s.qty==="number"&&s.qty<=LOW)}
@@ -183,42 +208,42 @@ function stackHtml(stock){
   const tot=sum(stock);const ps=S.data.products.filter(p=>stock[p.id]>0);
   if(!tot)return `<div class="stack"></div>`;
   return `<div class="stack">${ps.map(p=>`<div style="width:${stock[p.id]/tot*100}%;background:${esc(prodColor(p))}"></div>`).join("")}</div>
-  <div class="legend">${ps.map(p=>`<span><i class="dot" style="background:${esc(prodColor(p))}"></i>${esc(p.name)} ${fmt(stock[p.id])} kg</span>`).join("")}</div>`;
+  <div class="legend">${ps.map(p=>`<span><i class="dot" style="background:${esc(prodColor(p))}"></i>${esc(p.name)} ${U(stock[p.id])}</span>`).join("")}</div>`;
 }
 function viewHome(){
-  const st=bodegaStock(S.bodega),tot=sum(st);
+  const dd=detail(fzIds(S.bodega)),st=totals(dd),tot=sum(st);
   const fz=S.data.freezers.filter(f=>f.bodega===S.bodega);
   const recent=S.data.moves.filter(m=>m.bodega===S.bodega).sort((a,b)=>(b.at||0)-(a.at||0)).slice(0,6);
   return `<h1>${esc(bname(S.bodega))}</h1><p class="lead">${fz.length} congelador${fz.length===1?"":"es"} · ${S.data.supplies.filter(s=>s.bodega===S.bodega).length} insumos controlados</p>
   ${alertsHtml(false)}
   ${("Notification" in window)&&Notification.permission==="default"?`<div class="card list" style="margin-top:14px"><div><div class="grow"><b>Avisos en este teléfono</b><div class="muted">Recibe una notificación cuando falten insumos o se acerque un pedido.</div></div><button class="btn sm" onclick="enableNotifs()">Activar</button></div></div>`:""}
   <h2>En congeladores</h2>
-  <div class="card" style="padding:18px"><div class="big">${fmt(tot)}<span>kg</span></div>${stackHtml(st)}${!tot?'<p class="muted" style="margin:10px 0 0">Aún no hay carne registrada en esta bodega.</p>':""}</div>
+  <div class="card" style="padding:18px"><div class="big">${fmt(tot)}<span>unidades</span></div>${stackHtml(st)}${stateChips(dd)}${!tot?'<p class="muted" style="margin:10px 0 0">Aún no hay carne registrada en esta bodega.</p>':""}</div>
   <h2>Por producto</h2>
-  <div class="card list">${S.data.products.map(p=>{const v=Math.max(0,st[p.id]||0);return `<div><i class="dot" style="background:${esc(prodColor(p))}"></i><div class="grow">${esc(p.name)}<div class="bar2"><div style="width:${tot?v/tot*100:0}%;background:${esc(prodColor(p))}"></div></div></div><span class="num">${fmt(v)} kg</span></div>`}).join("")||'<div class="empty">Sin productos</div>'}</div>
+  <div class="card list">${S.data.products.map(p=>{const v=Math.max(0,st[p.id]||0);return `<div><i class="dot" style="background:${esc(prodColor(p))}"></i><div class="grow">${esc(p.name)}${stateLine(dd[p.id])}<div class="bar2"><div style="width:${tot?v/tot*100:0}%;background:${esc(prodColor(p))}"></div></div></div><span class="num">${U(v)}</span></div>`}).join("")||'<div class="empty">Sin productos</div>'}</div>
   <h2>Últimos movimientos</h2>
   <div class="card list">${recent.map(moveRow).join("")||'<div class="empty">Todavía no hay movimientos.</div>'}</div>`;
 }
 function moveRow(m){const p=prodById(m.product)||{name:"Producto",color:"#999"};const f=S.data.freezers.find(x=>x.id===m.freezer);const d=new Date(m.at||0);
-  return `<div><i class="dot" style="background:${esc(prodColor(p))}"></i><div class="grow">${esc(p.name)}<div class="muted">${esc(f?f.name:"")} · ${esc(m.by||"")} · ${d.toLocaleDateString("es-EC",{day:"numeric",month:"short"})} ${d.toLocaleTimeString("es-EC",{hour:"2-digit",minute:"2-digit"})}</div></div><span class="num" style="color:${m.type==="out"?"var(--sub)":"var(--ok)"}">${m.type==="out"?"−":"+"}${fmt(m.qty)} kg</span></div>`}
+  return `<div><i class="dot" style="background:${esc(prodColor(p))}"></i><div class="grow">${esc(p.name)} <span class="chip ${m.state==="fresco"?"st-fr":"st-fz"}" style="font-size:11px;padding:2px 8px">${m.state==="fresco"?"fresco":"❄ congelado"}</span><div class="muted">${esc(f?f.name:"")} · ${esc(m.by||"")} · ${d.toLocaleDateString("es-EC",{day:"numeric",month:"short"})} ${d.toLocaleTimeString("es-EC",{hour:"2-digit",minute:"2-digit"})}</div></div><span class="num" style="color:${m.type==="out"?"var(--sub)":"var(--ok)"}">${m.type==="out"?"−":"+"}${U(m.qty)}</span></div>`}
 function chest(stock,h){const tot=sum(stock);const cap=Math.max(tot,1)*1;const ps=S.data.products.filter(p=>stock[p.id]>0);const full=Math.min(1,tot/150);
   return `<div class="chest" style="${h?`height:${h}px`:""}">${ps.map(p=>`<div style="height:${stock[p.id]/cap*full*86}%;background:${esc(prodColor(p))}"></div>`).join("")}</div>`}
 function viewFreezers(){
   const fz=S.data.freezers.filter(f=>f.bodega===S.bodega).sort((a,b)=>(a.createdAt||0)-(b.createdAt||0));
   return `<h1>Congeladores</h1><p class="lead">Cada congelador lleva su propio inventario. Toca uno para ver o registrar.</p>
-  <div class="fz">${fz.map(f=>{const s=stockOf(f.id);return `<button class="fzc" data-a="openfz" data-id="${esc(f.id)}">${chest(s)}<div><b>${esc(f.name)}</b><div class="muted">${fmt(sum(s))} kg</div></div></button>`}).join("")}
+  <div class="fz">${fz.map(f=>{const s=stockOf(f.id);return `<button class="fzc" data-a="openfz" data-id="${esc(f.id)}">${chest(s)}<div><b>${esc(f.name)}</b><div class="muted">${U(sum(s))}</div></div></button>`}).join("")}
   ${canEdit()?`<button class="fzc add" data-a="newfz">＋ Nuevo congelador</button>`:""}</div>
   ${!fz.length?`<p class="empty">${canEdit()?"Crea el primer congelador de esta bodega.":"Esta bodega aún no tiene congeladores."}</p>`:""}`;
 }
 function viewFreezer(){
   const f=S.data.freezers.find(x=>x.id===S.freezer);if(!f){S.freezer=null;return viewFreezers()}
-  const s=stockOf(f.id);const moves=S.data.moves.filter(m=>m.freezer===f.id).sort((a,b)=>(b.at||0)-(a.at||0)).slice(0,30);
+  const dd=detail([f.id]),s=totals(dd);const moves=S.data.moves.filter(m=>m.freezer===f.id).sort((a,b)=>(b.at||0)-(a.at||0)).slice(0,30);
   return `<p style="margin:14px 0 0"><button class="link" data-a="back">‹ Congeladores</button></p>
   <h1>${esc(f.name)}</h1><p class="lead">${esc(bname(f.bodega))}${f.note?" · "+esc(f.note):""}</p>
-  <div class="card hero"><div style="width:110px">${chest(s,120)}</div><div><div class="big">${fmt(sum(s))}<span>kg</span></div><div class="muted">en este congelador</div></div></div>
+  <div class="card hero"><div style="width:110px">${chest(s,120)}</div><div><div class="big">${fmt(sum(s))}<span>unidades</span></div><div class="muted">en este congelador</div>${stateChips(dd)}</div></div>
   ${canEdit()?`<div class="row" style="margin-top:12px"><button class="btn" data-a="move" data-t="in">Ingresar</button><button class="btn ghost" data-a="move" data-t="out">Sacar</button></div>`:""}
   <h2>Contenido</h2>
-  <div class="card list">${S.data.products.map(p=>`<div><i class="dot" style="background:${esc(prodColor(p))}"></i><span class="grow">${esc(p.name)}</span><span class="num">${fmt(Math.max(0,s[p.id]||0))} kg</span></div>`).join("")}</div>
+  <div class="card list">${S.data.products.map(p=>`<div><i class="dot" style="background:${esc(prodColor(p))}"></i><div class="grow">${esc(p.name)}${stateLine(dd[p.id])}</div><span class="num">${U(Math.max(0,s[p.id]||0))}</span></div>`).join("")}</div>
   <h2>Historial <small>${moves.length?"últimos "+moves.length:""}</small></h2>
   <div class="card list">${moves.map(moveRow).join("")||'<div class="empty">Sin movimientos todavía.</div>'}</div>
   ${canEdit()?`<p style="text-align:center;margin-top:24px"><button class="link" data-a="editfz">Renombrar</button> &nbsp; · &nbsp; <button class="link" style="color:var(--red)" data-a="delfz">Eliminar congelador</button></p>`:""}`;
@@ -281,16 +306,21 @@ function toast(t){const d=document.createElement("div");d.className="toast";d.te
 const need=()=>{if(!db)throw new Error("Sin conexión a la base de datos.")};
 
 function sheetMove(type){
-  const f=S.data.freezers.find(x=>x.id===S.freezer);let pick=S.data.products[0]&&S.data.products[0].id;const st=stockOf(f.id);
+  const f=S.data.freezers.find(x=>x.id===S.freezer);let pick=S.data.products[0]&&S.data.products[0].id;let state="congelado";const dd=detail([f.id]);
+  const avail=(p,st)=>{const x=dd[p]||{fresh:0,frozen:0};return st==="fresco"?x.fresh:x.frozen};
+  const stPills=()=>["congelado","fresco"].map(k=>`<button type="button" data-s="${k}" aria-pressed="${state===k}">${k==="congelado"?"❄ Congelado":"Fresco"}${type==="out"&&pick?` · ${fmt(avail(pick,k))}`:""}</button>`).join("");
   openSheet(`<h3>${type==="in"?"Ingresar a":"Sacar de"} ${esc(f.name)}</h3>
-  <label>Producto</label><div class="pills" id="pp">${S.data.products.map(p=>`<button type="button" data-p="${esc(p.id)}" aria-pressed="${p.id===pick}"><i class="dot" style="background:${esc(prodColor(p))}"></i>${esc(p.name)}${type==="out"?` · ${fmt(Math.max(0,st[p.id]||0))}`:""}</button>`).join("")}
+  <label>Producto</label><div class="pills" id="pp">${S.data.products.map(p=>`<button type="button" data-p="${esc(p.id)}" aria-pressed="${p.id===pick}"><i class="dot" style="background:${esc(prodColor(p))}"></i>${esc(p.name)}${type==="out"?` · ${fmt(avail(p.id,"congelado")+avail(p.id,"fresco"))}`:""}</button>`).join("")}
   <button type="button" data-newp="1">＋ Otro tipo</button></div>
-  <label>Cantidad (kg)<input id="mq" type="number" inputmode="decimal" step="0.1" min="0.1" required placeholder="0,0"></label>
+  <label>Estado</label><div class="pills" id="ps">${stPills()}</div>
+  <p class="muted" id="sh" style="margin:-4px 0 0">${type==="in"?"Las unidades frescas pasan solas a congeladas en 2 días.":"Elige de qué unidades sacas."}</p>
+  <label>Cantidad (unidades)<input id="mq" type="number" inputmode="numeric" step="1" min="1" required placeholder="0"></label>
   <label>Nota (opcional)<input id="mn" maxlength="120" placeholder="Lote, proveedor…"></label>`,
-  async fm=>{need();const q=parseFloat(fm.querySelector("#mq").value.replace(",","."));if(!(q>0))throw new Error("Ingresa una cantidad válida.");if(!pick)throw new Error("Elige un producto.");
-    if(type==="out"&&q>(st[pick]||0)+1e-9)throw new Error(`Solo hay ${fmt(Math.max(0,st[pick]||0))} kg de ese producto.`);
-    await db.collection("moves").add({freezer:f.id,bodega:f.bodega,product:pick,qty:q,type,note:fm.querySelector("#mn").value.trim(),by:S.session.user,at:Date.now()});toast(type==="in"?"Ingreso registrado":"Salida registrada")},
-  fm=>{fm.querySelector("#pp").onclick=e=>{const b=e.target.closest("button");if(!b)return;if(b.dataset.newp){closeSheet();sheetProduct(()=>sheetMove(type));return}pick=b.dataset.p;fm.querySelectorAll("#pp [data-p]").forEach(x=>x.setAttribute("aria-pressed",x.dataset.p===pick))}});
+  async fm=>{need();const q=parseInt(fm.querySelector("#mq").value,10);if(!(q>0))throw new Error("Ingresa una cantidad de unidades válida.");if(!pick)throw new Error("Elige un producto.");
+    if(type==="out"){const a=avail(pick,state);if(q>a)throw new Error(`Solo hay ${U(a)} ${state==="fresco"?"frescas":"congeladas"} de ese producto.`)}
+    await db.collection("moves").add({freezer:f.id,bodega:f.bodega,product:pick,qty:q,unit:"u",state,type,note:fm.querySelector("#mn").value.trim(),by:S.session.user,at:Date.now()});toast(type==="in"?`Ingreso registrado (${state})`:"Salida registrada")},
+  fm=>{fm.querySelector("#pp").onclick=e=>{const b=e.target.closest("button");if(!b)return;if(b.dataset.newp){closeSheet();sheetProduct(()=>sheetMove(type));return}pick=b.dataset.p;fm.querySelectorAll("#pp [data-p]").forEach(x=>x.setAttribute("aria-pressed",x.dataset.p===pick));fm.querySelector("#ps").innerHTML=stPills()};
+    fm.querySelector("#ps").onclick=e=>{const b=e.target.closest("button");if(!b)return;state=b.dataset.s;fm.querySelector("#ps").innerHTML=stPills()}});
 }
 function sheetProduct(then){
   openSheet(`<h3>Nuevo tipo de producto</h3><label>Nombre<input id="pn" required maxlength="40" placeholder="Ej. Lomo, Panceta, Tocino"></label>`,
@@ -321,7 +351,7 @@ function sheetEditSupplies(){
 }
 function sheetOrder(){
   const t=new Date();t.setDate(t.getDate()+3);const def=t.getFullYear()+"-"+String(t.getMonth()+1).padStart(2,"0")+"-"+String(t.getDate()).padStart(2,"0");
-  openSheet(`<h3>Nuevo pedido o recordatorio</h3><label>Qué hay que pedir o recordar<input id="ot" required maxlength="80" placeholder="Ej. Pedido de 200 kg de chuletero"></label>
+  openSheet(`<h3>Nuevo pedido o recordatorio</h3><label>Qué hay que pedir o recordar<input id="ot" required maxlength="80" placeholder="Ej. Pedido de 200 unidades de chuletero"></label>
   <div class="row"><label>Fecha<input id="od" type="date" required value="${def}"></label><label>Bodega<select id="ob"><option value="">Ambas</option>${BODEGAS.map(b=>`<option value="${b.id}" ${b.id===S.bodega?"selected":""}>${b.name}</option>`).join("")}</select></label></div>
   <label>Nota (opcional)<input id="on" maxlength="120" placeholder="Proveedor, teléfono…"></label>`,
   async fm=>{need();const title=fm.querySelector("#ot").value.trim(),due=fm.querySelector("#od").value;if(!title||!due)throw new Error("Completa el pedido y la fecha.");
@@ -388,6 +418,8 @@ render();
     },err=>{S.offline=true;S.loaded=true;sched()});
   }
 })();
+
+setInterval(()=>{if(S.session&&S.loaded&&!sheetEl.innerHTML)render()},60000);
 
 /* ---------- avisos del sistema (mientras la app esté abierta o en segundo plano) ---------- */
 const seen=new Set(store.get("cx_seen")||[]);
