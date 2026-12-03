@@ -130,6 +130,7 @@ input,select,textarea{font-size:16px;padding:12px 14px;border-radius:12px;border
 .login .box{width:100%;max-width:400px;display:grid;gap:14px}
 .brand{width:min(280px,80%);height:auto;display:block;margin:0 auto 4px;filter:drop-shadow(0 8px 20px color-mix(in srgb,var(--red) 30%,transparent))}
 .hlogo{height:26px;width:auto;display:block}
+.bell{position:relative;width:36px;height:36px;display:grid;place-items:center;color:var(--ink);margin-right:10px}.bell svg{width:24px;height:24px}.bell .badge{position:absolute;top:0;right:-2px}
 .logo{width:84px;height:84px;border-radius:22px;background:linear-gradient(160deg,#ff5a6a,#c3172c);display:grid;place-items:center;box-shadow:0 10px 30px color-mix(in srgb,var(--red) 35%,transparent)}
 .role{display:flex;gap:14px;align-items:center;text-align:left;background:var(--card);border-radius:16px;padding:16px}
 .role svg{width:26px;height:26px}
@@ -227,6 +228,7 @@ const IC={
  inicio:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>',
  congeladores:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><rect x="3" y="7" width="18" height="13" rx="2.5"/><path d="M3 11h18M8 4.5h8"/><path d="M12 14v3M10.5 15.5h3"/></svg>',
  insumos:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6v4l2 3v10a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V10l2-3z"/><path d="M9 7h6M7 13h10"/></svg>',
+ bell:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></svg>',
  tareas:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3.5" width="16" height="17" rx="2.5"/><path d="m8 9 1.5 1.5L12.5 7.5M8 15.5h8"/></svg>',
  pedidos:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4M8 14h3"/></svg>'};
 const pig='<svg width="50" height="50" viewBox="0 0 64 64"><ellipse cx="32" cy="36" rx="20" ry="16" fill="#fff"/><path d="M16 26 12 14l12 7M48 26l4-12-12 7" fill="#fff"/><ellipse cx="32" cy="40" rx="8" ry="6" fill="#ffc2c9"/><circle cx="29" cy="40" r="1.7" fill="#c3172c"/><circle cx="35" cy="40" r="1.7" fill="#c3172c"/><circle cx="25" cy="31" r="2" fill="#1d1d1f"/><circle cx="39" cy="31" r="2" fill="#1d1d1f"/></svg>';
@@ -239,7 +241,7 @@ function render(){
   const tabs=[["inicio","Inicio"],["congeladores","Congeladores"],["insumos","Insumos"],["pedidos","Pedidos"],...(isStaff()?[["tareas","Tareas"]]:[])];
   if(S.tab==="tareas"&&!isStaff())S.tab="inicio";
   const who=S.session.role==="bodeguero"?`<span class="chip r">${esc(uname(S.session.user))}</span>`:`<span class="chip">Invitado · solo ver</span>`;
-  app.innerHTML=`<header><div class="wrap"><div class="hrow"><img class="hlogo" src="icons/logo.png" alt="Carniceros"><div class="who" style="margin-left:auto;margin-right:12px">${who}${S.readonly&&S.session.role==="bodeguero"?'<span class="chip">sin permiso de escritura</span>':''}</div><button class="link" data-a="logout">Salir</button></div>
+  app.innerHTML=`<header><div class="wrap"><div class="hrow"><img class="hlogo" src="icons/logo.png" alt="Carniceros"><div class="who" style="margin-left:auto;margin-right:12px">${who}${S.readonly&&S.session.role==="bodeguero"?'<span class="chip">sin permiso de escritura</span>':''}</div>${(()=>{const n=notifCount();return `<button class="bell" data-a="notifs" aria-label="Notificaciones">${IC.bell}${n?`<span class="badge">${n}</span>`:""}</button>`})()}<button class="link" data-a="logout">Salir</button></div>
   ${S.tab==="inicio"||S.tab==="tareas"?"":`<div class="seg" role="group" aria-label="Bodega">${BODEGAS.map(b=>`<button data-a="bodega" data-id="${b.id}" aria-pressed="${S.bodega===b.id}">${b.name}</button>`).join("")}</div>`}</div></header>
   <main><div class="wrap">${S.loaded?view():'<p class="empty">Conectando con la bodega…</p>'}${S.offline?`<p class="muted" style="text-align:center">${window.FIREBASE_CONFIG&&window.FIREBASE_CONFIG.apiKey?"Sin conexión. Mostrando los últimos datos guardados en este teléfono.":"La app aún no está conectada al servidor."}</p>`:''}</div></main>
   <nav class="tabs"><div class="wrap">${tabs.map(([k,l])=>`<button data-a="tab" data-id="${k}" aria-current="${S.tab===k}">${IC[k]}${badge[k]?`<span class="badge">${badge[k]}</span>`:""}${l}</button>`).join("")}</div></nav>`;
@@ -252,22 +254,38 @@ function view(){
   return viewHome();
 }
 const dismissed=new Set(store.get("cx_dismissed")||[]);
-const alertKey={s:x=>`s:${x.id}:${x.qty}`,o:x=>`o:${x.id}:${x.due}:${Math.max(daysTo(x.due),-1)}`};
+const alertKey={s:x=>`s:${x.id}:${x.qty}`,o:x=>`o:${x.id}:${x.due}:${Math.max(daysTo(x.due),-1)}`,t:ts=>`t:${S.session&&S.session.user}:${ts.map(t=>t.id).sort().join(",")}`};
+/* panel de notificaciones (campana de la barra de arriba) */
+const whenTxt=o=>{const d=daysTo(o.due);return d<0?`venció hace ${-d} día${d===-1?"":"s"}`:d===0?"es hoy":d===1?"es mañana":"en 2 días"};
+function hiddenItems(){
+  const hl=lowSupplies().filter(x=>dismissed.has(alertKey.s(x))),hd=dueOrders().filter(x=>dismissed.has(alertKey.o(x)));
+  const mt=isStaff()?myTasks():[];const ht=mt.length&&dismissed.has(alertKey.t(mt))?mt:[];
+  return {hl,hd,ht,n:hl.length+hd.length+ht.length}}
+function notifCount(){const h=hiddenItems();return h.n+(isAdmin()?openTasks().filter(t=>t.assignee!==S.session.user).length:0)}
+function sheetNotifs(){
+  const {hl,hd,ht,n}=hiddenItems();const team=isAdmin()?openTasks().filter(t=>t.assignee!==S.session.user):[];
+  const back=k=>`<button type="button" class="link" style="font-size:14px" data-a="undismiss" data-k="${esc(k)}">Mostrar en Inicio</button>`;
+  openSheet(`<h3>Notificaciones</h3>
+  <h2 style="margin:6px 0 0">Avisos pendientes <small>${n||""}</small></h2>
+  <p class="muted" style="margin:-6px 0 0">Lo que quitaste de Inicio y todavía no se resuelve.</p>
+  ${n?`<div class="alerts" style="margin:0">
+    ${hl.map(s=>`<div class="alert r" data-a="goalert" data-kind="s" data-id="${esc(s.id)}" data-b="${esc(s.bodega||"")}" style="cursor:pointer"><i>!</i><div class="grow"><b>Reponer ${esc(s.name)}</b><span class="muted">${esc(bname(s.bodega))} · quedan ${fmt(s.qty)}</span></div>${back(alertKey.s(s))}</div>`).join("")}
+    ${hd.map(o=>`<div class="alert a" data-a="goalert" data-kind="o" data-id="${esc(o.id)}" data-b="${esc(o.bodega||"")}" style="cursor:pointer"><i>⏰</i><div class="grow"><b>${esc(o.title)}</b><span class="muted">Pedido ${whenTxt(o)}${o.bodega?" · "+esc(bname(o.bodega)):""}</span></div>${back(alertKey.o(o))}</div>`).join("")}
+    ${ht.length?`<div class="alert" data-a="goalert" data-kind="t" style="cursor:pointer;background:color-mix(in srgb,var(--ice) 13%,var(--card))"><i style="background:var(--ice)">✓</i><div class="grow"><b>Tienes ${ht.length} tarea${ht.length===1?"":"s"} asignada${ht.length===1?"":"s"}</b><span class="muted">${ht.map(t=>esc(t.title)).join(" · ")}</span></div>${back(alertKey.t(ht))}</div>`:""}
+  </div>`:'<div class="card"><div class="empty">No hay avisos pendientes quitados.</div></div>'}
+  ${isAdmin()?`<h2 style="margin:10px 0 0">Tareas sin terminar <small>${team.length||""}</small></h2>
+  <div class="card list olist">${team.map(taskRow).join("")||'<div class="empty">Todo el equipo está al día.</div>'}</div>`:""}`,
+  async()=>{},fm=>{fm.querySelector("[type=submit]").textContent="Listo";const c=fm.querySelector(".btn.ghost[data-a=closesheet]");if(c)c.remove()});
+  setTimeout(loadThumbs,0)}
 function alertsHtml(all,noOrders,swipe){
   let lows=lowSupplies().filter(s=>all||s.bodega===S.bodega),dues=noOrders?[]:dueOrders().filter(o=>all||!o.bodega||o.bodega===S.bodega);
-  let hid="";
-  if(swipe){const hl=lows.filter(x=>dismissed.has(alertKey.s(x))),hd=dues.filter(x=>dismissed.has(alertKey.o(x)));
-    lows=lows.filter(x=>!dismissed.has(alertKey.s(x)));dues=dues.filter(x=>!dismissed.has(alertKey.o(x)));
-    const n=hl.length+hd.length;
-    if(n)hid=`<details class="odone" style="margin-top:10px" ${S.hidOpen?"open":""} ontoggle="window.__hidOpen(this.open)"><summary class="muted">Avisos pendientes quitados de la vista (${n})</summary><div class="alerts" style="margin-top:8px">
-      ${hl.map(s=>`<div class="alert r" data-a="goalert" data-kind="s" data-id="${esc(s.id)}" data-b="${esc(s.bodega||"")}" style="cursor:pointer;opacity:.85"><i>!</i><div class="grow"><b>Reponer ${esc(s.name)}</b><span class="muted">${esc(bname(s.bodega))} · quedan ${fmt(s.qty)}</span></div><button class="link" style="font-size:14px" data-a="undismiss" data-k="${esc(alertKey.s(s))}">Mostrar</button></div>`).join("")}
-      ${hd.map(o=>{const d=daysTo(o.due);const when=d<0?`venció hace ${-d} día${d===-1?"":"s"}`:d===0?"es hoy":d===1?"es mañana":"en 2 días";return `<div class="alert a" data-a="goalert" data-kind="o" data-id="${esc(o.id)}" data-b="${esc(o.bodega||"")}" style="cursor:pointer;opacity:.85"><i>⏰</i><div class="grow"><b>${esc(o.title)}</b><span class="muted">Pedido ${when}${o.bodega?" · "+esc(bname(o.bodega)):""}</span></div><button class="link" style="font-size:14px" data-a="undismiss" data-k="${esc(alertKey.o(o))}">Mostrar</button></div>`}).join("")}</div></details>`}
-  if(!lows.length&&!dues.length)return hid;
+  if(swipe){lows=lows.filter(x=>!dismissed.has(alertKey.s(x)));dues=dues.filter(x=>!dismissed.has(alertKey.o(x)))}
+  if(!lows.length&&!dues.length)return "";
   const attrs=(k,kind,x)=>swipe?` data-swipe="${esc(k)}" data-a="goalert" data-kind="${kind}" data-id="${esc(x.id)}" data-b="${esc(x.bodega||"")}"`:"";
   const x=(k,kind,id)=>swipe?`${isAdmin()&&!S.readonly?`<button class="ax" data-a="ping" data-kind="${kind}" data-id="${esc(id)}" aria-label="Reenviar notificación" title="Reenviar notificación">🔔</button>`:""}<button class="ax" data-a="dismiss" data-k="${esc(k)}" aria-label="Quitar aviso">✕</button>`:"";
   return `<div class="alerts">${lows.map(s=>{const k=alertKey.s(s);return `<div class="alert r"${attrs(k,"s",s)}><i>!</i><div class="grow"><b>Reponer ${esc(s.name)}</b><span class="muted">${esc(bname(s.bodega))} · quedan ${fmt(s.qty)}</span></div>${x(k,"s",s.id)}</div>`}).join("")}
   ${dues.map(o=>{const k=alertKey.o(o);const d=daysTo(o.due);const when=d<0?`venció hace ${-d} día${d===-1?"":"s"}`:d===0?"es hoy":d===1?"es mañana":"en 2 días";return `<div class="alert a"${attrs(k,"o",o)}><i>⏰</i><div class="grow"><b>${esc(o.title)}</b><span class="muted">Pedido ${when}${o.bodega?" · "+esc(bname(o.bodega)):""}</span></div>${x(k,"o",o.id)}</div>`}).join("")}</div>
-  ${swipe?'<p class="muted hint">Desliza un aviso a la izquierda para quitarlo · tócalo para resolverlo</p>':""}${hid}`;
+  ${swipe?'<p class="muted hint">Desliza un aviso a un lado para quitarlo · tócalo para resolverlo</p>':""}`;
 }
 window.__hidOpen=v=>{S.hidOpen=v};
 /* reenviar notificación (solo administradores): se guarda en "pings"; los teléfonos abiertos la muestran al instante y el vigilante la manda como push */
@@ -286,9 +304,9 @@ function dismissAlert(k){dismissed.add(k);store.set("cx_dismissed",[...dismissed
 {let st=null;
  document.addEventListener("pointerdown",e=>{const el=e.target.closest("[data-swipe]");if(!el||e.target.closest(".ax"))return;st={el,x:e.clientX,y:e.clientY,dx:0,moved:false}});
  document.addEventListener("pointermove",e=>{if(!st)return;const dx=e.clientX-st.x,dy=e.clientY-st.y;if(!st.moved&&Math.abs(dy)>Math.abs(dx)&&Math.abs(dy)>8){st=null;return}
-   if(Math.abs(dx)>8)st.moved=true;if(!st.moved)return;st.dx=Math.min(0,dx);st.el.style.transform=`translateX(${st.dx}px)`;st.el.style.opacity=String(1+st.dx/300)});
+   if(Math.abs(dx)>8)st.moved=true;if(!st.moved)return;st.dx=dx;st.el.style.transform=`translateX(${st.dx}px)`;st.el.style.opacity=String(1-Math.abs(st.dx)/300)});
  const end=()=>{if(!st)return;const s0=st;st=null;if(!s0.moved)return;window.__swiped=Date.now();
-   if(s0.dx<-90){s0.el.style.transition="transform .2s,opacity .2s";s0.el.style.transform="translateX(-110%)";s0.el.style.opacity="0";setTimeout(()=>dismissAlert(s0.el.dataset.swipe),180)}
+   if(Math.abs(s0.dx)>90){s0.el.style.transition="transform .2s,opacity .2s";s0.el.style.transform=`translateX(${s0.dx<0?-110:110}%)`;s0.el.style.opacity="0";setTimeout(()=>dismissAlert(s0.el.dataset.swipe),180)}
    else{s0.el.style.transition="transform .2s,opacity .2s";s0.el.style.transform="";s0.el.style.opacity="";setTimeout(()=>{s0.el.style.transition=""},220)}};
  document.addEventListener("pointerup",end);document.addEventListener("pointercancel",end);}
 function stackHtml(stock){
@@ -393,8 +411,8 @@ function viewOrders(){
 /* ---------- tareas ---------- */
 function homeTasks(){
   if(!isStaff())return"";
-  const mine=myTasks().length;const n=isAdmin()&&!mine?openTasks().length:mine;if(!n)return"";const adm=isAdmin()&&!mine;
-  return `<div class="alerts"><div class="alert" style="background:color-mix(in srgb,var(--ice) 13%,var(--card));cursor:pointer" data-a="tab" data-id="tareas"><i style="background:var(--ice)">✓</i><div class="grow"><b>${adm?`${n} tarea${n===1?"":"s"} sin terminar en el equipo`:`Tienes ${n} tarea${n===1?"":"s"} asignada${n===1?"":"s"}`}</b><span class="muted">${adm?"Toca para ver quién las tiene":"Tócala para terminarla con una foto"}</span></div><span class="muted">›</span></div></div>`}
+  const mt=myTasks();if(!mt.length)return"";const k=alertKey.t(mt);if(dismissed.has(k))return"";const n=mt.length,adm=false;
+  return `<div class="alerts"><div class="alert" style="background:color-mix(in srgb,var(--ice) 13%,var(--card));cursor:pointer" data-swipe="${esc(k)}" data-a="goalert" data-kind="t"><i style="background:var(--ice)">✓</i><div class="grow"><b>${adm?`${n} tarea${n===1?"":"s"} sin terminar en el equipo`:`Tienes ${n} tarea${n===1?"":"s"} asignada${n===1?"":"s"}`}</b><span class="muted">${adm?"Toca para ver quién las tiene":"Tócala para terminarla con una foto"}</span></div><button class="ax" data-a="dismiss" data-k="${esc(k)}" aria-label="Quitar aviso">✕</button></div></div>`}
 const dtf=t=>{const d=new Date(t||0);return d.toLocaleDateString("es-EC",{day:"numeric",month:"short"})+" "+d.toLocaleTimeString("es-EC",{hour:"2-digit",minute:"2-digit"})};
 function taskRow(t){
   const due=t.due?daysTo(t.due):null;const cls=t.status!=="pendiente"||due===null?"":due<0?"late":due<=1?"soon":"";
@@ -593,9 +611,11 @@ document.addEventListener("click",async e=>{
   if(a==="logout"){S.session=null;S.data.tasks=[];S.readonly=false;store.set("cx_session",null);if(auth)auth.signOut().catch(()=>{});return render()}
   if(a==="bodega"){S.bodega=id;S.freezer=null;store.set("cx_bodega",id);return render()}
   if(a==="gobodega"){S.bodega=id;S.tab="congeladores";S.freezer=null;store.set("cx_bodega",id);window.scrollTo(0,0);return render()}
-  if(a==="goalert"){if(window.__swiped&&Date.now()-window.__swiped<400)return;const k=el.dataset.kind;if(el.dataset.b){S.bodega=el.dataset.b;store.set("cx_bodega",S.bodega)}S.tab=k==="s"?"insumos":"pedidos";S.freezer=null;window.scrollTo(0,0);return render()}
+  if(a==="notifs")return sheetNotifs();
+  if(a==="goalert"){if(window.__swiped&&Date.now()-window.__swiped<400)return;const k=el.dataset.kind;if(sheetEl.innerHTML){sheetEl.innerHTML="";unlockBody()}
+    if(k==="t"){S.tab="tareas";S.freezer=null;window.scrollTo(0,0);return render()}if(el.dataset.b){S.bodega=el.dataset.b;store.set("cx_bodega",S.bodega)}S.tab=k==="s"?"insumos":"pedidos";S.freezer=null;window.scrollTo(0,0);return render()}
   if(a==="dismiss"){return dismissAlert(el.dataset.k)}
-  if(a==="undismiss"){e.stopPropagation();dismissed.delete(el.dataset.k);store.set("cx_dismissed",[...dismissed]);return render()}
+  if(a==="undismiss"){e.stopPropagation();dismissed.delete(el.dataset.k);store.set("cx_dismissed",[...dismissed]);if(sheetEl.innerHTML){closeSheet();return sheetNotifs()}return render()}
   if(a==="ordersopen"){S.ordersOpen=!S.ordersOpen;return render()}
   if(a==="tab"){S.tab=id;S.freezer=null;window.scrollTo(0,0);return render()}
   if(a==="openfz"){S.freezer=id;window.scrollTo(0,0);return render()}
