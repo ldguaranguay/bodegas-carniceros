@@ -1,0 +1,29 @@
+# Bodegas Carniceros
+
+App web instalable (PWA) para gestionar las bodegas de congeladores de Carniceros en **Natabuela** e **Ibarra**.
+
+- Congeladores independientes con inventario por corte (chuletero, brazos/piernas, nucas, costillas y los que se agreguen).
+- Insumos por bodega con aviso cuando quedan 2 o menos.
+- Pedidos y recordatorios con aviso 2 días antes.
+- Roles: **Bodeguero** (usuario y contraseña, puede editar) e **Invitado** (solo ver).
+- Datos en tiempo real con Firebase Firestore; funciona sin conexión con la última copia.
+
+## Cómo está hecha
+
+Página estática (sin compilación) publicada con GitHub Pages.
+
+| Archivo | Para qué |
+|---|---|
+| `index.html` | Toda la app (diseño y lógica) |
+| `config.js` | Configuración pública del proyecto de Firebase |
+| `sw.js` | Service worker: instala la app y la actualiza sola. **Sube `VERSION` en cada cambio.** |
+| `manifest.webmanifest`, `icons/` | Ícono y nombre al instalar en el teléfono |
+| `firestore.rules` | Reglas de seguridad (todos leen; solo bodegueros escriben) |
+| `vendor/` | SDK de Firebase 10.12.2 (compat) |
+
+Los bodegueros son cuentas de Firebase Authentication con correo `bodegueroN@carniceros.app`.
+
+## Instalar en el teléfono
+
+- **iPhone (Safari):** abrir el enlace → botón Compartir → *Añadir a pantalla de inicio*.
+- **Android (Chrome):** abrir el enlace → menú ⋮ → *Instalar app*.

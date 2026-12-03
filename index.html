@@ -1,0 +1,418 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Bodegas Carniceros</title>
+<meta name="theme-color" content="#d7263d">
+<meta name="description" content="Gestión de bodegas de congeladores Carniceros: Natabuela e Ibarra.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Bodegas">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<style>
+/* VOICE everyday work tool for a butcher's cold rooms, Apple-calm
+   IDEA an iOS app: grouped lists, large titles, segmented bodega switch, bottom tab bar
+   PICTURE each freezer drawn as a chest whose fill shows kg by cut, colour per product
+   COLOUR white/near-black grounds, ink, meat red accent, ice blue for cold, amber/red alerts
+   TYPE system SF stack, heavy large titles, regular body
+   LAYOUT single column max 640px, sticky header with segmented control, fixed tab bar */
+:root{color-scheme:light dark;--bg:light-dark(#f5f5f7,#000);--card:light-dark(#fff,#1c1c1e);--ink:light-dark(#1d1d1f,#f5f5f7);--sub:light-dark(#6e6e73,#98989d);--line:light-dark(#e5e5ea,#2c2c2e);--fill:light-dark(#efeff4,#2c2c2e);--red:light-dark(#d7263d,#ff4d5e);--ice:light-dark(#0a84ff,#4aa8ff);--amber:light-dark(#c77700,#ffb340);--ok:light-dark(#1f9d55,#32d74b);--bar:light-dark(rgba(255,255,255,.86),rgba(22,22,24,.86))}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,Helvetica,Arial,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none}
+.wrap{max-width:640px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+header{position:sticky;top:0;z-index:5;background:var(--bar);backdrop-filter:saturate(180%) blur(20px);-webkit-backdrop-filter:saturate(180%) blur(20px);padding-top:env(safe-area-inset-top,0px);border-bottom:.5px solid var(--line)}
+.hrow{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-block:10px 8px}
+.who{font-size:14px;color:var(--sub);display:flex;align-items:center;gap:8px}
+.chip{font-size:13px;font-weight:600;padding:4px 10px;border-radius:99px;background:var(--fill);white-space:nowrap}
+.chip.r{background:color-mix(in srgb,var(--red) 14%,transparent);color:var(--red)}
+.seg{display:grid;grid-template-columns:1fr 1fr;background:var(--fill);border-radius:10px;padding:2px;margin-bottom:10px}
+.seg button{padding:7px 0;border-radius:8px;font-size:14px;font-weight:600;color:var(--sub)}
+.seg button[aria-pressed=true]{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+main{padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))}
+h1{font-size:34px;line-height:1.08;letter-spacing:-.02em;font-weight:800;margin:20px 0 4px}
+.lead{color:var(--sub);margin:0 0 18px}
+h2{font-size:20px;letter-spacing:-.01em;margin:26px 0 10px;display:flex;justify-content:space-between;align-items:baseline}
+h2 small{font-size:14px;font-weight:500;color:var(--sub)}
+.card{background:var(--card);border-radius:16px;overflow:hidden}
+.list>*{display:flex;align-items:center;gap:12px;padding:13px 16px;border-top:.5px solid var(--line)}
+.list>*:first-child{border-top:0}
+.grow{flex:1}
+.muted{color:var(--sub);font-size:14px}
+.num{font-variant-numeric:tabular-nums;font-weight:700;white-space:nowrap}
+.dot{width:12px;height:12px;border-radius:4px;flex:none}
+.alerts{display:grid;gap:8px;margin-top:14px}
+.alert{display:flex;gap:12px;align-items:flex-start;padding:12px 14px;border-radius:14px;font-size:15px}
+.alert b{display:block}
+.alert.r{background:color-mix(in srgb,var(--red) 12%,var(--card));color:var(--ink)}
+.alert.a{background:color-mix(in srgb,var(--amber) 14%,var(--card))}
+.alert i{font-style:normal;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:800;flex:none}
+.alert.r i{background:var(--red)}.alert.a i{background:var(--amber)}
+.hero{display:grid;grid-template-columns:auto 1fr;gap:18px;align-items:end;padding:18px}
+.big{font-size:52px;font-weight:800;letter-spacing:-.03em;line-height:1}
+.big span{font-size:20px;color:var(--sub);font-weight:600;margin-left:4px}
+.stack{display:flex;height:14px;border-radius:7px;overflow:hidden;background:var(--fill);margin-top:10px}
+.stack>div{height:100%}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:10px;font-size:13px;color:var(--sub)}
+.legend span{display:flex;align-items:center;gap:6px}
+.fz{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+.fzc{background:var(--card);border-radius:18px;padding:14px;text-align:left;display:grid;gap:10px;transition:transform .15s}
+.fzc:active{transform:scale(.97)}
+.chest{position:relative;height:96px;border-radius:12px;background:linear-gradient(180deg,color-mix(in srgb,var(--ice) 10%,var(--card)),color-mix(in srgb,var(--ice) 22%,var(--card)));border:1.5px solid color-mix(in srgb,var(--ice) 35%,transparent);overflow:hidden;display:flex;flex-direction:column-reverse}
+.chest::before{content:"";position:absolute;left:0;right:0;top:0;height:12px;background:color-mix(in srgb,var(--ice) 30%,var(--card));border-bottom:1.5px solid color-mix(in srgb,var(--ice) 35%,transparent);z-index:1}
+.chest>div{width:100%}
+.fzc b{font-size:16px}
+.add{border:1.5px dashed var(--line);background:transparent;display:grid;place-items:center;color:var(--ice);font-weight:600;min-height:176px}
+.btn{background:var(--ice);color:#fff;font-weight:600;border-radius:12px;padding:12px 18px;min-height:44px}
+.btn.red{background:var(--red)}
+.btn.ghost{background:var(--fill);color:var(--ink)}
+.btn.sm{padding:6px 12px;min-height:34px;font-size:14px;border-radius:99px}
+.link{color:var(--ice);font-weight:600;font-size:15px}
+.step{display:flex;align-items:center;gap:6px}
+.step button{width:34px;height:34px;border-radius:50%;background:var(--fill);font-size:20px;font-weight:600;line-height:1}
+.step .num{min-width:2.4em;text-align:center}
+.lowq{color:var(--red)}
+.tabs{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--bar);backdrop-filter:saturate(180%) blur(20px);-webkit-backdrop-filter:saturate(180%) blur(20px);border-top:.5px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px)}
+.tabs .wrap{display:grid;grid-template-columns:repeat(4,1fr)}
+.tabs button{padding:8px 0 6px;font-size:11px;font-weight:600;color:var(--sub);display:grid;justify-items:center;gap:2px;position:relative}
+.tabs button[aria-current=true]{color:var(--red)}
+.tabs svg{width:26px;height:26px}
+.badge{position:absolute;top:4px;left:calc(50% + 6px);background:var(--red);color:#fff;font-size:11px;min-width:18px;height:18px;border-radius:9px;display:grid;place-items:center;padding:0 5px}
+.sheet{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.4);display:flex;align-items:flex-end;justify-content:center}
+.sheet>form{background:var(--bg);width:100%;max-width:640px;border-radius:20px 20px 0 0;padding:18px max(16px,env(safe-area-inset-left,0px)) calc(20px + env(safe-area-inset-bottom,0px));max-height:92%;overflow:auto;display:grid;gap:12px;animation:up .25s ease}
+@keyframes up{from{transform:translateY(40px);opacity:0}}
+@media(prefers-reduced-motion:reduce){.sheet>form{animation:none}.fzc{transition:none}}
+.sheet h3{margin:0;font-size:22px;letter-spacing:-.01em}
+label{display:grid;gap:6px;font-size:14px;color:var(--sub);font-weight:500}
+input,select,textarea{font-size:16px;padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:var(--card);width:100%}
+.row{display:flex;gap:10px}.row>*{flex:1}
+.pills{display:flex;flex-wrap:wrap;gap:8px}
+.pills button{padding:8px 14px;border-radius:99px;background:var(--card);border:1px solid var(--line);font-weight:600;font-size:14px;display:flex;align-items:center;gap:6px}
+.pills button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.login{min-height:100%;display:grid;place-items:center;padding:32px 16px}
+.login .box{width:100%;max-width:400px;display:grid;gap:14px}
+.logo{width:84px;height:84px;border-radius:22px;background:linear-gradient(160deg,#ff5a6a,#c3172c);display:grid;place-items:center;box-shadow:0 10px 30px color-mix(in srgb,var(--red) 35%,transparent)}
+.role{display:flex;gap:14px;align-items:center;text-align:left;background:var(--card);border-radius:16px;padding:16px}
+.role svg{width:26px;height:26px}
+.role i{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;font-style:normal;color:#fff;flex:none}
+.err{color:var(--red);font-size:14px;min-height:1.2em}
+.empty{padding:28px 18px;text-align:center;color:var(--sub)}
+.toast{position:fixed;left:50%;bottom:calc(90px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:99px;font-size:14px;font-weight:600;z-index:30}
+.done{text-decoration:line-through;color:var(--sub)}
+.bar2{height:6px;border-radius:3px;background:var(--fill);overflow:hidden;margin-top:6px}
+.bar2>div{height:100%;border-radius:3px}
+</style>
+</head>
+<body>
+
+<div id="app"><div class="login"><div class="box"><p class="muted">Cargando…</p></div></div></div>
+<div id="sheet"></div>
+<script src="vendor/firebase-app-compat.js"></script>
+<script src="vendor/firebase-auth-compat.js"></script>
+<script src="vendor/firebase-firestore-compat.js"></script>
+<script src="config.js"></script>
+
+<script>
+{
+const USERS=["bodeguero1","bodeguero2","bodeguero3","bodeguero4","bodeguero5"];
+const DOMAIN="carniceros.app";
+const BODEGAS=[{id:"natabuela",name:"Natabuela"},{id:"ibarra",name:"Ibarra"}];
+const COLORS=["#d7263d","#f08a24","#e9b500","#8e44ad","#2a9d8f","#3a86ff","#ef476f","#6a994e","#9c6644","#5e60ce"];
+const LOW=2;
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmt=n=>(Math.round(n*10)/10).toLocaleString("es-EC");
+const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+
+const S={session:store.get("cx_session"),bodega:store.get("cx_bodega")||"natabuela",tab:"inicio",freezer:null,
+  data:{freezers:[],products:[],supplies:[],orders:[],moves:[]},loaded:false,offline:false,readonly:false};
+let db=null;
+const canEdit=()=>S.session&&S.session.role==="bodeguero"&&!S.readonly;
+const app=document.getElementById("app"),sheetEl=document.getElementById("sheet");
+
+/* ---------- derived ---------- */
+const prodColor=p=>p.color||COLORS[0];
+const prodById=id=>S.data.products.find(p=>p.id===id);
+function stockOf(freezerId){const m={};for(const mv of S.data.moves){if(mv.freezer!==freezerId)continue;m[mv.product]=(m[mv.product]||0)+(mv.type==="out"?-mv.qty:mv.qty);}return m}
+function bodegaStock(b){const m={};for(const f of S.data.freezers.filter(f=>f.bodega===b)){const s=stockOf(f.id);for(const k in s)m[k]=(m[k]||0)+s[k];}return m}
+const sum=o=>Object.values(o).reduce((a,b)=>a+Math.max(0,b),0);
+function daysTo(d){const t=new Date();t.setHours(0,0,0,0);const x=new Date(d+"T00:00:00");return Math.round((x-t)/864e5)}
+function lowSupplies(){return S.data.supplies.filter(s=>typeof s.qty==="number"&&s.qty<=LOW)}
+function dueOrders(){return S.data.orders.filter(o=>!o.done&&o.due&&daysTo(o.due)<=2)}
+const bname=id=>(BODEGAS.find(b=>b.id===id)||{}).name||id;
+
+/* ---------- icons ---------- */
+const IC={
+ inicio:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>',
+ congeladores:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><rect x="3" y="7" width="18" height="13" rx="2.5"/><path d="M3 11h18M8 4.5h8"/><path d="M12 14v3M10.5 15.5h3"/></svg>',
+ insumos:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6v4l2 3v10a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V10l2-3z"/><path d="M9 7h6M7 13h10"/></svg>',
+ pedidos:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4M8 14h3"/></svg>'};
+const pig='<svg width="50" height="50" viewBox="0 0 64 64"><ellipse cx="32" cy="36" rx="20" ry="16" fill="#fff"/><path d="M16 26 12 14l12 7M48 26l4-12-12 7" fill="#fff"/><ellipse cx="32" cy="40" rx="8" ry="6" fill="#ffc2c9"/><circle cx="29" cy="40" r="1.7" fill="#c3172c"/><circle cx="35" cy="40" r="1.7" fill="#c3172c"/><circle cx="25" cy="31" r="2" fill="#1d1d1f"/><circle cx="39" cy="31" r="2" fill="#1d1d1f"/></svg>';
+
+/* ---------- render ---------- */
+function render(){
+  if(!S.session){renderLogin();return}
+  const lows=lowSupplies(),dues=dueOrders();
+  const badge={insumos:lows.length,pedidos:dues.length};
+  const tabs=[["inicio","Inicio"],["congeladores","Congeladores"],["insumos","Insumos"],["pedidos","Pedidos"]];
+  const who=S.session.role==="bodeguero"?`<span class="chip r">${esc(S.session.user)}</span>`:`<span class="chip">Invitado · solo ver</span>`;
+  app.innerHTML=`<header><div class="wrap"><div class="hrow"><div class="who">${who}${S.readonly&&S.session.role==="bodeguero"?'<span class="chip">sin permiso de escritura</span>':''}</div><button class="link" data-a="logout">Salir</button></div>
+  <div class="seg" role="group" aria-label="Bodega">${BODEGAS.map(b=>`<button data-a="bodega" data-id="${b.id}" aria-pressed="${S.bodega===b.id}">${b.name}</button>`).join("")}</div></div></header>
+  <main><div class="wrap">${S.loaded?view():'<p class="empty">Conectando con la bodega…</p>'}${S.offline?`<p class="muted" style="text-align:center">${window.FIREBASE_CONFIG&&window.FIREBASE_CONFIG.apiKey?"Sin conexión. Mostrando los últimos datos guardados en este teléfono.":"La app aún no está conectada al servidor."}</p>`:''}</div></main>
+  <nav class="tabs"><div class="wrap">${tabs.map(([k,l])=>`<button data-a="tab" data-id="${k}" aria-current="${S.tab===k}">${IC[k]}${badge[k]?`<span class="badge">${badge[k]}</span>`:""}${l}</button>`).join("")}</div></nav>`;
+}
+function view(){
+  if(S.tab==="congeladores")return S.freezer?viewFreezer():viewFreezers();
+  if(S.tab==="insumos")return viewSupplies();
+  if(S.tab==="pedidos")return viewOrders();
+  return viewHome();
+}
+function alertsHtml(all){
+  const lows=lowSupplies().filter(s=>all||s.bodega===S.bodega),dues=dueOrders().filter(o=>all||!o.bodega||o.bodega===S.bodega);
+  if(!lows.length&&!dues.length)return"";
+  return `<div class="alerts">${lows.map(s=>`<div class="alert r"><i>!</i><div><b>Reponer ${esc(s.name)}</b><span class="muted">${esc(bname(s.bodega))} · quedan ${fmt(s.qty)}</span></div></div>`).join("")}
+  ${dues.map(o=>{const d=daysTo(o.due);const when=d<0?`venció hace ${-d} día${d===-1?"":"s"}`:d===0?"es hoy":d===1?"es mañana":"en 2 días";return `<div class="alert a"><i>⏰</i><div><b>${esc(o.title)}</b><span class="muted">Pedido ${when}${o.bodega?" · "+esc(bname(o.bodega)):""}</span></div></div>`}).join("")}</div>`;
+}
+function stackHtml(stock){
+  const tot=sum(stock);const ps=S.data.products.filter(p=>stock[p.id]>0);
+  if(!tot)return `<div class="stack"></div>`;
+  return `<div class="stack">${ps.map(p=>`<div style="width:${stock[p.id]/tot*100}%;background:${esc(prodColor(p))}"></div>`).join("")}</div>
+  <div class="legend">${ps.map(p=>`<span><i class="dot" style="background:${esc(prodColor(p))}"></i>${esc(p.name)} ${fmt(stock[p.id])} kg</span>`).join("")}</div>`;
+}
+function viewHome(){
+  const st=bodegaStock(S.bodega),tot=sum(st);
+  const fz=S.data.freezers.filter(f=>f.bodega===S.bodega);
+  const recent=S.data.moves.filter(m=>m.bodega===S.bodega).sort((a,b)=>(b.at||0)-(a.at||0)).slice(0,6);
+  return `<h1>${esc(bname(S.bodega))}</h1><p class="lead">${fz.length} congelador${fz.length===1?"":"es"} · ${S.data.supplies.filter(s=>s.bodega===S.bodega).length} insumos controlados</p>
+  ${alertsHtml(false)}
+  ${("Notification" in window)&&Notification.permission==="default"?`<div class="card list" style="margin-top:14px"><div><div class="grow"><b>Avisos en este teléfono</b><div class="muted">Recibe una notificación cuando falten insumos o se acerque un pedido.</div></div><button class="btn sm" onclick="enableNotifs()">Activar</button></div></div>`:""}
+  <h2>En congeladores</h2>
+  <div class="card" style="padding:18px"><div class="big">${fmt(tot)}<span>kg</span></div>${stackHtml(st)}${!tot?'<p class="muted" style="margin:10px 0 0">Aún no hay carne registrada en esta bodega.</p>':""}</div>
+  <h2>Por producto</h2>
+  <div class="card list">${S.data.products.map(p=>{const v=Math.max(0,st[p.id]||0);return `<div><i class="dot" style="background:${esc(prodColor(p))}"></i><div class="grow">${esc(p.name)}<div class="bar2"><div style="width:${tot?v/tot*100:0}%;background:${esc(prodColor(p))}"></div></div></div><span class="num">${fmt(v)} kg</span></div>`}).join("")||'<div class="empty">Sin productos</div>'}</div>
+  <h2>Últimos movimientos</h2>
+  <div class="card list">${recent.map(moveRow).join("")||'<div class="empty">Todavía no hay movimientos.</div>'}</div>`;
+}
+function moveRow(m){const p=prodById(m.product)||{name:"Producto",color:"#999"};const f=S.data.freezers.find(x=>x.id===m.freezer);const d=new Date(m.at||0);
+  return `<div><i class="dot" style="background:${esc(prodColor(p))}"></i><div class="grow">${esc(p.name)}<div class="muted">${esc(f?f.name:"")} · ${esc(m.by||"")} · ${d.toLocaleDateString("es-EC",{day:"numeric",month:"short"})} ${d.toLocaleTimeString("es-EC",{hour:"2-digit",minute:"2-digit"})}</div></div><span class="num" style="color:${m.type==="out"?"var(--sub)":"var(--ok)"}">${m.type==="out"?"−":"+"}${fmt(m.qty)} kg</span></div>`}
+function chest(stock,h){const tot=sum(stock);const cap=Math.max(tot,1)*1;const ps=S.data.products.filter(p=>stock[p.id]>0);const full=Math.min(1,tot/150);
+  return `<div class="chest" style="${h?`height:${h}px`:""}">${ps.map(p=>`<div style="height:${stock[p.id]/cap*full*86}%;background:${esc(prodColor(p))}"></div>`).join("")}</div>`}
+function viewFreezers(){
+  const fz=S.data.freezers.filter(f=>f.bodega===S.bodega).sort((a,b)=>(a.createdAt||0)-(b.createdAt||0));
+  return `<h1>Congeladores</h1><p class="lead">Cada congelador lleva su propio inventario. Toca uno para ver o registrar.</p>
+  <div class="fz">${fz.map(f=>{const s=stockOf(f.id);return `<button class="fzc" data-a="openfz" data-id="${esc(f.id)}">${chest(s)}<div><b>${esc(f.name)}</b><div class="muted">${fmt(sum(s))} kg</div></div></button>`}).join("")}
+  ${canEdit()?`<button class="fzc add" data-a="newfz">＋ Nuevo congelador</button>`:""}</div>
+  ${!fz.length?`<p class="empty">${canEdit()?"Crea el primer congelador de esta bodega.":"Esta bodega aún no tiene congeladores."}</p>`:""}`;
+}
+function viewFreezer(){
+  const f=S.data.freezers.find(x=>x.id===S.freezer);if(!f){S.freezer=null;return viewFreezers()}
+  const s=stockOf(f.id);const moves=S.data.moves.filter(m=>m.freezer===f.id).sort((a,b)=>(b.at||0)-(a.at||0)).slice(0,30);
+  return `<p style="margin:14px 0 0"><button class="link" data-a="back">‹ Congeladores</button></p>
+  <h1>${esc(f.name)}</h1><p class="lead">${esc(bname(f.bodega))}${f.note?" · "+esc(f.note):""}</p>
+  <div class="card hero"><div style="width:110px">${chest(s,120)}</div><div><div class="big">${fmt(sum(s))}<span>kg</span></div><div class="muted">en este congelador</div></div></div>
+  ${canEdit()?`<div class="row" style="margin-top:12px"><button class="btn" data-a="move" data-t="in">Ingresar</button><button class="btn ghost" data-a="move" data-t="out">Sacar</button></div>`:""}
+  <h2>Contenido</h2>
+  <div class="card list">${S.data.products.map(p=>`<div><i class="dot" style="background:${esc(prodColor(p))}"></i><span class="grow">${esc(p.name)}</span><span class="num">${fmt(Math.max(0,s[p.id]||0))} kg</span></div>`).join("")}</div>
+  <h2>Historial <small>${moves.length?"últimos "+moves.length:""}</small></h2>
+  <div class="card list">${moves.map(moveRow).join("")||'<div class="empty">Sin movimientos todavía.</div>'}</div>
+  ${canEdit()?`<p style="text-align:center;margin-top:24px"><button class="link" data-a="editfz">Renombrar</button> &nbsp; · &nbsp; <button class="link" style="color:var(--red)" data-a="delfz">Eliminar congelador</button></p>`:""}`;
+}
+function viewSupplies(){
+  const list=S.data.supplies.filter(s=>s.bodega===S.bodega).sort((a,b)=>(a.order||0)-(b.order||0)||a.name.localeCompare(b.name));
+  return `<h1>Insumos</h1><p class="lead">Material de empaque y limpieza de ${esc(bname(S.bodega))}. Aviso cuando quedan ${LOW} o menos.</p>
+  ${alertsHtml(false).includes("alert r")?`<div class="alerts">${lowSupplies().filter(s=>s.bodega===S.bodega).map(s=>`<div class="alert r"><i>!</i><div><b>Reponer ${esc(s.name)}</b><span class="muted">quedan ${fmt(s.qty)}</span></div></div>`).join("")}</div>`:""}
+  <h2>Existencias</h2>
+  <div class="card list">${list.map(s=>{const low=typeof s.qty==="number"&&s.qty<=LOW;const q=typeof s.qty==="number"?fmt(s.qty):"—";
+    return `<div><div class="grow"><div class="${low?"lowq":""}" style="font-weight:${low?700:400}">${esc(s.name)}</div><div class="muted">${typeof s.qty!=="number"?"Sin contar":low?"Bajo, hay que reponer":esc(s.unit||"unidades")}</div></div>
+    ${canEdit()?`<div class="step"><button data-a="sq" data-id="${esc(s.id)}" data-d="-1" aria-label="Menos">−</button><span class="num ${low?"lowq":""}">${q}</span><button data-a="sq" data-id="${esc(s.id)}" data-d="1" aria-label="Más">+</button></div>`:`<span class="num ${low?"lowq":""}">${q}</span>`}</div>`}).join("")||'<div class="empty">Sin insumos registrados.</div>'}</div>
+  ${canEdit()?`<p style="display:flex;gap:16px;justify-content:center;margin-top:18px"><button class="link" data-a="newsup">＋ Agregar insumo</button><button class="link" data-a="editsup">Editar cantidades</button></p>`:""}`;
+}
+function viewOrders(){
+  const os=S.data.orders.slice().sort((a,b)=>(a.done-b.done)||String(a.due).localeCompare(String(b.due)));
+  const mine=os.filter(o=>!o.bodega||o.bodega===S.bodega);
+  return `<h1>Pedidos</h1><p class="lead">Pedidos y recordatorios. Aviso en pantalla 2 días antes.</p>
+  ${alertsHtml(false).includes("alert a")?`<div class="alerts">${dueOrders().filter(o=>!o.bodega||o.bodega===S.bodega).map(o=>`<div class="alert a"><i>⏰</i><div><b>${esc(o.title)}</b><span class="muted">${esc(fmtDate(o.due))}</span></div></div>`).join("")}</div>`:""}
+  ${canEdit()?`<p style="margin-top:16px"><button class="btn" data-a="neworder">＋ Nuevo pedido o recordatorio</button></p>`:""}
+  <h2>Próximos</h2>
+  <div class="card list">${mine.map(o=>{const d=daysTo(o.due);const tag=o.done?"Listo":d<0?"Vencido":d===0?"Hoy":d===1?"Mañana":`En ${d} días`;
+   return `<div>${canEdit()?`<button data-a="toggleorder" data-id="${esc(o.id)}" aria-label="Marcar" style="width:26px;height:26px;border-radius:50%;border:2px solid ${o.done?"var(--ok)":"var(--line)"};background:${o.done?"var(--ok)":"transparent"};color:#fff;font-size:14px;flex:none">${o.done?"✓":""}</button>`:""}
+   <div class="grow"><div class="${o.done?"done":""}">${esc(o.title)}</div><div class="muted">${esc(fmtDate(o.due))}${o.note?" · "+esc(o.note):""}${o.bodega?"":" · Ambas bodegas"}</div></div>
+   <span class="chip" style="${!o.done&&d<=2?"background:color-mix(in srgb,var(--amber) 20%,transparent);color:var(--amber)":""}">${tag}</span>
+   ${canEdit()?`<button data-a="delorder" data-id="${esc(o.id)}" class="muted" aria-label="Eliminar">✕</button>`:""}</div>`}).join("")||'<div class="empty">No hay pedidos programados.</div>'}</div>`;
+}
+const fmtDate=d=>d?new Date(d+"T00:00:00").toLocaleDateString("es-EC",{weekday:"long",day:"numeric",month:"long"}):"";
+
+function renderLogin(step){
+  if(step==="pass"){
+    app.innerHTML=`<div class="login"><form class="box" id="lf"><button type="button" class="link" data-a="loginback" style="justify-self:start">‹ Atrás</button>
+    <h1 style="margin:0">Bodeguero</h1><p class="lead" style="margin:0">Ingresa tu usuario y contraseña para registrar y editar.</p>
+    <label>Usuario<select id="lu">${USERS.map(u=>`<option>${u}</option>`).join("")}</select></label>
+    <label>Contraseña<input id="lp" type="password" autocomplete="current-password" required></label>
+    <div class="err" id="le"></div><button class="btn red" type="submit">Entrar</button></form></div>`;
+    document.getElementById("lf").onsubmit=e=>{e.preventDefault();const u=document.getElementById("lu").value,p=document.getElementById("lp").value;
+      const btn=e.target.querySelector("[type=submit]");btn.disabled=true;document.getElementById("le").textContent="";
+      if(!auth){document.getElementById("le").textContent="La app aún no está conectada al servidor.";btn.disabled=false;return}
+      auth.signInWithEmailAndPassword(u+"@"+DOMAIN,p).then(()=>{S.session={role:"bodeguero",user:u};store.set("cx_session",S.session);render()}).catch(err=>{btn.disabled=false;document.getElementById("le").textContent=/network/.test(err.code||"")?"Sin conexión. Intenta de nuevo.":"Usuario o contraseña incorrectos."})};
+    return;
+  }
+  app.innerHTML=`<div class="login"><div class="box"><div class="logo">${pig}</div>
+  <h1 style="margin:6px 0 0">Bodegas<br>Carniceros</h1><p class="lead" style="margin:0">Natabuela · Ibarra</p>
+  <button class="role" data-a="asbod"><i style="background:var(--red)">${IC.congeladores}</i><div class="grow"><b>Bodeguero</b><div class="muted">Registra producto, insumos y pedidos</div></div><span class="muted">›</span></button>
+  <button class="role" data-a="asguest"><i style="background:var(--ice)">${IC.inicio}</i><div class="grow"><b>Invitado</b><div class="muted">Solo ver el estado de las bodegas</div></div><span class="muted">›</span></button></div></div>`;
+}
+
+/* ---------- sheets ---------- */
+function openSheet(html,onSubmit,after){
+  sheetEl.innerHTML=`<div class="sheet" data-a="closesheet"><form id="sf">${html}<div class="err" id="se"></div><div class="row"><button type="button" class="btn ghost" data-a="closesheet">Cancelar</button><button class="btn" type="submit">Guardar</button></div></form></div>`;
+  const f=document.getElementById("sf");
+  f.onsubmit=async e=>{e.preventDefault();const b=f.querySelector("[type=submit]");b.disabled=true;try{await onSubmit(f);closeSheet()}catch(err){document.getElementById("se").textContent=errMsg(err);b.disabled=false}};
+  if(after)after(f);
+  const first=f.querySelector("input,select");if(first)setTimeout(()=>first.focus(),50);
+}
+function closeSheet(){if(!sheetEl.innerHTML)return;sheetEl.innerHTML="";render()}
+function errMsg(e){if(e&&e.message&&!e.code)return e.message;if(e&&e.code==="permission-denied"){return"No tienes permiso para guardar. Vuelve a entrar como bodeguero."}if(e&&e.code==="resource-exhausted")return"Se alcanzó el límite gratuito de hoy.";return"No se pudo guardar. Revisa la conexión e intenta de nuevo."}
+function toast(t){const d=document.createElement("div");d.className="toast";d.textContent=t;document.body.appendChild(d);setTimeout(()=>d.remove(),2200)}
+const need=()=>{if(!db)throw new Error("Sin conexión a la base de datos.")};
+
+function sheetMove(type){
+  const f=S.data.freezers.find(x=>x.id===S.freezer);let pick=S.data.products[0]&&S.data.products[0].id;const st=stockOf(f.id);
+  openSheet(`<h3>${type==="in"?"Ingresar a":"Sacar de"} ${esc(f.name)}</h3>
+  <label>Producto</label><div class="pills" id="pp">${S.data.products.map(p=>`<button type="button" data-p="${esc(p.id)}" aria-pressed="${p.id===pick}"><i class="dot" style="background:${esc(prodColor(p))}"></i>${esc(p.name)}${type==="out"?` · ${fmt(Math.max(0,st[p.id]||0))}`:""}</button>`).join("")}
+  <button type="button" data-newp="1">＋ Otro tipo</button></div>
+  <label>Cantidad (kg)<input id="mq" type="number" inputmode="decimal" step="0.1" min="0.1" required placeholder="0,0"></label>
+  <label>Nota (opcional)<input id="mn" maxlength="120" placeholder="Lote, proveedor…"></label>`,
+  async fm=>{need();const q=parseFloat(fm.querySelector("#mq").value.replace(",","."));if(!(q>0))throw new Error("Ingresa una cantidad válida.");if(!pick)throw new Error("Elige un producto.");
+    if(type==="out"&&q>(st[pick]||0)+1e-9)throw new Error(`Solo hay ${fmt(Math.max(0,st[pick]||0))} kg de ese producto.`);
+    await db.collection("moves").add({freezer:f.id,bodega:f.bodega,product:pick,qty:q,type,note:fm.querySelector("#mn").value.trim(),by:S.session.user,at:Date.now()});toast(type==="in"?"Ingreso registrado":"Salida registrada")},
+  fm=>{fm.querySelector("#pp").onclick=e=>{const b=e.target.closest("button");if(!b)return;if(b.dataset.newp){closeSheet();sheetProduct(()=>sheetMove(type));return}pick=b.dataset.p;fm.querySelectorAll("#pp [data-p]").forEach(x=>x.setAttribute("aria-pressed",x.dataset.p===pick))}});
+}
+function sheetProduct(then){
+  openSheet(`<h3>Nuevo tipo de producto</h3><label>Nombre<input id="pn" required maxlength="40" placeholder="Ej. Lomo, Panceta, Tocino"></label>`,
+  async fm=>{need();const n=fm.querySelector("#pn").value.trim();if(!n)throw new Error("Escribe un nombre.");
+    await db.collection("products").add({name:n,color:COLORS[S.data.products.length%COLORS.length],order:Date.now()});toast("Producto agregado");if(then)setTimeout(then,60)});
+}
+function sheetFreezer(f){
+  openSheet(`<h3>${f?"Renombrar congelador":"Nuevo congelador en "+esc(bname(S.bodega))}</h3>
+  <label>Nombre<input id="fn" required maxlength="40" value="${f?esc(f.name):"Congelador "+(S.data.freezers.filter(x=>x.bodega===S.bodega).length+1)}"></label>
+  <label>Descripción (opcional)<input id="fd" maxlength="80" value="${f?esc(f.note||""):""}" placeholder="Ej. Horizontal, junto a la puerta"></label>`,
+  async fm=>{need();const name=fm.querySelector("#fn").value.trim(),note=fm.querySelector("#fd").value.trim();if(!name)throw new Error("Escribe un nombre.");
+    if(f)await db.doc("freezers/"+f.id).update({name,note});else await db.collection("freezers").add({name,note,bodega:S.bodega,createdAt:Date.now(),by:S.session.user});toast("Guardado")});
+}
+function sheetDelFreezer(f){
+  openSheet(`<h3>¿Eliminar ${esc(f.name)}?</h3><p class="muted" style="margin:0">Se quitará el congelador y su historial dejará de mostrarse. Escribe ELIMINAR para confirmar.</p><input id="dc" autocomplete="off">`,
+  async fm=>{need();if(fm.querySelector("#dc").value.trim().toUpperCase()!=="ELIMINAR")throw new Error("Escribe ELIMINAR para confirmar.");await db.doc("freezers/"+f.id).delete();S.freezer=null;toast("Congelador eliminado")});
+}
+function sheetSupply(){
+  openSheet(`<h3>Nuevo insumo en ${esc(bname(S.bodega))}</h3><label>Nombre<input id="sn" required maxlength="50" placeholder="Ej. Guantes, Jabón"></label>
+  <div class="row"><label>Cantidad<input id="sqn" type="number" inputmode="numeric" min="0" step="1" required></label><label>Unidad<input id="su" maxlength="20" value="unidades"></label></div>`,
+  async fm=>{need();const n=fm.querySelector("#sn").value.trim();const q=parseFloat(fm.querySelector("#sqn").value);if(!n||!(q>=0))throw new Error("Completa nombre y cantidad.");
+    await db.collection("supplies").add({bodega:S.bodega,name:n,qty:q,unit:fm.querySelector("#su").value.trim()||"unidades",order:Date.now()});toast("Insumo agregado")});
+}
+function sheetEditSupplies(){
+  const list=S.data.supplies.filter(s=>s.bodega===S.bodega).sort((a,b)=>(a.order||0)-(b.order||0));
+  openSheet(`<h3>Cantidades en ${esc(bname(S.bodega))}</h3>${list.map(s=>`<label>${esc(s.name)} <span class="muted">(${esc(s.unit||"unidades")})</span><input type="number" inputmode="numeric" min="0" step="1" data-sid="${esc(s.id)}" value="${typeof s.qty==="number"?s.qty:""}" placeholder="Sin contar"></label>`).join("")}`,
+  async fm=>{need();for(const i of fm.querySelectorAll("[data-sid]")){if(i.value==="")continue;const v=parseFloat(i.value);const s=list.find(x=>x.id===i.dataset.sid);if(v>=0&&s.qty!==v)await db.doc("supplies/"+s.id).update({qty:v,by:S.session.user,at:Date.now()})}toast("Cantidades guardadas")});
+}
+function sheetOrder(){
+  const t=new Date();t.setDate(t.getDate()+3);const def=t.toISOString().slice(0,10);
+  openSheet(`<h3>Nuevo pedido o recordatorio</h3><label>Qué hay que pedir o recordar<input id="ot" required maxlength="80" placeholder="Ej. Pedido de 200 kg de chuletero"></label>
+  <div class="row"><label>Fecha<input id="od" type="date" required value="${def}"></label><label>Bodega<select id="ob"><option value="">Ambas</option>${BODEGAS.map(b=>`<option value="${b.id}" ${b.id===S.bodega?"selected":""}>${b.name}</option>`).join("")}</select></label></div>
+  <label>Nota (opcional)<input id="on" maxlength="120" placeholder="Proveedor, teléfono…"></label>`,
+  async fm=>{need();const title=fm.querySelector("#ot").value.trim(),due=fm.querySelector("#od").value;if(!title||!due)throw new Error("Completa el pedido y la fecha.");
+    await db.collection("orders").add({title,due,bodega:fm.querySelector("#ob").value,note:fm.querySelector("#on").value.trim(),done:false,by:S.session.user,at:Date.now()});toast("Pedido guardado")});
+}
+
+/* ---------- actions ---------- */
+let sqBusy=false;
+document.addEventListener("click",async e=>{
+  const el=e.target.closest("[data-a]");if(!el)return;const a=el.dataset.a,id=el.dataset.id;
+  if(a==="closesheet"){if(e.target===el)closeSheet();return}
+  if(a==="asbod")return renderLogin("pass");
+  if(a==="loginback")return renderLogin();
+  if(a==="asguest"){S.session={role:"guest"};store.set("cx_session",S.session);return render()}
+  if(a==="logout"){S.session=null;S.readonly=false;store.set("cx_session",null);if(auth)auth.signOut().catch(()=>{});return render()}
+  if(a==="bodega"){S.bodega=id;S.freezer=null;store.set("cx_bodega",id);return render()}
+  if(a==="tab"){S.tab=id;S.freezer=null;window.scrollTo(0,0);return render()}
+  if(a==="openfz"){S.freezer=id;window.scrollTo(0,0);return render()}
+  if(a==="back"){S.freezer=null;return render()}
+  if(!canEdit())return;
+  const fz=S.data.freezers.find(x=>x.id===S.freezer);
+  if(a==="newfz")return sheetFreezer();
+  if(a==="editfz")return sheetFreezer(fz);
+  if(a==="delfz")return sheetDelFreezer(fz);
+  if(a==="move")return sheetMove(el.dataset.t);
+  if(a==="newsup")return sheetSupply();
+  if(a==="editsup")return sheetEditSupplies();
+  if(a==="neworder")return sheetOrder();
+  if(!db)return toast("Sin conexión a la base de datos");
+  try{
+    if(a==="sq"){if(sqBusy)return;const s=S.data.supplies.find(x=>x.id===id);const v=Math.max(0,(typeof s.qty==="number"?s.qty:0)+Number(el.dataset.d));sqBusy=true;await db.doc("supplies/"+id).update({qty:v,by:S.session.user,at:Date.now()})}
+    if(a==="toggleorder"){const o=S.data.orders.find(x=>x.id===id);await db.doc("orders/"+id).update({done:!o.done})}
+    if(a==="delorder"){await db.doc("orders/"+id).delete();toast("Pedido eliminado")}
+  }catch(err){toast(errMsg(err))}finally{sqBusy=false}
+});
+
+/* ---------- data ---------- */
+let auth=null;
+render();
+(()=>{
+  const cfg=window.FIREBASE_CONFIG;
+  if(!window.firebase||!cfg||!cfg.apiKey){S.loaded=true;S.offline=true;render();return}
+  firebase.initializeApp(cfg);
+  auth=firebase.auth();
+  db=firebase.firestore();
+  db.enablePersistence({synchronizeTabs:true}).catch(()=>{});
+  auth.onAuthStateChanged(u=>{
+    if(u){const name=(u.email||"").split("@")[0];if(!S.session||S.session.role!=="bodeguero"||S.session.user!==name){S.session={role:"bodeguero",user:name};store.set("cx_session",S.session)}}
+    else if(S.session&&S.session.role==="bodeguero"){S.session=null;store.set("cx_session",null)}
+    render();
+  });
+  const names=["freezers","products","supplies","orders","moves"];const got=new Set();
+  const timer=setTimeout(()=>{if(got.size<names.length){S.offline=true;S.loaded=true;render()}},10000);
+  let raf=0;const sched=()=>{if(raf)return;raf=requestAnimationFrame(()=>{raf=0;render();notifyCheck()})};
+  for(const n of names){
+    db.collection(n).onSnapshot({includeMetadataChanges:true},snap=>{
+      S.data[n]=snap.docs.map(d=>({id:d.id,...d.data()}));
+      if(n==="products")S.data.products.sort((a,b)=>(a.order||0)-(b.order||0));
+      if(!snap.metadata.fromCache)got.add(n);
+      if(got.size===names.length){clearTimeout(timer);S.offline=false}
+      S.loaded=S.loaded||got.size===names.length||snap.docs.length>0;
+      if(sheetEl.innerHTML&&n!=="moves")return;
+      sched();
+    },err=>{S.offline=true;S.loaded=true;sched()});
+  }
+})();
+
+/* ---------- avisos del sistema (mientras la app esté abierta o en segundo plano) ---------- */
+const seen=new Set(store.get("cx_seen")||[]);
+function notifyCheck(){
+  if(!S.loaded||!("Notification" in window)||Notification.permission!=="granted")return;
+  const items=[...lowSupplies().map(s=>["s:"+s.id+":"+s.qty,"Reponer "+s.name,bname(s.bodega)+" · quedan "+fmt(s.qty)]),
+    ...dueOrders().map(o=>["o:"+o.id+":"+o.due,"Pedido: "+o.title,fmtDate(o.due)])];
+  let changed=false;
+  for(const [k,t,b] of items){if(seen.has(k))continue;seen.add(k);changed=true;
+    navigator.serviceWorker&&navigator.serviceWorker.ready.then(r=>r.showNotification(t,{body:b,icon:"icons/icon-192.png",badge:"icons/icon-192.png",tag:k})).catch(()=>{try{new Notification(t,{body:b})}catch(e){}})}
+  if(changed)store.set("cx_seen",[...seen].slice(-200));
+}
+window.enableNotifs=async()=>{try{const p=await Notification.requestPermission();if(p==="granted"){toast("Avisos activados en este teléfono");notifyCheck()}else toast("Los avisos quedaron desactivados");render()}catch(e){toast("Este navegador no permite avisos")}};
+
+/* ---------- actualización automática ---------- */
+if("serviceWorker" in navigator){
+  navigator.serviceWorker.register("sw.js").then(reg=>{
+    const check=()=>reg.update().catch(()=>{});
+    document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")check()});
+    setInterval(check,5*60*1000);
+  }).catch(()=>{});
+  let reloading=false;
+  navigator.serviceWorker.addEventListener("controllerchange",()=>{if(reloading||sheetEl.innerHTML)return;reloading=true;location.reload()});
+}
+}
+</script>
+</body>
+</html>
