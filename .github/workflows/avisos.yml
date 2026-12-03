@@ -36,3 +36,4 @@ jobs:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
           MODE: ${{ (github.event.inputs.modo == 'recordatorio' || (github.event_name == 'schedule' && github.event.schedule != '*/5 * * * *')) && 'recordatorio' || 'cambios' }}
         run: node avisos.mjs
+# Programación activada por el dueño del repositorio
