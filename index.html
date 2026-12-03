@@ -136,6 +136,8 @@ input,select,textarea{font-size:16px;padding:12px 14px;border-radius:12px;border
 .role i{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;font-style:normal;color:#fff;flex:none}
 .err{color:var(--red);font-size:14px;min-height:1.2em}
 .empty{padding:28px 18px;text-align:center;color:var(--sub)}
+.upd{position:fixed;left:12px;right:12px;bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:40;max-width:620px;margin:0 auto;display:flex;gap:12px;align-items:center;background:var(--card);border-radius:16px;padding:14px 16px;box-shadow:0 10px 40px rgba(0,0,0,.25);animation:up .25s ease}
+.upd b{font-weight:700}
 .toast{position:fixed;left:50%;bottom:calc(90px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:99px;font-size:14px;font-weight:600;z-index:30}
 .done{text-decoration:line-through;color:var(--sub)}
 .bar2{height:6px;border-radius:3px;background:var(--fill);overflow:hidden;margin-top:6px}
@@ -715,7 +717,10 @@ if("serviceWorker" in navigator){
     setInterval(check,5*60*1000);
   }).catch(()=>{});
   let reloading=false;const hadController=!!navigator.serviceWorker.controller;
-  navigator.serviceWorker.addEventListener("controllerchange",()=>{if(!hadController||reloading||sheetEl.innerHTML||document.getElementById("lf"))return;reloading=true;location.reload()});
+  navigator.serviceWorker.addEventListener("controllerchange",()=>{if(!hadController||reloading)return;showUpdate()});
+  function showUpdate(){if(document.getElementById("upd"))return;const d=document.createElement("div");d.id="upd";d.className="upd";
+    d.innerHTML=`<div class="grow"><b>Hay una actualización</b><div class="muted">Toca Actualizar para cargar la versión nueva con todos los cambios.</div></div><button class="btn sm">Actualizar</button>`;
+    d.querySelector("button").onclick=()=>{reloading=true;location.reload()};document.body.appendChild(d)}
 }
 }
 </script>
