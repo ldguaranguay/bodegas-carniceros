@@ -127,6 +127,8 @@ input,select,textarea{font-size:16px;padding:12px 14px;border-radius:12px;border
 .pills button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .login{min-height:100%;display:grid;place-items:center;padding:32px 16px}
 .login .box{width:100%;max-width:400px;display:grid;gap:14px}
+.brand{width:min(280px,80%);height:auto;display:block;margin:0 auto 4px;filter:drop-shadow(0 8px 20px color-mix(in srgb,var(--red) 30%,transparent))}
+.hlogo{height:26px;width:auto;display:block}
 .logo{width:84px;height:84px;border-radius:22px;background:linear-gradient(160deg,#ff5a6a,#c3172c);display:grid;place-items:center;box-shadow:0 10px 30px color-mix(in srgb,var(--red) 35%,transparent)}
 .role{display:flex;gap:14px;align-items:center;text-align:left;background:var(--card);border-radius:16px;padding:16px}
 .role svg{width:26px;height:26px}
@@ -234,7 +236,7 @@ function render(){
   const tabs=[["inicio","Inicio"],["congeladores","Congeladores"],["insumos","Insumos"],["pedidos","Pedidos"],...(isStaff()?[["tareas","Tareas"]]:[])];
   if(S.tab==="tareas"&&!isStaff())S.tab="inicio";
   const who=S.session.role==="bodeguero"?`<span class="chip r">${esc(uname(S.session.user))}</span>`:`<span class="chip">Invitado · solo ver</span>`;
-  app.innerHTML=`<header><div class="wrap"><div class="hrow"><div class="who">${who}${S.readonly&&S.session.role==="bodeguero"?'<span class="chip">sin permiso de escritura</span>':''}</div><button class="link" data-a="logout">Salir</button></div>
+  app.innerHTML=`<header><div class="wrap"><div class="hrow"><img class="hlogo" src="icons/logo.png" alt="Carniceros"><div class="who" style="margin-left:auto;margin-right:12px">${who}${S.readonly&&S.session.role==="bodeguero"?'<span class="chip">sin permiso de escritura</span>':''}</div><button class="link" data-a="logout">Salir</button></div>
   ${S.tab==="inicio"||S.tab==="tareas"?"":`<div class="seg" role="group" aria-label="Bodega">${BODEGAS.map(b=>`<button data-a="bodega" data-id="${b.id}" aria-pressed="${S.bodega===b.id}">${b.name}</button>`).join("")}</div>`}</div></header>
   <main><div class="wrap">${S.loaded?view():'<p class="empty">Conectando con la bodega…</p>'}${S.offline?`<p class="muted" style="text-align:center">${window.FIREBASE_CONFIG&&window.FIREBASE_CONFIG.apiKey?"Sin conexión. Mostrando los últimos datos guardados en este teléfono.":"La app aún no está conectada al servidor."}</p>`:''}</div></main>
   <nav class="tabs"><div class="wrap">${tabs.map(([k,l])=>`<button data-a="tab" data-id="${k}" aria-current="${S.tab===k}">${IC[k]}${badge[k]?`<span class="badge">${badge[k]}</span>`:""}${l}</button>`).join("")}</div></nav>`;
@@ -456,8 +458,8 @@ function renderLogin(step){
         S.session={role:"bodeguero",user:u};store.set("cx_session",S.session);render();setTimeout(registerPush,1500)}).catch(err=>{btn.disabled=false;document.getElementById("le").textContent=/network/.test(err.code||"")?"Sin conexión. Intenta de nuevo.":"Usuario o contraseña incorrectos."})};
     return;
   }
-  app.innerHTML=`<div class="login"><div class="box"><div class="logo">${pig}</div>
-  <h1 style="margin:6px 0 0">Bodegas<br>Carniceros</h1><p class="lead" style="margin:0">Natabuela · Ibarra</p>
+  app.innerHTML=`<div class="login"><div class="box"><img class="brand" src="icons/logo.png" alt="Carniceros">
+  <h1 style="margin:10px 0 0">Bodegas</h1><p class="lead" style="margin:0">Natabuela · Ibarra</p>
   <button class="role" data-a="asbod"><i style="background:var(--red)">${IC.congeladores}</i><div class="grow"><b>Bodeguero o administrador</b><div class="muted">Entra con tu nombre y cédula para registrar</div></div><span class="muted">›</span></button>
   <button class="role" data-a="asguest"><i style="background:var(--ice)">${IC.inicio}</i><div class="grow"><b>Invitado</b><div class="muted">Solo ver el estado de las bodegas</div></div><span class="muted">›</span></button></div></div>`;
 }
