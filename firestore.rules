@@ -2,8 +2,8 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{db}/documents {
     function email() { return request.auth.token.email; }
-    function isWorker() { return request.auth != null && email().matches('(geovanny|leandro|felipe|david)@carniceros[.]app'); }
-    function isAdmin() { return request.auth != null && email() == 'kevin@carniceros.app'; }
+    function isWorker() { return request.auth != null && email().matches('(geovanny|leandro|felipe|mayte)@carniceros[.]app'); }
+    function isAdmin() { return request.auth != null && email() in ['kevin@carniceros.app', 'david@carniceros.app']; }
     function isBodeguero() { return isWorker() || isAdmin(); }
     // Datos de la bodega: todos leen, bodegueros y administrador escriben.
     match /{col}/{id} {

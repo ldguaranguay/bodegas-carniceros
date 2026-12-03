@@ -162,9 +162,9 @@ textarea{min-height:80px;resize:vertical}
 
 <script>
 {
-const WORKERS=["geovanny","leandro","felipe","david"];
-const ADMIN="kevin";
-const USERS=[...WORKERS,ADMIN];
+const WORKERS=["geovanny","leandro","felipe","mayte"];
+const ADMINS=["kevin","david"];
+const USERS=[...WORKERS,...ADMINS];
 const uname=u=>{u=String(u||"").replace(/^bodeguero(\d)$/,"bodeguero $1");return u.charAt(0).toUpperCase()+u.slice(1)};
 const normU=v=>String(v||"").trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/\s+/g,"");
 const DOMAIN="carniceros.app";
@@ -180,7 +180,7 @@ const S={session:store.get("cx_session"),bodega:store.get("cx_bodega")||"natabue
 let db=null;
 const canEdit=()=>S.session&&S.session.role==="bodeguero"&&!S.readonly;
 const isStaff=()=>S.session&&S.session.role==="bodeguero";
-const isAdmin=()=>isStaff()&&S.session.user===ADMIN;
+const isAdmin=()=>isStaff()&&ADMINS.includes(S.session.user);
 const myTasks=()=>S.data.tasks.filter(t=>t.status==="pendiente"&&t.assignee===(S.session&&S.session.user));
 const openTasks=()=>S.data.tasks.filter(t=>t.status==="pendiente");
 const app=document.getElementById("app"),sheetEl=document.getElementById("sheet");
