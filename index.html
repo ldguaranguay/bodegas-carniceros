@@ -157,7 +157,7 @@ const pig='<svg width="50" height="50" viewBox="0 0 64 64"><ellipse cx="32" cy="
 
 /* ---------- render ---------- */
 function render(){
-  if(!S.session){renderLogin();return}
+  if(!S.session){if(!document.getElementById("lf"))renderLogin();return}
   const lows=lowSupplies(),dues=dueOrders();
   const badge={insumos:lows.length,pedidos:dues.length};
   const tabs=[["inicio","Inicio"],["congeladores","Congeladores"],["insumos","Insumos"],["pedidos","Pedidos"]];
@@ -320,7 +320,7 @@ function sheetEditSupplies(){
   async fm=>{need();for(const i of fm.querySelectorAll("[data-sid]")){if(i.value==="")continue;const v=parseFloat(i.value);const s=list.find(x=>x.id===i.dataset.sid);if(v>=0&&s.qty!==v)await db.doc("supplies/"+s.id).update({qty:v,by:S.session.user,at:Date.now()})}toast("Cantidades guardadas")});
 }
 function sheetOrder(){
-  const t=new Date();t.setDate(t.getDate()+3);const def=t.toISOString().slice(0,10);
+  const t=new Date();t.setDate(t.getDate()+3);const def=t.getFullYear()+"-"+String(t.getMonth()+1).padStart(2,"0")+"-"+String(t.getDate()).padStart(2,"0");
   openSheet(`<h3>Nuevo pedido o recordatorio</h3><label>Qué hay que pedir o recordar<input id="ot" required maxlength="80" placeholder="Ej. Pedido de 200 kg de chuletero"></label>
   <div class="row"><label>Fecha<input id="od" type="date" required value="${def}"></label><label>Bodega<select id="ob"><option value="">Ambas</option>${BODEGAS.map(b=>`<option value="${b.id}" ${b.id===S.bodega?"selected":""}>${b.name}</option>`).join("")}</select></label></div>
   <label>Nota (opcional)<input id="on" maxlength="120" placeholder="Proveedor, teléfono…"></label>`,
@@ -409,8 +409,8 @@ if("serviceWorker" in navigator){
     document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")check()});
     setInterval(check,5*60*1000);
   }).catch(()=>{});
-  let reloading=false;
-  navigator.serviceWorker.addEventListener("controllerchange",()=>{if(reloading||sheetEl.innerHTML)return;reloading=true;location.reload()});
+  let reloading=false;const hadController=!!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener("controllerchange",()=>{if(!hadController||reloading||sheetEl.innerHTML||document.getElementById("lf"))return;reloading=true;location.reload()});
 }
 }
 </script>
