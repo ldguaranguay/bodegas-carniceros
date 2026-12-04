@@ -34,9 +34,12 @@ service cloud.firestore {
     // Órdenes de trabajo: las crean, editan y eliminan los administradores; cualquiera del equipo las marca hechas.
     match /workorders/{id} {
       allow read: if isBodeguero();
-      allow create, delete: if isAdmin();
-      allow update: if isAdmin()
-        || (isBodeguero() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['done', 'doneBy', 'doneAt']));
+      allow create: if isAdmin() && request.resource.data.createdBy + '@carniceros.app' == email();
+      allow delete: if isAdmin() && resource.data.createdBy + '@carniceros.app' == email();
+      allow update: if (isAdmin() && resource.data.createdBy + '@carniceros.app' == email())
+        || (isBodeguero()
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['recv'])
+            && request.resource.data.recv.diff(resource.data.get('recv', {})).affectedKeys().hasOnly([email().split('@')[0]]));
     }
     // Reenvío de notificaciones (botón 🔔 de los administradores).
     match /pings/{id} {

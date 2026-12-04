@@ -30,7 +30,10 @@ const [supSnap, ordSnap, tokSnap, stateDoc, taskSnap] = await Promise.all([
   db.collection("supplies").get(), db.collection("orders").get(), db.collection("tokens").get(), db.doc("notif/state").get(), db.collection("tasks").get()
 ]);
 const pingSnap = await db.collection("pings").where("sent", "==", false).get();
-const woSnap = await db.collection("workorders").where("date", ">=", today).get();
+const yday = new Date(Date.parse(today + "T00:00:00Z") - 864e5).toISOString().slice(0, 10);
+const woSnap = await db.collection("workorders").where("date", ">=", yday).get();
+// La orden vive hasta el mediodía (hora de Ecuador) del día siguiente a su fecha.
+const woAlive = w => Date.now() < Date.parse(w.date + "T12:00:00-05:00") + 864e5;
 const state = stateDoc.exists ? stateDoc.data() : {};
 const seen = state.seen || {};
 const first = !state.v2;
@@ -78,15 +81,22 @@ for (const d of taskSnap.docs) {
   }
 }
 
-// Órdenes de trabajo: la nueva le llega a la persona indicada o a todo el equipo; se recuerdan el mismo día.
+// Órdenes de trabajo: le llegan a quienes se eligió (o a todo el equipo); cada uno la marca recibida
+// y quien la envió recibe el aviso. Se recuerdan solo a quienes no la han recibido.
 for (const d of woSnap.docs) {
   const w = d.data();
-  if (w.done) continue;
+  if (!woAlive(w)) continue;
+  const recv = w.recv || {};
   const to = (w.assignees && w.assignees.length) ? w.assignees : (w.assignee ? [w.assignee] : []);
   const a = { tag: `w:${d.id}`, toList: to, staff: !to.length, title: `Orden de trabajo: ${w.title}`, body: `${w.date === today ? "Hoy" : fmtDate(w.date)}${w.time ? " a las " + w.time : ""}${w.code ? " · Código " + w.code : ""}${w.dest ? " · " + w.dest : ""}` };
-  if (w.date === today) pending.push(a);
+  const left = to.filter(u => !recv[u]);
+  if (to.length ? left.length : !Object.keys(recv).length) pending.push({ ...a, toList: left });
   const k = `w:${d.id}`; keep.add(k);
   if (!seen[k]) changes.push({ ...a, title: `Nueva orden de trabajo: ${w.title}`, key: k });
+  for (const u of Object.keys(recv)) {
+    const kr = `wr:${d.id}:${u}`; keep.add(kr);
+    if (!seen[kr] && w.createdBy && u !== w.createdBy) changes.push({ key: kr, tag: kr, to: w.createdBy, title: `Orden recibida: ${w.title}`, body: `${uname(u)} recibió la orden.` });
+  }
 }
 
 let toSend = MODE === "recordatorio" ? pending.map(a => ({ ...a, title: "Recordatorio · " + a.title })) : changes;
@@ -101,6 +111,9 @@ const tokUser = Object.fromEntries(tokSnap.docs.map(d => [d.id, d.data().user ||
 const tokRole = Object.fromEntries(tokSnap.docs.map(d => [d.id, d.data().role || ""]));
 console.log(`Modo ${MODE}. Pendientes: ${pending.length}, cambios nuevos: ${changes.length}, a enviar: ${toSend.length}, teléfonos: ${tokens.length}`);
 
+// Al tocar el aviso, la app se abre en la sección de la que trata.
+const sectionFor = tag => { const k = String(tag || "").replace(/^p:/, "").split(":")[0];
+  return ["t", "td", "w", "wr"].includes(k) ? "tareas" : k === "o" ? "pedidos" : k === "s" ? "insumos" : "inicio"; };
 const dead = new Set();
 for (const a of toSend) {
   const list = a.toList && a.toList.length ? tokens.filter(t => a.toList.includes(tokUser[t])) : a.to ? tokens.filter(t => tokUser[t] === a.to) : a.staff ? tokens.filter(t => tokRole[t] === "bodeguero") : tokens;
@@ -112,7 +125,7 @@ for (const a of toSend) {
       webpush: {
         headers: { Urgency: "high", TTL: "43200" },
         notification: { title: a.title, body: a.body, icon: APP_URL + "icons/icon-192.png", badge: APP_URL + "icons/icon-192.png", tag: a.tag, renotify: true },
-        fcmOptions: { link: APP_URL }
+        fcmOptions: { link: APP_URL + "#go=" + sectionFor(a.tag) }
       }
     });
     res.responses.forEach((r, j) => {

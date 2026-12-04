@@ -258,8 +258,9 @@ const pig='<svg width="50" height="50" viewBox="0 0 64 64"><ellipse cx="32" cy="
 /* ---------- render ---------- */
 function render(){
   if(!S.session){if(!document.getElementById("lf"))renderLogin();return}
+  if(S.pendingGo&&S.loaded){S.tab=S.pendingGo;S.freezer=null;S.pendingGo=null}
   const lows=lowSupplies(),dues=dueOrders();
-  const badge={insumos:lows.length,pedidos:dues.length,tareas:(isAdmin()?openTasks().length:isStaff()?myTasks().length:0)+(isStaff()?activeWO().filter(w=>!w.done&&w.date===todayISO()).length:0)};
+  const badge={insumos:lows.length,pedidos:dues.length,tareas:(isAdmin()?openTasks().length:isStaff()?myTasks().length:0)+(isStaff()?myWOPending().length:0)};
   const tabs=[["inicio","Inicio"],["congeladores","Congeladores"],["insumos","Insumos"],["pedidos","Pedidos"],...(isStaff()?[["tareas","Tareas"]]:[])];
   if(S.tab==="tareas"&&!isStaff())S.tab="inicio";
   const who=S.session.role==="bodeguero"?`<span class="chip r">${esc(uname(S.session.user))}</span>`:`<span class="chip">Invitado · solo ver</span>`;
@@ -433,8 +434,8 @@ function viewOrders(){
 /* ---------- tareas ---------- */
 function homeTasks(){
   if(!isStaff())return"";
-  const wt=activeWO().filter(w=>!w.done&&w.date===todayISO());const wk="w:"+todayISO()+":"+wt.map(w=>w.id).sort().join(",");
-  const woCard=wt.length&&!dismissed.has(wk)?`<div class="alerts"><div class="alert a" style="cursor:pointer" data-swipe="${esc(wk)}" data-a="goalert" data-kind="t"><i>🛠</i><div class="grow"><b>${wt.length} orden${wt.length===1?"":"es"} de trabajo para hoy</b><span class="muted">${wt.map(w=>(w.time?w.time+" ":"")+esc(w.title)).join(" · ")}</span></div><button class="ax" data-a="dismiss" data-k="${esc(wk)}" aria-label="Quitar aviso">✕</button></div></div>`:"";
+  const wt=myWOPending();const wk="w:"+todayISO()+":"+wt.map(w=>w.id).sort().join(",");
+  const woCard=wt.length&&!dismissed.has(wk)?`<div class="alerts"><div class="alert a" style="cursor:pointer" data-swipe="${esc(wk)}" data-a="goalert" data-kind="t"><i>🛠</i><div class="grow"><b>${wt.length} orden${wt.length===1?"":"es"} de trabajo por recibir</b><span class="muted">${wt.map(w=>(w.time?w.time+" ":"")+esc(w.title)).join(" · ")}</span></div><button class="ax" data-a="dismiss" data-k="${esc(wk)}" aria-label="Quitar aviso">✕</button></div></div>`:"";
   return woCard+homeTasks0()}
 function homeTasks0(){
   const mt=myTasks();if(!mt.length)return"";const k=alertKey.t(mt);if(dismissed.has(k))return"";const n=mt.length,adm=false;
@@ -773,24 +774,48 @@ function sheetVoiceUnclear(txt,noItems){
     fm.querySelector("#vk").onclick=e=>{const b=e.target.closest("button");if(!b)return;fm.dataset.k=b.dataset.k;fm.querySelectorAll("#vk button").forEach(x=>x.setAttribute("aria-pressed",x===b))}})}
 window.__handleVoiceText=handleVoiceText;
 function fabHtml(){if(!isStaff()||S.readonly||S.tab!=="inicio")return"";return `<button class="fab" id="fab" aria-label="Mantén presionado para hablar">${IC.mic}</button>`}
-{let rec=null,holding=false,txt="",ov=null,t0=0;
+/* Dictado siempre en español (si el teléfono no tiene español de Ecuador, usa otro español). */
+const VLANGS=["es-EC","es-US","es-MX","es-ES"];let vli=Math.min(+store.get("cx_vlang")||0,VLANGS.length-1);
+{let rec=null,holding=false,txt="",ov=null,t0=0,done=true,prev="",ready=false,endT=null;
  const SR=()=>window.SpeechRecognition||window.webkitSpeechRecognition;
- const show=()=>{ov=document.createElement("div");ov.className="vov";ov.innerHTML=`<div class="vbox"><div class="vwave"><i></i><i></i><i></i><i></i><i></i></div><b>Te escucho…</b><p class="muted" id="vtx">${isAdmin()?"Ej.: “ingreso 10 chuleteros frescos”, “saco 5 nucas” u “orden de trabajo: mañana a las 4 faenar 3 cerdos”":"Ej.: “ingreso 10 chuleteros frescos” o “saco 5 nucas congeladas”"}</p><span class="muted" style="font-size:13px">Suelta para terminar · puedes mover el dedo sin soltar</span></div>`;document.body.appendChild(ov)};
- const hide=()=>{if(ov){ov.remove();ov=null}document.getElementById("fab")&&document.getElementById("fab").classList.remove("on")};
- const start=e=>{const b=e.target.closest("#fab");if(!b)return;e.preventDefault();
-   const S_=SR();if(!S_){hide();return sheetVoiceAny()}
-   holding=true;txt="";t0=Date.now();b.classList.add("on");show();try{b.setPointerCapture(e.pointerId)}catch(_){}if(navigator.vibrate)navigator.vibrate(15);
-   try{rec=new S_();rec.lang="es-EC";rec.interimResults=true;rec.continuous=true;
-     rec.onresult=ev=>{let all="";for(let i=0;i<ev.results.length;i++)all+=ev.results[i][0].transcript+" ";txt=all.replace(/\s+/g," ").trim();const el=document.getElementById("vtx");if(el)el.textContent="“"+txt+"”"};
-     rec.onerror=ev=>{if(ev.error==="not-allowed"){holding=false;hide();toast("Permite el micrófono para hablar con la app")}};
-     rec.onend=()=>{if(holding){try{rec.start()}catch(_){}}else finish()};
-     rec.start()}catch(_){holding=false;hide();sheetVoiceAny()}};
- let cancel=false;
- const finish=()=>{hide();if(cancel){cancel=false;return}if(Date.now()-t0<500&&!txt){toast("Mantén presionado mientras hablas");return}handleVoiceText(txt)};
- const stop=e=>{if(!holding)return;holding=false;
-   try{rec&&rec.stop()}catch(_){finish()}setTimeout(()=>{if(ov)finish()},1500)};
- document.addEventListener("pointerdown",start);document.addEventListener("pointerup",stop);document.addEventListener("pointercancel",stop);
- document.addEventListener("contextmenu",e=>{if(e.target.closest("#fab"))e.preventDefault()});}
+ const setMsg=(h,sub)=>{if(!ov)return;const b=ov.querySelector("b");if(b&&h)b.textContent=h;if(sub!==undefined){const p=ov.querySelector("#vtx");if(p)p.textContent=sub}};
+ const show=()=>{ov=document.createElement("div");ov.className="vov";ov.innerHTML=`<div class="vbox"><div class="vwave"><i></i><i></i><i></i><i></i><i></i></div><b>Preparando micrófono…</b><p class="muted" id="vtx">${isAdmin()?"Ej.: “ingreso 10 chuleteros frescos”, “saco 5 nucas” u “orden de trabajo: mañana a las 4 faenar 3 cerdos”":"Ej.: “ingreso 10 chuleteros frescos” o “saco 5 nucas congeladas”"}</p><span class="muted" style="font-size:13px">Habla cuando vibre · suelta para terminar · puedes mover el dedo por la pantalla</span></div>`;document.body.appendChild(ov)};
+ const hide=()=>{if(ov){ov.remove();ov=null}const f=document.getElementById("fab");if(f)f.classList.remove("on")};
+ const onRes=ev=>{const parts=[];for(let i=0;i<ev.results.length;i++){const r=ev.results[i];let best=r[0].transcript;if(r.isFinal&&r.length>1)best=pickAlt([...r].map(x=>x.transcript));best=String(best||"").trim();if(!best)continue;
+     const last=parts.length?parts[parts.length-1]:"";const nb=nrm(best),nl=nrm(last);
+     if(last&&nb.startsWith(nl))parts[parts.length-1]=best;else if(last&&nl.startsWith(nb)){}else parts.push(best)}
+   txt=(prev+" "+parts.join(" ")).replace(/\s+/g," ").trim();if(txt)setMsg("Te escucho…","“"+txt+"”")};
+ const listen=()=>{const S_=SR();try{rec=new S_()}catch(_){return false}
+   rec.lang=VLANGS[vli]||"es-ES";rec.interimResults=true;rec.continuous=true;rec.maxAlternatives=5;
+   rec.onstart=()=>{if(!ready){ready=true;if(navigator.vibrate)navigator.vibrate(30);setMsg("Habla ahora…")}};
+   rec.onresult=onRes;
+   rec.onerror=ev=>{if(ev.error==="not-allowed"||ev.error==="service-not-allowed"){holding=false;done=true;hide();toast("Permite el micrófono para hablar con la app")}
+     else if(ev.error==="language-not-supported"&&vli<VLANGS.length-1){vli++;store.set("cx_vlang",vli)}
+     else if(ev.error==="network"&&!txt)setMsg("Sin conexión para el dictado…")};
+   rec.onend=()=>{if(holding){prev=txt;setTimeout(()=>{if(holding)listen()},120)}else finish()};
+   try{rec.start();return true}catch(_){return false}};
+ const start=e=>{const b=e.target.closest("#fab");if(!b||holding)return;e.preventDefault();
+   if(!SR()){hide();return sheetVoiceAny()}
+   holding=true;done=false;ready=false;txt="";prev="";t0=Date.now();b.classList.add("on");show();try{b.setPointerCapture(e.pointerId)}catch(_){}
+   if(!listen()){holding=false;done=true;hide();sheetVoiceAny()}};
+ const finish=()=>{if(done)return;done=true;clearTimeout(endT);hide();
+   if(!txt){if(Date.now()-t0<900)toast("Mantén presionado el botón mientras hablas");else toast("No alcancé a escucharte. Espera la vibración y habla cerca del teléfono.");return}
+   handleVoiceText(txt)};
+ const stop=()=>{if(!holding)return;holding=false;setMsg("Un momento…");
+   try{rec&&rec.stop()}catch(_){}endT=setTimeout(finish,2500)};
+ // Solo se termina al levantar el dedo; mover el dedo por la pantalla no corta el dictado.
+ document.addEventListener("pointerdown",start);
+ document.addEventListener("pointerup",stop);
+ document.addEventListener("touchend",e=>{if(holding&&!e.touches.length)stop()});
+ document.addEventListener("touchstart",e=>{if(e.target.closest&&e.target.closest("#fab"))e.preventDefault()},{passive:false});
+ document.addEventListener("touchmove",e=>{if(holding)e.preventDefault()},{passive:false});
+ document.addEventListener("touchcancel",e=>{if(holding&&!e.touches.length)stop()});
+ document.addEventListener("visibilitychange",()=>{if(document.hidden)stop()});
+ document.addEventListener("contextmenu",e=>{if(e.target.closest("#fab")||holding)e.preventDefault()});}
+/* De varias versiones de lo escuchado, elige la que más tiene sentido para la app. */
+function pickAlt(alts){let best=alts[0],bs=-1;const base=S.data.freezers[0];
+  for(const a of alts){let sc=0;try{if(base){const r=parseDictation(a,base);sc+=r.items.filter(x=>x.product).length*3-r.items.filter(x=>!x.product).length}}catch(_){}
+    const v=voiceScore(a);sc+=Math.min(v.ord,8)/2+(v.out+v.inn)+(v.task?2:0);if(sc>bs){bs=sc;best=a}}return best}
 function sheetVoiceAny(){
   openSheet(`<h3>Hablar con la app</h3><p class="muted" style="margin:0">Toca el cuadro y usa el 🎤 de tu teclado para dictar. Ej.: <i>“ingreso 10 chuleteros frescos”</i>, <i>“saco 5 nucas congeladas”</i>${isAdmin()?` u <i>“orden de trabajo: mañana a las 4 faenar 3 cerdos”</i>`:""}.</p>
   <textarea id="vt" rows="4" placeholder="Ingreso 10 chuleteros frescos y 5 nucas congeladas"></textarea>`,
@@ -830,25 +855,51 @@ function sheetWorkOrder(o,txt,edit){
   <label>Código (opcional)<input id="wc" maxlength="30" value="${esc(o.code)}"></label>
   <label>Para quién</label><div class="pills" id="wa"></div>
   <label>Destino (opcional)<input id="wde" maxlength="80" value="${esc(o.dest)}" placeholder="Ej. El local, Mercado Amazonas"></label>
-  <p class="muted" style="margin:-4px 0 0">Aparece en Tareas como orden de trabajo y caduca al terminar ese día.</p>
+  <p class="muted" style="margin:-4px 0 0">Les llega a quienes elijas y cada uno la marca como recibida. Desaparece al mediodía del día siguiente.</p>
   ${edit?`<button type="button" class="link" style="color:var(--red);justify-self:start" data-delw="1">Eliminar orden</button>`:""}`,
   async fm=>{need();const data={title:fm.querySelector("#wt").value.trim(),date:fm.querySelector("#wd").value,time:fm.querySelector("#wh").value||"",code:fm.querySelector("#wc").value.trim(),assignees:sel.slice(),assignee:"",dest:fm.querySelector("#wde").value.trim()};
     if(!data.title)throw new Error("Escribe qué hay que hacer.");if(!data.date)throw new Error("Elige el día.");
     if(edit){await db.doc("workorders/"+edit.id).update({...data,editedBy:S.session.user,editedAt:Date.now()});toast("Orden actualizada")}
-    else{await db.collection("workorders").add({...data,done:false,createdBy:S.session.user,createdAt:Date.now()});toast("Orden de trabajo creada")}},
+    else{await db.collection("workorders").add({...data,said:txt||"",recv:{},createdBy:S.session.user,createdAt:Date.now()});toast("Orden de trabajo creada")}},
   fm=>{fm.querySelector("[type=submit]").textContent=edit?"Guardar cambios":"Enviar orden";
     const pw=fm.querySelector("#wa");const drawP=()=>{pw.innerHTML=`<button type="button" data-u="" aria-pressed="${!sel.length}">Todo el equipo</button>`+USERS.map(u=>`<button type="button" data-u="${u}" aria-pressed="${sel.includes(u)}">${uname(u)}</button>`).join("")};drawP();
     pw.onclick=e=>{const b=e.target.closest("button");if(!b)return;const u=b.dataset.u;if(!u)sel=[];else sel=sel.includes(u)?sel.filter(x=>x!==u):[...sel,u];drawP()};
     const d=fm.querySelector("[data-delw]");
     if(d)d.onclick=async()=>{if(!d.dataset.sure){d.dataset.sure="1";d.textContent="Toca otra vez para eliminar";return}try{await db.doc("workorders/"+edit.id).delete();closeSheet();toast("Orden eliminada")}catch(e){toast(errMsg(e))}}})}
 const woTo=w=>w.assignees&&w.assignees.length?w.assignees:w.assignee?[w.assignee]:[];
-const activeWO=()=>S.data.workorders.filter(w=>w.date>=todayISO()&&(isAdmin()||!woTo(w).length||woTo(w).includes(S.session.user))).sort((a,b)=>(a.date+(a.time||"99")).localeCompare(b.date+(b.time||"99")));
-function woRow(w){const today=w.date===todayISO();const dd=new Date(w.date+"T00:00:00");
-  return `<div class="orow ${today&&!w.done?"soon":""}" ${isAdmin()?`data-a="editwo" data-id="${esc(w.id)}" style="cursor:pointer"`:""}><div class="odate"><b>${w.time||dd.getDate()}</b><span>${w.time?(today?"hoy":dd.toLocaleDateString("es-EC",{weekday:"short"}).replace(".","")):dd.toLocaleDateString("es-EC",{month:"short"}).replace(".","")}</span></div>
-  <div class="grow"><div><span class="who2" style="background:color-mix(in srgb,var(--amber) 18%,transparent);color:var(--amber);margin-right:6px">Orden</span><b class="${w.done?"done":""}">${esc(w.title)}</b></div><div class="muted">${today?"Hoy":esc(fmtDate(w.date))}${w.code?" · Código "+esc(w.code):""}${w.dest?" · 📍 "+esc(w.dest):""} · ${woTo(w).length?woTo(w).map(u=>esc(uname(u))).join(", "):"Todo el equipo"}</div>
-  ${!S.readonly?`<button class="btn sm ${w.done?"ghost":""}" style="margin-top:8px" data-a="wodone" data-id="${esc(w.id)}">${w.done?"Deshacer":"✓ Marcar hecha"}</button>`:""}</div>${w.done?`<span class="chip ok">✓ Hecha</span>`:""}</div>`}
+const woAlive=w=>Date.now()<new Date(w.date+"T12:00:00").getTime()+864e5;
+const woMine=w=>w.createdBy===S.session.user;
+const woForMe=w=>woTo(w).length?woTo(w).includes(S.session.user):!woMine(w);
+const woGot=(w,u)=>!!(w.recv&&w.recv[u||S.session.user]);
+const myWOPending=()=>activeWO().filter(w=>woForMe(w)&&!woGot(w));
+const activeWO=()=>S.data.workorders.filter(w=>woAlive(w)&&(isAdmin()||woForMe(w))).sort((a,b)=>(a.date+(a.time||"99")).localeCompare(b.date+(b.time||"99")));
+function woRecvLine(w){const to=woTo(w);if(!to.length){const n=Object.keys(w.recv||{}).length;return n?`Recibida por ${n}`:"Nadie la ha recibido aún"}
+  const ok=to.filter(u=>woGot(w,u));return ok.length===to.length?"✓ Recibida por todos":ok.length?`Recibida por ${ok.map(uname).join(", ")}`:"Sin recibir aún"}
+function woRow(w){const today=w.date===todayISO();const dd=new Date(w.date+"T00:00:00");const me=woForMe(w),got=woGot(w);
+  return `<div class="orow ${me&&!got?"soon":""}" data-a="wodetail" data-id="${esc(w.id)}" style="cursor:pointer"><div class="odate"><b>${w.time||dd.getDate()}</b><span>${w.time?(today?"hoy":dd.toLocaleDateString("es-EC",{weekday:"short"}).replace(".","")):dd.toLocaleDateString("es-EC",{month:"short"}).replace(".","")}</span></div>
+  <div class="grow"><div><span class="who2" style="background:color-mix(in srgb,var(--amber) 18%,transparent);color:var(--amber);margin-right:6px">Orden</span><b>${esc(w.title)}</b></div><div class="muted">${today?"Hoy":esc(fmtDate(w.date))}${w.code?" · Código "+esc(w.code):""}${w.dest?" · 📍 "+esc(w.dest):""} · ${woTo(w).length?woTo(w).map(u=>esc(uname(u))).join(", "):"Todo el equipo"}</div>
+  ${woMine(w)?`<div class="muted" style="font-size:13px;margin-top:2px">${esc(woRecvLine(w))}</div>`:""}
+  ${me&&!got&&!S.readonly?`<button class="btn sm" style="margin-top:8px" data-a="worecv" data-id="${esc(w.id)}">✓ Marcar recibida</button>`:""}</div>${me&&got?`<span class="chip ok">✓ Recibida</span>`:""}</div>`}
+function sheetWODetail(w){const me=woForMe(w),got=woGot(w),mine=woMine(w)&&isAdmin()&&!S.readonly;const dd=new Date(w.date+"T00:00:00");
+  const to=woTo(w);
+  openSheet(`<h3>Orden de trabajo</h3>
+  <div class="card" style="padding:14px 16px;display:grid;gap:8px">
+    <b style="font-size:18px">${esc(w.title)}</b>
+    <div><span class="muted">Día:</span> ${esc(w.date===todayISO()?"Hoy, ":"")}${esc(dd.toLocaleDateString("es-EC",{weekday:"long",day:"numeric",month:"long"}))}</div>
+    ${w.time?`<div><span class="muted">Hora:</span> ${esc(w.time)}</div>`:""}
+    ${w.code?`<div><span class="muted">Código:</span> ${esc(w.code)}</div>`:""}
+    ${w.dest?`<div><span class="muted">Destino:</span> 📍 ${esc(w.dest)}</div>`:""}
+    <div><span class="muted">Para:</span> ${to.length?to.map(u=>esc(uname(u))+(woGot(w,u)?" ✓":"")).join(", "):"Todo el equipo"}</div>
+    <div><span class="muted">Envió:</span> ${esc(uname(w.createdBy||""))}</div>
+    ${mine?`<div><span class="muted">Estado:</span> ${esc(woRecvLine(w))}</div>`:""}
+  </div>
+  <p class="muted" style="margin:0;font-size:13px">La orden desaparece al mediodía del día siguiente.</p>
+  ${mine?`<button type="button" class="btn ghost" data-woedit="1">✎ Editar orden</button>`:""}`,
+  async fm=>{if(me&&!got&&!S.readonly){need();await db.doc("workorders/"+w.id).update({["recv."+S.session.user]:Date.now()});toast("Orden recibida ✓")}},
+  fm=>{const sb=fm.querySelector("[type=submit]");if(me&&!got&&!S.readonly)sb.textContent="✓ Marcar recibida";else{sb.textContent="Cerrar";sb.classList.add("ghost")}
+    const ed=fm.querySelector("[data-woedit]");if(ed)ed.onclick=()=>{closeSheet();setTimeout(()=>sheetWorkOrder({...w},"",w),60)}})}
 function woSection(){const ws=activeWO();if(!ws.length&&!isAdmin())return"";
-  return `<h2>Órdenes de trabajo <small>${ws.filter(w=>!w.done).length||""}</small></h2>${isAdmin()?`<p style="margin:-2px 0 10px"><button class="link" data-a="newwo">＋ Nueva orden de trabajo</button> <span class="muted" style="font-size:13px">· o dila con el 🎤 de Inicio</span></p>`:""}
+  return `<h2>Órdenes de trabajo <small>${ws.filter(w=>woForMe(w)&&!woGot(w)).length||""}</small></h2>${isAdmin()?`<p style="margin:-2px 0 10px"><button class="link" data-a="newwo">＋ Nueva orden de trabajo</button> <span class="muted" style="font-size:13px">· o dila con el 🎤 de Inicio</span></p>`:""}
   <div class="card list olist">${ws.map(woRow).join("")||'<div class="empty">No hay órdenes para hoy ni para los próximos días.</div>'}</div>`}
 function sheetProducts(){
   const all={};for(const b of BODEGAS){const t=bodegaStock(b.id);for(const k in t)all[k]=(all[k]||0)+Math.max(0,t[k])}
@@ -925,8 +976,8 @@ document.addEventListener("click",async e=>{
   if(a==="back"){S.freezer=null;return render()}
   if(a==="histall"){S.histAll=!S.histAll;return render()}
   if(a==="newwo"){if(isAdmin()&&!S.readonly)sheetWorkOrder();return}
-  if(a==="editwo"){if(e.target.closest("[data-a=wodone]"))return;const w=S.data.workorders.find(x=>x.id===id);if(w&&isAdmin()&&!S.readonly)sheetWorkOrder({...w},"",w);return}
-  if(a==="wodone"){e.stopPropagation();const w=S.data.workorders.find(x=>x.id===id);if(!w||S.readonly||!db)return;try{await db.doc("workorders/"+id).update({done:!w.done,doneBy:S.session.user,doneAt:Date.now()});toast(w.done?"Orden pendiente otra vez":"Orden hecha ✓")}catch(err){toast(errMsg(err))}return}
+  if(a==="wodetail"){if(e.target.closest("[data-a=worecv]"))return;const w=S.data.workorders.find(x=>x.id===id);if(w)sheetWODetail(w);return}
+  if(a==="worecv"){e.stopPropagation();const w=S.data.workorders.find(x=>x.id===id);if(!w||S.readonly||!db)return;try{await db.doc("workorders/"+id).update({["recv."+S.session.user]:Date.now()});toast("Orden recibida ✓")}catch(err){toast(errMsg(err))}return}
   if(a==="ping"){e.stopPropagation();if(isAdmin()&&!S.readonly)sendPing(el.dataset.kind,id);return}
   if(a==="opentask"){if(e.target.closest("[data-a=finishtask]"))return;const t=S.data.tasks.find(x=>x.id===id);return t&&sheetTaskInfo(t)}
   if(a==="finishtask"){const t=S.data.tasks.find(x=>x.id===id);if(t&&!S.readonly)sheetFinish(t);return}
@@ -1031,12 +1082,20 @@ function showLocal(t,b,tag){
   (navigator.serviceWorker?navigator.serviceWorker.ready.then(r=>r.showNotification(t,{body:b,icon:"icons/icon-192.png",badge:"icons/icon-192.png",tag,renotify:true})):Promise.reject()).catch(()=>{try{new Notification(t,{body:b})}catch(e){}})}
 /* ---------- avisos del sistema (mientras la app esté abierta o en segundo plano) ---------- */
 const seen=new Set(store.get("cx_seen")||[]);
+/* Al tocar una notificación se abre la sección de la que trata. */
+const GO_TABS=["inicio","congeladores","insumos","pedidos","tareas"];
+function goSection(sec){if(!GO_TABS.includes(sec))return;S.pendingGo=null;if(sheetEl&&sheetEl.innerHTML){sheetEl.innerHTML="";try{unlockBody()}catch(_){}}S.tab=sec;S.freezer=null;window.scrollTo(0,0);render()}
+function goFromHash(){const m=location.hash.match(/go=([a-z]+)/);if(m){const sec=m[1];history.replaceState(null,"",location.pathname+location.search);S.pendingGo=sec;if(S.loaded)goSection(sec)}}
+window.addEventListener("hashchange",goFromHash);
+if(navigator.serviceWorker)navigator.serviceWorker.addEventListener("message",e=>{if(e.data&&e.data.go){S.pendingGo=e.data.go;if(S.loaded)goSection(e.data.go)}});
+goFromHash();
 function notifyCheck(){
   if(!S.loaded||!("Notification" in window)||Notification.permission!=="granted")return;
   const items=[...lowSupplies().map(s=>["s:"+s.id+":"+s.qty,"Reponer "+s.name,bname(s.bodega)+" · quedan "+fmt(s.qty)]),
     ...dueOrders().map(o=>["o:"+o.id+":"+o.due,"Pedido: "+o.title,fmtDate(o.due)]),
     ...myTasks().map(t=>["t:"+t.id+":"+t.assignee,"Nueva tarea: "+t.title,"Termínala con una foto en la app"]),
-    ...(isStaff()?activeWO().filter(w=>!w.done&&w.createdBy!==S.session.user).map(w=>["w:"+w.id,"Orden de trabajo: "+w.title,(w.date===todayISO()?"Hoy":fmtDate(w.date))+(w.time?" a las "+w.time:"")+(w.dest?" · "+w.dest:"")]):[]),
+    ...(isStaff()?myWOPending().map(w=>["w:"+w.id,"Orden de trabajo: "+w.title,(w.date===todayISO()?"Hoy":fmtDate(w.date))+(w.time?" a las "+w.time:"")+(w.dest?" · "+w.dest:"")]):[]),
+    ...(isAdmin()?activeWO().filter(woMine).flatMap(w=>Object.keys(w.recv||{}).filter(u=>u!==S.session.user).map(u=>["wr:"+w.id+":"+u,"Orden recibida: "+w.title,uname(u)+" recibió la orden."])):[]),
     ...(isAdmin()?S.data.tasks.filter(t=>t.status==="hecha"&&t.createdBy===S.session.user&&t.doneBy!==S.session.user&&Date.now()-(t.doneAt||0)<864e5).map(t=>["td:"+t.id,"Tarea terminada: "+t.title,uname(t.doneBy)+" la terminó"+(t.note?": "+t.note:".")+" Mira la foto en la app."]):[])];
   let changed=false;
   for(const [k,t,b] of items){if(seen.has(k))continue;seen.add(k);changed=true;
