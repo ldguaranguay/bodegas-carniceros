@@ -749,9 +749,9 @@ function voiceScore(text){const t=nrm(text).replace(/[.,;:!?¿¡]/g," ").replace
    Pesa las señales en lugar de buscar una sola palabra, para entender frases dichas a la manera de cada uno. */
 function voiceIntent(text,known){const v=voiceScore(text);known=known||0;
   const stock=known*2+(v.out+v.inn)*2;
+  if(v.ped>=6&&!(isAdmin()&&(ORDW.test(v.t)||TASKW.test(v.t))))return "pedido";
+  if(v.ped>=4&&!known&&!(isAdmin()&&(ORDW.test(v.t)||TASKW.test(v.t)))&&v.out+v.inn===0)return "pedido";
   if(isAdmin()){
-    if(v.ped>=6&&!ORDW.test(v.t)&&!TASKW.test(v.t))return "pedido";
-    if(v.ped>=4&&!known&&!ORDW.test(v.t)&&!TASKW.test(v.t)&&v.out+v.inn===0)return "pedido";
     if(v.task>=6&&v.task>=v.ord-3)return "task";
     if(v.ord>=6||(v.ord>=4&&v.ord>stock))return v.task>v.ord?"task":"order";
     if(v.task>=2&&!known)return "task"}
@@ -770,8 +770,7 @@ function handleVoiceText(txt,force){
   const base=S.data.freezers.find(x=>x.bodega===S.bodega)||S.data.freezers[0];
   const r=base?parseDictation(txt,base):{items:[],freezer:null};const known=r.items.filter(x=>x.product).length;
   let kind=force||voiceIntent(txt,known);
-  if(!isAdmin()&&(kind==="order"||kind==="task"||kind==="pedido"))kind="none";
-  if(!isAdmin()&&/\bpedidos?\b/.test(nrm(txt))&&!voiceScore(txt).out&&!voiceScore(txt).inn)kind="none";
+  if(!isAdmin()&&(kind==="order"||kind==="task"))kind="none";
   if(kind==="pedido"){const w=parseWorkOrder(txt.replace(/\b(genera|generar|crea|crear|haz|hacer|nuevo|nueva|registra|registrar|anota|anotar|agrega|agregar)?\s*(un |una )?(pedido|pedidos|encargo)( de| para)?\b/i," orden ").replace(/\b(hay que pedir|pidan|pide|pedir|encargar|encarga)\b/i," orden "));
     let title=w.title;if(title&&!/^pedido/i.test(title))title="Pedido de "+title.charAt(0).toLowerCase()+title.slice(1);
     return sheetOrder(null,{title,due:w.dated?w.date:"",dest:w.dest,note:[w.time?"A las "+w.time:"",w.code?"Código "+w.code:"",w.assignees.length?"Para "+w.assignees.map(uname).join(", "):""].filter(Boolean).join(" · "),said:txt})}
@@ -784,9 +783,9 @@ function handleVoiceText(txt,force){
 /* No quedó claro: muestra lo que se escuchó, deja corregirlo y elegir qué hacer. */
 function sheetVoiceUnclear(txt,noItems){
   const A=isAdmin();
-  openSheet(`<h3>¿Qué quieres hacer?</h3><p class="muted" style="margin:0">${noItems?"No reconocí productos ni cantidades.":"No me quedó claro."} Corrige el texto si hace falta y elige una opción.${A?"":" Por voz puedes ingresar o sacar producto."}</p>
+  openSheet(`<h3>¿Qué quieres hacer?</h3><p class="muted" style="margin:0">${noItems?"No reconocí productos ni cantidades.":"No me quedó claro."} Corrige el texto si hace falta y elige una opción.${A?"":" Por voz puedes ingresar, sacar producto o crear pedidos."}</p>
   <label>Lo que escuché<textarea id="vt" rows="3">${esc(txt)}</textarea></label>
-  <div class="pills" id="vk"><button type="button" data-k="in" aria-pressed="false">Ingreso</button><button type="button" data-k="out" aria-pressed="false">Salida</button>${A?`<button type="button" data-k="order" aria-pressed="false">Orden de trabajo</button><button type="button" data-k="task" aria-pressed="false">Tarea</button>`:""}</div>`,
+  <div class="pills" id="vk"><button type="button" data-k="in" aria-pressed="false">Ingreso</button><button type="button" data-k="out" aria-pressed="false">Salida</button><button type="button" data-k="pedido" aria-pressed="false">Pedido</button>${A?`<button type="button" data-k="order" aria-pressed="false">Orden de trabajo</button><button type="button" data-k="task" aria-pressed="false">Tarea</button>`:""}</div>`,
   async fm=>{const t=fm.querySelector("#vt").value.trim();if(!t)throw new Error("Escribe o dicta qué quieres hacer.");const k=fm.dataset.k;if(!k)throw new Error("Elige una opción.");
     if((k==="in"||k==="out")){const base=S.data.freezers.find(x=>x.bodega===S.bodega)||S.data.freezers[0];const r=base?parseDictation(t,base):{items:[]};
       if(!r.items.length)throw new Error("No encuentro productos con cantidad. Ej.: 10 chuleteros frescos.")}
