@@ -149,7 +149,7 @@ html,body{overscroll-behavior-y:contain}
 .fab{position:fixed;right:max(16px,calc(50% - 320px + 16px));bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:7;width:62px;height:62px;border-radius:50%;background:var(--red);color:#fff;display:grid;place-items:center;box-shadow:0 8px 24px color-mix(in srgb,var(--red) 45%,transparent);touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;transition:transform .15s}
 .fab svg{width:28px;height:28px}.fab.on{transform:scale(1.18);animation:pulse 1.2s ease-out infinite}
 @keyframes pulse{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--red) 55%,transparent)}100%{box-shadow:0 0 0 26px transparent}}
-.vov{position:fixed;inset:0;z-index:6;background:rgba(0,0,0,.35);display:flex;align-items:flex-end;justify-content:center;padding:0 16px calc(170px + env(safe-area-inset-bottom,0px));pointer-events:none;animation:fade .15s}
+.vov{touch-action:none;position:fixed;inset:0;z-index:6;background:rgba(0,0,0,.35);display:flex;align-items:flex-end;justify-content:center;padding:0 16px calc(170px + env(safe-area-inset-bottom,0px));pointer-events:none;animation:fade .15s}
 @keyframes fade{from{opacity:0}}
 .vbox{background:var(--card);border-radius:20px;padding:18px 20px;max-width:420px;width:100%;display:grid;gap:6px;text-align:center;box-shadow:0 10px 40px rgba(0,0,0,.25)}
 .vbox b{font-size:18px}.vbox p{margin:0}
@@ -599,7 +599,7 @@ const NUMW={un:1,uno:1,una:1,dos:2,tres:3,cuatro:4,cinco:5,seis:6,siete:7,ocho:8
 const nrm=t=>String(t||"").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"");
 const sing=w=>w.length>4&&/es$/.test(w)&&!/(ces|ses)$/.test(w)?w.slice(0,-2):w.length>3&&/s$/.test(w)?w.slice(0,-1):w;
 function lev(a,b){const m=a.length,n=b.length;if(!m)return n;if(!n)return m;let p=[...Array(n+1).keys()];for(let i=1;i<=m;i++){const c=[i];for(let j=1;j<=n;j++)c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));p=c}return p[n]}
-const FILL=new Set("de del el la los las y e en con bodega estoy estamos voy vamos unidad unidades u piezas pieza ingresa ingresar ingreso agrega agregar pon poner meter mete al a para tambien mas luego despues son estan esta hay que kilos kilo libras cajas caja saca sacar saco sacamos sacan salida retira retirar retiro quita quitar quito".split(" "));
+const FILL=new Set("de del el la los las y e en con bodega estoy estamos voy vamos unidad unidades u piezas pieza ingresa ingresar ingreso agrega agregar pon poner meter mete al a para tambien mas luego despues son estan esta hay que kilos kilo libras cajas caja saca sacar saco sacamos sacan salida retira retirar retiro quita quitar quito eh este esto bueno oye mira por favor porfa ok okay hola ver pues ya ahora llegaron llego recibi recibimos recibo meti metimos metemos guarde guardo guardamos puse pusimos entra entran entraron vendi vendimos vendo vende llevo llevaron llevamos use usamos uso tome tomamos tomo baje bajamos salio salieron fueron registra registrar anota anotar apunta favor necesito quiero".split(" "));
 function matchProduct(words){
   const w=words.map(sing).filter(x=>x&&!FILL.has(x));if(!w.length)return null;
   let best=null,bs=0;
@@ -714,10 +714,32 @@ function sheetVoiceOut(f,items,txt){
     fm.querySelector("#vl").onchange=e=>{const i=e.target.dataset.q;if(i!==undefined){const v=parseInt(e.target.value,10);if(v>0){items[+i].qty=v;draw(fm)}}}});
 }
 /* ---------- botón flotante: mantener presionado para hablar ---------- */
-const OUTW=/\b(saco|sacar|sacamos|sacan|saque|sacando|salida|salen|retiro|retira|retirar|retiramos|quito|quitar|despacho|despachar)\b/;
+const OUTW=/\b(saco|sacar|sacamos|sacan|saque|sacando|sacaron|saca|salida|salen|salio|salieron|retiro|retira|retirar|retiramos|retire|quito|quitar|quite|despacho|despachar|despache|vendi|vendimos|vendieron|se llevo|se llevaron|nos llevamos|use|usamos|se uso|se usaron|baje|bajamos|tome|tomamos|descuenta|descontar|resta|restar|menos)\b/g;
+const INW=/\b(ingreso|ingresa|ingresar|ingresamos|ingrese|ingresando|entrada|entra|entran|entraron|llego|llegaron|recibi|recibimos|recibo|meto|meti|metimos|metemos|mete|meter|pongo|puse|pusimos|pon|poner|guardo|guarde|guardamos|guarda|guardar|agrego|agregue|agrega|agregar|anade|suma|sumar|sube|subir|registra|registrar|anota|anotar)\b/g;
 const ORDW=/\borden(es)? de trabajo\b|\borden\b/;
 const TASKW=/\b(nueva |crea |asigna |asignar )?tarea\b/;
-function voiceIntent(text){const t=nrm(text);if(isAdmin()&&ORDW.test(t))return "order";if(isAdmin()&&TASKW.test(t)&&!/\d+\s+\w/.test(t.split("tarea")[0]))return "task";return OUTW.test(t)?"out":"in"}
+const JOBW=/\b(faenar|faena|despostar|desposte|limpiar|limpien|lavar|ordenar|organizar|preparar|cortar|empacar|empaquetar|arreglar|revisar|descongelar|pelar|moler|picar|cargar|descargar|madrugar|madruga|recoger|traer|comprar)\b/;
+const SENDW=/\b(enviale|envia|mandale|manda|dile|digale|avisale|encargale|que (haga|hagan|lleve|lleven|saque|saquen|vaya|vayan|limpie|limpien|prepare|preparen)|tiene que|tienen que|debe|deben)\b/;
+const cnt=(re,t)=>(t.match(re)||[]).length;
+function voiceScore(text){const t=nrm(text).replace(/[.,;:!?¿¡]/g," ").replace(/\s+/g," ");
+  const names=findUsers(t).length;
+  let ord=(ORDW.test(t)?6:0)+(names?3:0)+(/\ba las? (\d|una|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce)/.test(t)?2:0)
+    +(/\b(manana|pasado manana|lunes|martes|miercoles|jueves|viernes|sabado|domingo)\b/.test(t.replace(/(de|en|por) la manana/g,""))?2:0)
+    +(/\b(para (llevar|entregar|enviar)|llevar(lo|los|la|las)? (a|al)|llevalos|llevalo|entregar|destino)\b/.test(t)?2:0)
+    +(/\bcodigo\b/.test(t)?2:0)+(JOBW.test(t)?1:0)+(SENDW.test(t)?2:0)+(/\b(a todos|todo el equipo)\b/.test(t)?3:0);
+  const task=(TASKW.test(t)?6:0)+(/\b(encargo|encarga|pendiente|recuerdale|recordar)\b/.test(t)?2:0);
+  return {t,ord,task,out:cnt(OUTW,t),inn:cnt(INW,t)}}
+/* Decide qué quiso decir: ingreso, salida, orden de trabajo o tarea (las dos últimas solo administradores).
+   Pesa las señales en lugar de buscar una sola palabra, para entender frases dichas a la manera de cada uno. */
+function voiceIntent(text,known){const v=voiceScore(text);known=known||0;
+  const stock=known*2+(v.out+v.inn)*2;
+  if(isAdmin()){
+    if(v.task>=6&&v.task>=v.ord-3)return "task";
+    if(v.ord>=6||(v.ord>=4&&v.ord>stock))return v.task>v.ord?"task":"order";
+    if(v.task>=2&&!known)return "task"}
+  if(!known&&!v.out&&!v.inn)return "none";
+  if(v.out===v.inn){const io=v.t.search(INW),oo=v.t.search(OUTW);if(oo>=0&&(io<0||oo<io))return "out";return "in"}
+  return v.out>v.inn?"out":"in"}
 /* nombres dichos ("Giovanni" = Geovanny) */
 function findUsers(t){const found=[];const toks=nrm(t).split(/[^a-z0-9ñ]+/).filter(Boolean);
   for(const w of toks)for(const u of USERS){if(found.includes(u))continue;if(w===u||(w.length>=4&&lev(w,u)<=(u.length>=6?2:1)))found.push(u)}
@@ -725,25 +747,39 @@ function findUsers(t){const found=[];const toks=nrm(t).split(/[^a-z0-9ñ]+/).fil
 function stripUsers(t){const toks=t.split(" ");return toks.filter(w=>!USERS.some(u=>w===u||(w.length>=4&&lev(w,u)<=(u.length>=6?2:1)))).join(" ")}
 function bestFreezerFor(items,bodega){const fz=S.data.freezers.filter(x=>x.bodega===bodega).sort((a,b)=>(a.createdAt||0)-(b.createdAt||0));if(!fz.length)return null;
   let best=fz[0],bs=-1;for(const f of fz){const d=detail([f.id]);let sc=0;for(const it of items)if(it.product){const x=d[it.product];if(x)sc+=Math.min(it.qty,x.fresh+x.semi+x.frozen)}if(sc>bs){bs=sc;best=f}}return best}
-function handleVoiceText(txt){
+function handleVoiceText(txt,force){
   txt=String(txt||"").trim();if(!txt){toast("No escuché nada. Mantén presionado y habla.");return}
-  const kind=voiceIntent(txt);
+  const base=S.data.freezers.find(x=>x.bodega===S.bodega)||S.data.freezers[0];
+  const r=base?parseDictation(txt,base):{items:[],freezer:null};const known=r.items.filter(x=>x.product).length;
+  let kind=force||voiceIntent(txt,known);
+  if(!isAdmin()&&(kind==="order"||kind==="task"))kind="none";
   if(kind==="order")return sheetWorkOrder(parseWorkOrder(txt),txt);
-  if(!isAdmin()&&(ORDW.test(nrm(txt))||TASKW.test(nrm(txt)))&&!/\d/.test(txt)){toast("Las órdenes y tareas solo las crean los administradores. Por voz puedes ingresar o sacar producto.");return}
-  if(kind==="task"){const w=parseWorkOrder(txt.replace(/tarea/i,"orden"));return sheetTask(null,{title:w.title,assignee:w.assignees[0]||"",due:w.date===todayISO()?"":w.date,detail:[w.time?"A las "+w.time:"",w.code?"Código "+w.code:"",w.dest?"Destino: "+w.dest:""].filter(Boolean).join(" · ")})}
-  const base=S.data.freezers.find(x=>x.bodega===S.bodega)||S.data.freezers[0];if(!base){toast("Primero crea un congelador.");return}
-  const r=parseDictation(txt,base);if(!r.items.length){toast("No entendí productos y cantidades. Ej.: ingreso 10 chuleteros frescos");return}
+  if(kind==="task"){const w=parseWorkOrder(txt.replace(/\b(nueva |crea |asigna |asignar )?tarea\b/i,"orden"));return sheetTask(null,{title:w.title,assignee:w.assignees[0]||"",due:w.date===todayISO()?"":w.date,detail:[w.time?"A las "+w.time:"",w.code?"Código "+w.code:"",w.dest?"Destino: "+w.dest:""].filter(Boolean).join(" · ")})}
+  if(kind==="none"||!r.items.length)return sheetVoiceUnclear(txt,!r.items.length&&kind!=="none");
+  if(!base){toast("Primero crea un congelador.");return}
   let f=r.freezer;if(kind==="out"&&f===base){const g=bestFreezerFor(r.items,f.bodega);if(g)f=g}
   (kind==="out"?sheetVoiceOut:sheetVoiceConfirm)(f,r.items,txt)}
+/* No quedó claro: muestra lo que se escuchó, deja corregirlo y elegir qué hacer. */
+function sheetVoiceUnclear(txt,noItems){
+  const A=isAdmin();
+  openSheet(`<h3>¿Qué quieres hacer?</h3><p class="muted" style="margin:0">${noItems?"No reconocí productos ni cantidades.":"No me quedó claro."} Corrige el texto si hace falta y elige una opción.${A?"":" Por voz puedes ingresar o sacar producto."}</p>
+  <label>Lo que escuché<textarea id="vt" rows="3">${esc(txt)}</textarea></label>
+  <div class="pills" id="vk"><button type="button" data-k="in" aria-pressed="false">Ingreso</button><button type="button" data-k="out" aria-pressed="false">Salida</button>${A?`<button type="button" data-k="order" aria-pressed="false">Orden de trabajo</button><button type="button" data-k="task" aria-pressed="false">Tarea</button>`:""}</div>`,
+  async fm=>{const t=fm.querySelector("#vt").value.trim();if(!t)throw new Error("Escribe o dicta qué quieres hacer.");const k=fm.dataset.k;if(!k)throw new Error("Elige una opción.");
+    if((k==="in"||k==="out")){const base=S.data.freezers.find(x=>x.bodega===S.bodega)||S.data.freezers[0];const r=base?parseDictation(t,base):{items:[]};
+      if(!r.items.length)throw new Error("No encuentro productos con cantidad. Ej.: 10 chuleteros frescos.")}
+    setTimeout(()=>handleVoiceText(t,k),60)},
+  fm=>{fm.querySelector("[type=submit]").textContent="Continuar";
+    fm.querySelector("#vk").onclick=e=>{const b=e.target.closest("button");if(!b)return;fm.dataset.k=b.dataset.k;fm.querySelectorAll("#vk button").forEach(x=>x.setAttribute("aria-pressed",x===b))}})}
 window.__handleVoiceText=handleVoiceText;
 function fabHtml(){if(!isStaff()||S.readonly||S.tab!=="inicio")return"";return `<button class="fab" id="fab" aria-label="Mantén presionado para hablar">${IC.mic}</button>`}
 {let rec=null,holding=false,txt="",ov=null,t0=0;
  const SR=()=>window.SpeechRecognition||window.webkitSpeechRecognition;
- const show=()=>{ov=document.createElement("div");ov.className="vov";ov.innerHTML=`<div class="vbox"><div class="vwave"><i></i><i></i><i></i><i></i><i></i></div><b>Te escucho…</b><p class="muted" id="vtx">${isAdmin()?"Ej.: “ingreso 10 chuleteros frescos”, “saco 5 nucas” u “orden de trabajo: mañana a las 4 faenar 3 cerdos”":"Ej.: “ingreso 10 chuleteros frescos” o “saco 5 nucas congeladas”"}</p><span class="muted" style="font-size:13px">Suelta para enviar · desliza fuera para cancelar</span></div>`;document.body.appendChild(ov)};
+ const show=()=>{ov=document.createElement("div");ov.className="vov";ov.innerHTML=`<div class="vbox"><div class="vwave"><i></i><i></i><i></i><i></i><i></i></div><b>Te escucho…</b><p class="muted" id="vtx">${isAdmin()?"Ej.: “ingreso 10 chuleteros frescos”, “saco 5 nucas” u “orden de trabajo: mañana a las 4 faenar 3 cerdos”":"Ej.: “ingreso 10 chuleteros frescos” o “saco 5 nucas congeladas”"}</p><span class="muted" style="font-size:13px">Suelta para terminar · puedes mover el dedo sin soltar</span></div>`;document.body.appendChild(ov)};
  const hide=()=>{if(ov){ov.remove();ov=null}document.getElementById("fab")&&document.getElementById("fab").classList.remove("on")};
  const start=e=>{const b=e.target.closest("#fab");if(!b)return;e.preventDefault();
    const S_=SR();if(!S_){hide();return sheetVoiceAny()}
-   holding=true;txt="";t0=Date.now();b.classList.add("on");show();if(navigator.vibrate)navigator.vibrate(15);
+   holding=true;txt="";t0=Date.now();b.classList.add("on");show();try{b.setPointerCapture(e.pointerId)}catch(_){}if(navigator.vibrate)navigator.vibrate(15);
    try{rec=new S_();rec.lang="es-EC";rec.interimResults=true;rec.continuous=true;
      rec.onresult=ev=>{let all="";for(let i=0;i<ev.results.length;i++)all+=ev.results[i][0].transcript+" ";txt=all.replace(/\s+/g," ").trim();const el=document.getElementById("vtx");if(el)el.textContent="“"+txt+"”"};
      rec.onerror=ev=>{if(ev.error==="not-allowed"){holding=false;hide();toast("Permite el micrófono para hablar con la app")}};
@@ -751,8 +787,7 @@ function fabHtml(){if(!isStaff()||S.readonly||S.tab!=="inicio")return"";return `
      rec.start()}catch(_){holding=false;hide();sheetVoiceAny()}};
  let cancel=false;
  const finish=()=>{hide();if(cancel){cancel=false;return}if(Date.now()-t0<500&&!txt){toast("Mantén presionado mientras hablas");return}handleVoiceText(txt)};
- const stop=e=>{if(!holding)return;holding=false;const f=document.getElementById("fab");
-   if(e&&e.type!=="pointercancel"&&f&&ov){const r=f.getBoundingClientRect();const x=e.clientX,y=e.clientY;cancel=x!==undefined&&(Math.abs(x-(r.left+r.width/2))>140||Math.abs(y-(r.top+r.height/2))>180)}
+ const stop=e=>{if(!holding)return;holding=false;
    try{rec&&rec.stop()}catch(_){finish()}setTimeout(()=>{if(ov)finish()},1500)};
  document.addEventListener("pointerdown",start);document.addEventListener("pointerup",stop);document.addEventListener("pointercancel",stop);
  document.addEventListener("contextmenu",e=>{if(e.target.closest("#fab"))e.preventDefault()});}
@@ -782,8 +817,8 @@ function parseWorkOrder(text){
   let code="";const cm=t.match(/\bcodigo (?:numero )?([a-z0-9-]+(?: [0-9]+)*)/);if(cm){code=cm[1].toUpperCase().replace(/ /g,"");t=t.replace(cm[0]," ")}
   let assignees=/\b(a todos|para todos|todo el equipo|a todo el equipo)\b/.test(t)?[]:findUsers(t);t=t.replace(/\b(a todos|para todos|a todo el equipo|todo el equipo)\b/," ");
   if(assignees.length){t=stripUsers(t).replace(/ y (?=y |$)/g," ");t=t.replace(/\b(enviale|envia|enviar|mandale|manda|mandar|le envio|le mando|se la mando|se la envio)\b( a)?/g," ").replace(/\b(a|para) (y |, )*(?=(a|para)?\s*$)/," ")}
-  let dest="";const dm=t.match(/\b(?:para (?:llevar|entregar|enviar) (?:a|al|en)|para llevarlo (?:a|al)|llevar (?:a|al)|entregar (?:a|al|en)|destino) (.+)$/);if(dm){dest=dm[1].replace(/( (y|a|para|e))+$/,"").trim();t=t.replace(dm[0]," ")}
-  t=t.replace(/\b(se madruga y|se madruga|madrugar y)\b/," ").replace(/\s+/g," ").replace(/( (y|a|para|e))+$/,"").replace(/^((y|que|se|para|a|e) )+/,"").trim();
+  let dest="";const dm=t.match(/\b(?:para (?:llevar|entregar|enviar) (?:a|al|en)|para llevarlo (?:a|al)|(?:llevar|llevalos|llevalo|llevala|llevalas|llevarlos|llevarlo) (?:a|al)|entregar (?:a|al|en)|destino) (.+)$/);if(dm){dest=dm[1].replace(/( (y|a|para|e))+$/,"").trim();t=t.replace(dm[0]," ")}
+  t=t.replace(/\b(se madruga y|se madruga|madrugar y)\b/," ").replace(/\s+/g," ").trim().replace(/( (y|a|para|e))+$/,"").replace(/^((y|que|se|para|a|e|dile|digale|avisale|encargale|mandale|enviale|tienen que|tiene que|deben|debe|hay que|por favor|porfa) )+/,"").trim();
   const title=t?t.charAt(0).toUpperCase()+t.slice(1):"";
   return {title,date,time,code,dest,assignees}}
 window.__parseWorkOrder=parseWorkOrder;
