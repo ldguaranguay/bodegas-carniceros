@@ -802,7 +802,7 @@ window.__handleVoiceText=handleVoiceText;
 function fabHtml(){if(!isStaff()||S.readonly||S.tab!=="inicio")return"";return `<button class="fab" id="fab" aria-label="Mantén presionado para hablar">${IC.mic}</button>`}
 /* Dictado siempre en español (si el teléfono no tiene español de Ecuador, usa otro español). */
 const VLANGS=["es-EC","es-US","es-MX","es-ES"];let vli=Math.min(+store.get("cx_vlang")||0,VLANGS.length-1);
-{let rec=null,holding=false,txt="",ov=null,t0=0,done=true,prev="",ready=false,endT=null,sid=0,heard=false,wd=null,restarts=0,tgt=null;
+{let holding=false,txt="",ov=null,t0=0,done=true,prev="",ready=false,endT=null,sid=0,heard=false,wd=null,restarts=0,tgt=null;
  const SR=()=>window.SpeechRecognition||window.webkitSpeechRecognition;
  const setMsg=(h,sub)=>{if(!ov)return;const b=ov.querySelector("b");if(b&&h)b.textContent=h;if(sub!==undefined){const p=ov.querySelector("#vtx");if(p)p.textContent=sub}};
  const show=()=>{ov=document.createElement("div");ov.className="vov";ov.innerHTML=`<div class="vbox"><div class="vwave"><i></i><i></i><i></i><i></i><i></i></div><b>Preparando micrófono…</b><p class="muted" id="vtx">${isAdmin()?"Ej.: “ingreso 10 chuleteros frescos”, “saco 5 nucas” u “orden de trabajo: mañana a las 4 faenar 3 cerdos”":"Ej.: “ingreso 10 chuleteros frescos” o “saco 5 nucas congeladas”"}</p><span class="muted" style="font-size:13px">Habla cuando vibre · suelta para terminar · puedes mover el dedo por la pantalla</span></div>`;document.body.appendChild(ov)};
@@ -811,27 +811,33 @@ const VLANGS=["es-EC","es-US","es-MX","es-ES"];let vli=Math.min(+store.get("cx_v
      const last=parts.length?parts[parts.length-1]:"";const nb=nrm(best),nl=nrm(last);
      if(last&&nb.startsWith(nl))parts[parts.length-1]=best;else if(last&&nl.startsWith(nb)){}else parts.push(best)}
    txt=(prev+" "+parts.join(" ")).replace(/\s+/g," ").trim();if(txt)setMsg("Te escucho…","“"+txt+"”")};
- /* Cada sesión del reconocedor lleva su número: lo que llegue tarde de una sesión vieja se ignora
-    (antes una sesión anterior podía reiniciarse encima de la nueva y el teléfono no escuchaba nada). */
- const kill=()=>{const r=rec;rec=null;if(r){r.onresult=r.onend=r.onerror=r.onstart=r.onaudiostart=r.onspeechstart=null;try{r.abort()}catch(_){}}};
- const listen=()=>{const S_=SR();kill();let r;try{r=new S_()}catch(_){return false}
-   rec=r;const my=sid;
-   r.lang=VLANGS[vli]||"es-ES";r.interimResults=true;r.continuous=true;r.maxAlternatives=5;
-   const live=()=>rec===r&&sid===my;
-   const go=()=>{if(!live()||ready)return;ready=true;if(navigator.vibrate)navigator.vibrate(30);setMsg("Habla ahora…")};
-   r.onstart=go;r.onaudiostart=go;
-   r.onspeechstart=()=>{if(live()){heard=true;if(!txt)setMsg("Te escucho…")}};
-   r.onresult=ev=>{if(live()){heard=true;onRes(ev)}};
-   r.onerror=ev=>{if(!live())return;
-     if(ev.error==="not-allowed"||ev.error==="service-not-allowed"){holding=false;done=true;kill();hide();toast("Permite el micrófono para hablar con la app")}
+ /* Un solo reconocedor para toda la app, reutilizado en cada dictado (como el ejemplo oficial de Chrome).
+    Crear uno nuevo cada vez hacía que en Android el segundo dictado mostrara la animación pero no recibiera nada.
+    En Android se usa modo no continuo y se vuelve a arrancar mientras sigas presionando. */
+ const AND=/android/i.test(navigator.userAgent);let R=null,active=false,queued=false,mute=false,qT=null;
+ const go=()=>{if(!holding||ready)return;ready=true;if(navigator.vibrate)navigator.vibrate(30);setMsg("Habla ahora…")};
+ const getR=()=>{if(R)return R;const S_=SR();R=new S_();R.interimResults=true;R.maxAlternatives=5;
+   R.onstart=()=>{active=true;mute=false;go()};R.onaudiostart=go;
+   R.onspeechstart=()=>{if(!mute&&holding){heard=true;if(!txt)setMsg("Te escucho…")}};
+   R.onresult=ev=>{if(mute||done)return;heard=true;onRes(ev)};
+   R.onerror=ev=>{if(mute||done)return;
+     if(ev.error==="not-allowed"||ev.error==="service-not-allowed"){holding=false;done=true;clearTimeout(wd);hide();toast("Permite el micrófono para hablar con la app")}
      else if(ev.error==="language-not-supported"&&vli<VLANGS.length-1){vli++;store.set("cx_vlang",vli)}
      else if(ev.error==="audio-capture")setMsg("El micrófono está ocupado…","Cierra otras apps que usen el micrófono (llamadas, grabadora, WhatsApp) y vuelve a intentar.")
      else if(ev.error==="network"&&!txt)setMsg("Sin conexión para el dictado…","El dictado necesita internet. Revisa los datos o el Wi-Fi.")};
-   r.onend=()=>{if(!live())return;if(holding){prev=txt;restarts++;setTimeout(()=>{if(holding&&live())listen()},restarts>3?300:60)}else finish()};
-   try{r.start();return true}catch(_){rec=null;return false}};
+   R.onend=()=>{active=false;clearTimeout(qT);
+     if(queued){queued=false;listen();return}
+     if(holding){prev=txt;restarts++;setTimeout(()=>{if(holding&&!active)listen()},restarts>4?250:40)}else finish()};
+   return R};
+ /* Arranca el reconocedor; si todavía está terminando el dictado anterior, espera a que termine y arranca enseguida. */
+ const listen=()=>{let r;try{r=getR()}catch(_){return false}
+   if(active){queued=true;mute=true;try{r.stop()}catch(_){}clearTimeout(qT);qT=setTimeout(()=>{if(queued){try{r.abort()}catch(_){}R=null;active=false;queued=false;listen()}},1500);return true}
+   r.lang=VLANGS[vli]||"es-ES";r.continuous=!AND;
+   try{r.start();return true}catch(_){ // "ya estaba iniciado": se para y se vuelve a arrancar
+     queued=true;mute=true;try{r.stop()}catch(_){}clearTimeout(qT);qT=setTimeout(()=>{if(queued){try{r.abort()}catch(_){}R=null;active=false;queued=false;listen()}},1500);return true}};
  const start=e=>{const b=e.target.closest("#fab,[data-vhold]");if(!b||holding)return;e.preventDefault();tgt=b;
    if(!SR()){hide();return sheetVoiceAny()}
-   clearTimeout(endT);clearTimeout(wd);if(ov)hide();kill();sid++;
+   clearTimeout(endT);clearTimeout(wd);if(ov)hide();sid++;
    holding=true;done=false;ready=false;heard=false;restarts=0;txt="";prev="";t0=Date.now();b.classList.add("on");show();try{b.setPointerCapture(e.pointerId)}catch(_){}
    micHint();if(!listen()){holding=false;done=true;hide();sheetVoiceAny();return}
    /* Vigilante: si en 2,5 s el micrófono no arrancó, o hay silencio total 5 s, se reinicia el reconocedor (hasta 2 veces). */
@@ -841,13 +847,13 @@ const VLANGS=["es-EC","es-US","es-MX","es-ES"];let vli=Math.min(+store.get("cx_v
  /* Si el teléfono todavía va a preguntar por el micrófono, recordar cómo dejarlo permitido para siempre. */
  const micHint=async()=>{try{const p=navigator.permissions&&await navigator.permissions.query({name:"microphone"});if(p&&p.state==="prompt")setMsg(null,"Cuando el teléfono pregunte, elige «Permitir en cada visita» (o «Mientras se usa la app») para que no vuelva a preguntar.")}catch(_){}};
  const finish=()=>{if(done)return;done=true;clearTimeout(endT);hide();
-   clearTimeout(wd);const held=Date.now()-t0;kill();
+   clearTimeout(wd);const held=Date.now()-t0;
    const cb=tgt&&tgt._onVoice&&document.body.contains(tgt)?tgt._onVoice:null;
    if(!txt){if(held<900)toast("Mantén presionado el botón mientras hablas");else if(cb)toast("No alcancé a escucharte. Inténtalo otra vez.");else{toast("No alcancé a escucharte");sheetVoiceAny(true)}return}
    if(cb)cb(txt);else handleVoiceText(txt)};
  const stop=()=>{if(!holding)return;holding=false;setMsg("Un momento…");
-   clearTimeout(wd);if(!rec){endT=setTimeout(finish,400);return}
-   try{rec.stop()}catch(_){}endT=setTimeout(finish,2500)};
+   clearTimeout(wd);if(!R||!active){endT=setTimeout(finish,400);return}
+   try{R.stop()}catch(_){}endT=setTimeout(finish,2500)};
  // Solo se termina al levantar el dedo; mover el dedo por la pantalla no corta el dictado.
  document.addEventListener("pointerdown",start);
  document.addEventListener("pointerup",stop);
