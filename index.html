@@ -149,7 +149,7 @@ html,body{overscroll-behavior-y:contain}
 .fab{position:fixed;right:max(16px,calc(50% - 320px + 16px));bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:7;width:62px;height:62px;border-radius:50%;background:var(--red);color:#fff;display:grid;place-items:center;box-shadow:0 8px 24px color-mix(in srgb,var(--red) 45%,transparent);touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;transition:transform .15s}
 .fab svg{width:28px;height:28px}.fab.on{transform:scale(1.18);animation:pulse 1.2s ease-out infinite}
 @keyframes pulse{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--red) 55%,transparent)}100%{box-shadow:0 0 0 26px transparent}}
-.vov{touch-action:none;position:fixed;inset:0;z-index:6;background:rgba(0,0,0,.35);display:flex;align-items:flex-end;justify-content:center;padding:0 16px calc(170px + env(safe-area-inset-bottom,0px));pointer-events:none;animation:fade .15s}
+.vov{touch-action:none;position:fixed;inset:0;z-index:25;background:rgba(0,0,0,.35);display:flex;align-items:flex-end;justify-content:center;padding:0 16px calc(170px + env(safe-area-inset-bottom,0px));pointer-events:none;animation:fade .15s}
 @keyframes fade{from{opacity:0}}
 .vbox{background:var(--card);border-radius:20px;padding:18px 20px;max-width:420px;width:100%;display:grid;gap:6px;text-align:center;box-shadow:0 10px 40px rgba(0,0,0,.25)}
 .vbox b{font-size:18px}.vbox p{margin:0}
@@ -664,13 +664,19 @@ function sheetVoice(f,type){type=type||"in";const OUT=type==="out";
   fm=>{fm.querySelector("[type=submit]").textContent="Revisar";const ta=fm.querySelector("#vt");if(!SR){setTimeout(()=>ta.focus(),80);return}
     const mic=fm.querySelector("#mic");let base="";
     mic.onclick=()=>{if(on){rec.stop();return}
-      try{rec=new SR();rec.lang="es-EC";rec.interimResults=true;rec.continuous=true;base=ta.value?ta.value.trim()+" ":"";
+      try{if(rec){try{rec.onend=rec.onerror=rec.onresult=null;rec.abort()}catch(_){}}rec=new SR();rec.lang=(typeof VLANGS!=="undefined"&&VLANGS[vli])||"es-EC";rec.interimResults=true;rec.continuous=true;base=ta.value?ta.value.trim()+" ":"";
         rec.onresult=e=>{let fin="",tmp="";for(let i=0;i<e.results.length;i++){const r=e.results[i];if(r.isFinal)fin+=r[0].transcript+" ";else tmp+=r[0].transcript}ta.value=(base+fin+tmp).replace(/\s+/g," ").trim()};
         rec.onend=()=>{on=false;mic.textContent="🎤 Seguir hablando";mic.classList.add("red")};
         rec.onerror=e=>{on=false;mic.textContent="🎤 Intentar de nuevo";document.getElementById("se").textContent=e.error==="not-allowed"?"Permite el micrófono para dictar, o usa el 🎤 del teclado.":"No se pudo escuchar. Usa el 🎤 del teclado o escribe."};
         rec.start();on=true;mic.textContent="⏹ Terminar de hablar";mic.classList.remove("red")}
       catch(e){document.getElementById("se").textContent="No se pudo usar el micrófono. Usa el 🎤 del teclado o escribe."}}});
 }
+/* Lo que se dicta con "agregar más" se suma a la lista que ya está en pantalla. */
+function mergeItems(items,add){for(const it of add){const ex=items.find(x=>(x.product?x.product===it.product:!it.product&&nrm(x.newName||"")===nrm(it.newName||""))&&(x.state||"")===(it.state||""));if(ex)ex.qty+=it.qty;else items.push(it)}}
+const VHOLD=`<button type="button" class="btn ghost vhold" data-vhold="1" style="touch-action:none;user-select:none;-webkit-user-select:none">🎤 Mantén presionado para agregar más</button>`;
+function bindVHold(fm,items,draw,getF){const vh=fm.querySelector("[data-vhold]");if(!vh)return;
+  vh._onVoice=t=>{const r=parseDictation(t,getF());if(!r.items.length){toast("No entendí productos con cantidad. Ej.: 5 nucas congeladas");return}
+    mergeItems(items,r.items);draw(fm);const q=fm.querySelector("p.muted");if(q)q.textContent=q.textContent.replace(/”$/,"")+" + "+t+"”";toast("Agregado a la lista")}}
 function sheetVoiceConfirm(f,items,txt){
   const fzs=S.data.freezers.slice().sort((a,b)=>a.bodega.localeCompare(b.bodega)||(a.createdAt||0)-(b.createdAt||0));
   const pname=it=>it.product?(prodById(it.product)||{}).name:it.newName;
@@ -683,13 +689,13 @@ function sheetVoiceConfirm(f,items,txt){
   const draw=fm=>{fm.querySelector("#vl").innerHTML=items.map(row).join("")||'<div class="empty">No quedó nada para ingresar.</div>'};
   openSheet(`<h3>Confirma el ingreso</h3><p class="muted" style="margin:0">“${esc(txt)}”</p>
   <label>Congelador<select id="vf">${fzs.map(x=>`<option value="${esc(x.id)}" ${x.id===f.id?"selected":""}>${esc(bname(x.bodega))} · ${esc(x.name)}</option>`).join("")}</select></label>
-  <div id="vl" style="display:grid;gap:10px"></div>`,
+  <div id="vl" style="display:grid;gap:10px"></div>${VHOLD}`,
   async fm=>{need();if(!items.length)throw new Error("No hay nada para ingresar.");const miss=items.filter(x=>!x.state);if(miss.length)throw new Error(`Elige si ${pname(miss[0])} está fresco o congelado.`);
     const fid=fm.querySelector("#vf").value;const F=S.data.freezers.find(x=>x.id===fid)||f;
     for(const it of items)if(!it.product){const ex=S.data.products.find(p=>nrm(p.name)===nrm(it.newName));if(ex)it.product=ex.id;else{const ref=await db.collection("products").add({name:it.newName,color:COLORS[S.data.products.length%COLORS.length],order:Date.now()});it.product=ref.id}}
     const b=db.batch(),now=Date.now();items.forEach((it,k)=>b.set(db.collection("moves").doc(),{freezer:F.id,bodega:F.bodega,product:it.product,qty:it.qty,unit:"u",state:it.state,type:"in",note:"Por voz",by:S.session.user,at:now+k}));
     await b.commit();S.freezer=F.id;toast(`Ingresado: ${items.reduce((a,x)=>a+x.qty,0)} u. en ${F.name}`)},
-  fm=>{fm.querySelector("[type=submit]").textContent="Guardar ingreso";draw(fm);
+  fm=>{fm.querySelector("[type=submit]").textContent="Guardar ingreso";draw(fm);bindVHold(fm,items,draw,()=>S.data.freezers.find(x=>x.id===fm.querySelector("#vf").value)||f);
     fm.querySelector("#vl").onclick=e=>{const b=e.target.closest("button");if(!b)return;
       if(b.dataset.rm!==undefined){items.splice(+b.dataset.rm,1);draw(fm);return}
       const g=b.closest("[data-st]");if(g&&b.dataset.s){items[+g.dataset.st].state=b.dataset.s;draw(fm)}};
@@ -712,7 +718,7 @@ function sheetVoiceOut(f,items,txt){
   const draw=fm=>{auto();fm.querySelector("#vl").innerHTML=items.map(row).join("")||'<div class="empty">No quedó nada para sacar.</div>'};
   openSheet(`<h3>Confirma la salida</h3><p class="muted" style="margin:0">“${esc(txt)}”</p>
   <label>Congelador<select id="vf">${fzs.map(x=>`<option value="${esc(x.id)}" ${x.id===f.id?"selected":""}>${esc(bname(x.bodega))} · ${esc(x.name)}</option>`).join("")}</select></label>
-  <div id="vl" style="display:grid;gap:10px"></div>`,
+  <div id="vl" style="display:grid;gap:10px"></div>${VHOLD}`,
   async fm=>{need();if(!items.length)throw new Error("No hay nada para sacar.");
     const unk=items.find(x=>!x.product);if(unk)throw new Error(`"${unk.newName}" no existe en la app. Quítalo de la lista.`);
     const miss=items.find(x=>!x.state);if(miss)throw new Error(`Elige de qué unidades de ${pname(miss)} sacas.`);
@@ -720,7 +726,7 @@ function sheetVoiceOut(f,items,txt){
     for(const k in need2){const [p,st]=k.split("|");const a=av(p,st);if(need2[k]>a)throw new Error(`Solo hay ${U(a)} ${SN[st]} de ${(prodById(p)||{}).name} en ${F.name}.`)}
     const b=db.batch(),now=Date.now();items.forEach((it,k)=>b.set(db.collection("moves").doc(),{freezer:F.id,bodega:F.bodega,product:it.product,qty:it.qty,unit:"u",state:it.state,type:"out",note:"Por voz",by:S.session.user,at:now+k}));
     await b.commit();S.freezer=F.id;toast(`Salida: ${items.reduce((a,x)=>a+x.qty,0)} u. de ${F.name}`)},
-  fm=>{fm.querySelector("[type=submit]").textContent="Guardar salida";draw(fm);
+  fm=>{fm.querySelector("[type=submit]").textContent="Guardar salida";draw(fm);bindVHold(fm,items,draw,()=>F);
     fm.querySelector("#vf").onchange=e=>{F=S.data.freezers.find(x=>x.id===e.target.value)||f;draw(fm)};
     fm.querySelector("#vl").onclick=e=>{const b=e.target.closest("button");if(!b)return;
       if(b.dataset.rm!==undefined){items.splice(+b.dataset.rm,1);draw(fm);return}
@@ -796,11 +802,11 @@ window.__handleVoiceText=handleVoiceText;
 function fabHtml(){if(!isStaff()||S.readonly||S.tab!=="inicio")return"";return `<button class="fab" id="fab" aria-label="Mantén presionado para hablar">${IC.mic}</button>`}
 /* Dictado siempre en español (si el teléfono no tiene español de Ecuador, usa otro español). */
 const VLANGS=["es-EC","es-US","es-MX","es-ES"];let vli=Math.min(+store.get("cx_vlang")||0,VLANGS.length-1);
-{let rec=null,holding=false,txt="",ov=null,t0=0,done=true,prev="",ready=false,endT=null,sid=0,heard=false,wd=null,restarts=0;
+{let rec=null,holding=false,txt="",ov=null,t0=0,done=true,prev="",ready=false,endT=null,sid=0,heard=false,wd=null,restarts=0,tgt=null;
  const SR=()=>window.SpeechRecognition||window.webkitSpeechRecognition;
  const setMsg=(h,sub)=>{if(!ov)return;const b=ov.querySelector("b");if(b&&h)b.textContent=h;if(sub!==undefined){const p=ov.querySelector("#vtx");if(p)p.textContent=sub}};
  const show=()=>{ov=document.createElement("div");ov.className="vov";ov.innerHTML=`<div class="vbox"><div class="vwave"><i></i><i></i><i></i><i></i><i></i></div><b>Preparando micrófono…</b><p class="muted" id="vtx">${isAdmin()?"Ej.: “ingreso 10 chuleteros frescos”, “saco 5 nucas” u “orden de trabajo: mañana a las 4 faenar 3 cerdos”":"Ej.: “ingreso 10 chuleteros frescos” o “saco 5 nucas congeladas”"}</p><span class="muted" style="font-size:13px">Habla cuando vibre · suelta para terminar · puedes mover el dedo por la pantalla</span></div>`;document.body.appendChild(ov)};
- const hide=()=>{if(ov){ov.remove();ov=null}const f=document.getElementById("fab");if(f)f.classList.remove("on")};
+ const hide=()=>{if(ov){ov.remove();ov=null}const f=document.getElementById("fab");if(f)f.classList.remove("on");if(tgt)tgt.classList.remove("on")};
  const onRes=ev=>{const parts=[];for(let i=0;i<ev.results.length;i++){const r=ev.results[i];let best=r[0].transcript;if(r.isFinal&&r.length>1)best=pickAlt([...r].map(x=>x.transcript));best=String(best||"").trim();if(!best)continue;
      const last=parts.length?parts[parts.length-1]:"";const nb=nrm(best),nl=nrm(last);
      if(last&&nb.startsWith(nl))parts[parts.length-1]=best;else if(last&&nl.startsWith(nb)){}else parts.push(best)}
@@ -823,7 +829,7 @@ const VLANGS=["es-EC","es-US","es-MX","es-ES"];let vli=Math.min(+store.get("cx_v
      else if(ev.error==="network"&&!txt)setMsg("Sin conexión para el dictado…","El dictado necesita internet. Revisa los datos o el Wi-Fi.")};
    r.onend=()=>{if(!live())return;if(holding){prev=txt;restarts++;setTimeout(()=>{if(holding&&live())listen()},restarts>3?300:60)}else finish()};
    try{r.start();return true}catch(_){rec=null;return false}};
- const start=e=>{const b=e.target.closest("#fab");if(!b||holding)return;e.preventDefault();
+ const start=e=>{const b=e.target.closest("#fab,[data-vhold]");if(!b||holding)return;e.preventDefault();tgt=b;
    if(!SR()){hide();return sheetVoiceAny()}
    clearTimeout(endT);clearTimeout(wd);if(ov)hide();kill();sid++;
    holding=true;done=false;ready=false;heard=false;restarts=0;txt="";prev="";t0=Date.now();b.classList.add("on");show();try{b.setPointerCapture(e.pointerId)}catch(_){}
@@ -836,8 +842,9 @@ const VLANGS=["es-EC","es-US","es-MX","es-ES"];let vli=Math.min(+store.get("cx_v
  const micHint=async()=>{try{const p=navigator.permissions&&await navigator.permissions.query({name:"microphone"});if(p&&p.state==="prompt")setMsg(null,"Cuando el teléfono pregunte, elige «Permitir en cada visita» (o «Mientras se usa la app») para que no vuelva a preguntar.")}catch(_){}};
  const finish=()=>{if(done)return;done=true;clearTimeout(endT);hide();
    clearTimeout(wd);const held=Date.now()-t0;kill();
-   if(!txt){if(held<900)toast("Mantén presionado el botón mientras hablas");else{toast("No alcancé a escucharte");sheetVoiceAny(true)}return}
-   handleVoiceText(txt)};
+   const cb=tgt&&tgt._onVoice&&document.body.contains(tgt)?tgt._onVoice:null;
+   if(!txt){if(held<900)toast("Mantén presionado el botón mientras hablas");else if(cb)toast("No alcancé a escucharte. Inténtalo otra vez.");else{toast("No alcancé a escucharte");sheetVoiceAny(true)}return}
+   if(cb)cb(txt);else handleVoiceText(txt)};
  const stop=()=>{if(!holding)return;holding=false;setMsg("Un momento…");
    clearTimeout(wd);if(!rec){endT=setTimeout(finish,400);return}
    try{rec.stop()}catch(_){}endT=setTimeout(finish,2500)};
@@ -845,7 +852,7 @@ const VLANGS=["es-EC","es-US","es-MX","es-ES"];let vli=Math.min(+store.get("cx_v
  document.addEventListener("pointerdown",start);
  document.addEventListener("pointerup",stop);
  document.addEventListener("touchend",e=>{if(holding&&!e.touches.length)stop()});
- document.addEventListener("touchstart",e=>{if(e.target.closest&&e.target.closest("#fab"))e.preventDefault()},{passive:false});
+ document.addEventListener("touchstart",e=>{if(e.target.closest&&e.target.closest("#fab,[data-vhold]"))e.preventDefault()},{passive:false});
  document.addEventListener("touchmove",e=>{if(holding)e.preventDefault()},{passive:false});
  document.addEventListener("touchcancel",e=>{if(holding&&!e.touches.length)stop()});
  document.addEventListener("visibilitychange",()=>{if(document.hidden)stop()});
