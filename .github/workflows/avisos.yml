@@ -1,11 +1,7 @@
 name: Avisos push
 
 on:
-  schedule:
-    - cron: "*/5 * * * *"   # cambios nuevos
-    - cron: "0 2 * * *"     # recordatorio 21:00 Ecuador
-    - cron: "0 11 * * *"    # recordatorio 06:00 Ecuador
-    - cron: "0 12 * * *"    # recordatorio 07:00 Ecuador
+  # Lo dispara un reloj de Cloudflare (cada 5 min y recordatorios 21:00, 06:00 y 07:00 Ecuador).
   workflow_dispatch:
     inputs:
       modo:
@@ -15,7 +11,7 @@ on:
         default: cambios
 
 concurrency:
-  group: avisos-${{ github.event.schedule == '*/5 * * * *' && 'cambios' || github.run_id }}
+  group: avisos-${{ github.event.inputs.modo == 'recordatorio' && github.run_id || 'cambios' }}
   cancel-in-progress: false
 
 jobs:
@@ -36,4 +32,3 @@ jobs:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
           MODE: ${{ (github.event.inputs.modo == 'recordatorio' || (github.event_name == 'schedule' && github.event.schedule != '*/5 * * * *')) && 'recordatorio' || 'cambios' }}
         run: node avisos.mjs
-# Programación activada por el dueño del repositorio
