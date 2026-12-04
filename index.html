@@ -859,6 +859,21 @@ function woClean(t){t=" "+t+" ";t=t.replace(WO_CHAT," ").replace(/\s+/g," ").tri
   t=t.replace(/^que /,"");const w=t.split(" ");if(w.length&&WO_VERB[w[0]])w[0]=WO_VERB[w[0]];
   else{const i=w.findIndex(x=>WO_VERB[x]);if(i>0&&i<=3&&/^(que|y|a|se|le|les|lo|la|los|las|me|nos)$/.test(w[i-1])){w.splice(0,i);w[0]=WO_VERB[w[0]]}}
   return w.join(" ").replace(/( (y|a|para|e|que|de|con))+$/,"").trim()}
+/* "tres cerdos" -> "3 cerdos", "ciento veinte" -> "120", "uno dos tres" -> "1 2 3" (un/una sueltos se dejan) */
+const NUMX=Object.assign({},NUMW,{cero:0,seiscientos:600,seiscientas:600,setecientos:700,setecientas:700,ochocientos:800,ochocientas:800,novecientos:900,novecientas:900,cuatrocientas:400,quinientas:500});delete NUMX.media;delete NUMX.docena;
+function numWords(t){const w=t.split(" "),out=[];let i=0;const isN=x=>x==="mil"||NUMX[x]!=null;
+  while(i<w.length){const x=w[i];
+    if(!isN(x)||(/^(un|uno|una)$/.test(x)&&!(i+1<w.length&&isN(w[i+1])))||(x==="mil"&&!(i+1<w.length&&isN(w[i+1]))&&!(i>0&&isN(w[i-1])))){out.push(x);i++;continue}
+    let total=0,cur=0,any=false;
+    while(i<w.length){const y=w[i];
+      if(y==="mil"){total+=(cur||1)*1000;cur=0;any=true;i++;continue}
+      if(y==="y"&&any&&cur>=20&&cur%10===0&&i+1<w.length&&NUMX[w[i+1]]!=null&&NUMX[w[i+1]]<10){i++;continue}
+      const v=NUMX[y];if(v==null)break;if(v===0){if(!any){i++;cur=0;any=true}break}
+      if(any){const r=cur%100;if(v>=100?cur>0:v>=10?r!==0:(r%10!==0||r===10))break}
+      cur+=v;any=true;i++}
+    out.push(String(total+cur))}
+  return out.join(" ")}
+window.__numWords=numWords;
 function parseWorkOrder(text){
   let t=nrm(text).replace(/[.,;:!?¿¡]/g," ").replace(/\s+/g," ").trim();
   t=t.replace(/^(.*?\b)?(genera|crea|nueva|hacer|haz)?\s*(una )?orden(es)? de trabajo( para)?\s*/,"").replace(/^(.*?\b)?(orden|tarea)( para)?\s*/,"");
@@ -882,7 +897,12 @@ function parseWorkOrder(text){
   if(tm){let h=/\d/.test(tm[1])?parseInt(tm[1],10):NUMW[tm[1]];let m=tm[2]?parseInt(tm[2],10):/y media/.test(tm[0])?30:/y cuarto/.test(tm[0])?15:0;const ap=tm[3]||"";
     if(/tarde|noche|pm|p m/.test(ap)&&h<12)h+=12;if(/manana|madrugada|am|a m/.test(ap)&&h===12)h=0;
     time=String(h).padStart(2,"0")+":"+String(m).padStart(2,"0");t=t.replace(tm[0]," ")}
-  let code="";const cm=t.match(/\bcodigo (?:numero )?([a-z0-9-]+(?: [0-9]+)*)/);if(cm){code=cm[1].toUpperCase().replace(/ /g,"");t=t.replace(cm[0]," ")}
+  t=numWords(t);
+  /* código del animal siempre en números: "cerdo código 25", "cerdo número veinticinco", "el cerdo 25", "códigos 12 y 15" */
+  let code="";const fmtC=x=>x.trim().split(/ y |, ?/).map(p=>p.replace(/ /g,"")).filter(Boolean).join(", ").toUpperCase();
+  let cm=t.match(/\b(?:con (?:el )?|el |de |del )?(?:codigos?|numeros?|nro)(?: numero)? ((?:[a-z]{1,3} )?\d+(?:(?: y |, ?| )\d+)*|[a-z0-9-]*\d[a-z0-9-]*)\b/);
+  if(cm){code=fmtC(cm[1]);t=t.replace(cm[0]," ")}
+  else{cm=t.match(/\b(cerdos?|chanchos?|puercos?|res|reses|toros?|vacas?|terneros?|animal(?:es)?) (\d+(?:(?: y |, ?)\d+)*)\b(?! (?:kilos?|kg|libras?|unidades|cerdos?|chanchos?))/);if(cm){code=fmtC(cm[2]);t=t.replace(cm[0],cm[1])}}
   let assignees=/\b(a todos|para todos|todo el equipo|a todo el equipo)\b/.test(t)?[]:findUsers(t);t=t.replace(/\b(a todos|para todos|a todo el equipo|todo el equipo)\b/," ");
   if(assignees.length){t=stripUsers(t).replace(/ y (?=y |$)/g," ");t=t.replace(/\b(enviale|envia|enviar|mandale|manda|mandar|le envio|le mando|se la mando|se la envio)\b( a)?/g," ").replace(/\b(a|para) (y |, )*(?=(a|para)?\s*$)/," ")}
   let dest="";const dm=t.match(/\b(?:para (?:llevar|entregar|enviar) (?:a|al|en)|para llevarlo (?:a|al)|(?:llevar|llevalos|llevalo|llevala|llevalas|llevarlos|llevarlo|lleve|lleven|llevenlo|llevenlos) (?:a|al)|(?:para |hasta )?(?:al|para el|a la|para la)(?= (?:local|tienda|mercado|bodega|negocio|restaurante|cliente|natabuela|ibarra)\b)|entregar (?:a|al|en)|destino) (.+)$/);if(dm){dest=dm[1].replace(/( (y|a|para|e))+$/,"").trim();t=t.replace(dm[0]," ")}
@@ -985,15 +1005,14 @@ function sheetEditSupplies(){
   async fm=>{need();for(const i of fm.querySelectorAll("[data-sid]")){if(i.value==="")continue;const v=parseFloat(i.value);const s=list.find(x=>x.id===i.dataset.sid);if(v>=0&&s.qty!==v)await db.doc("supplies/"+s.id).update({qty:v,by:S.session.user,at:Date.now()})}toast("Cantidades guardadas")});
 }
 function sheetOrder(o,pre){const P0=o||pre||null;
-  const t=new Date();t.setDate(t.getDate()+3);const def=t.getFullYear()+"-"+String(t.getMonth()+1).padStart(2,"0")+"-"+String(t.getDate()).padStart(2,"0");
   openSheet(`<h3>${o?"Editar pedido":"Nuevo pedido o recordatorio"}</h3>${pre&&pre.said?`<p class="muted" style="margin:0">“${esc(pre.said)}”</p>`:""}<label>Qué hay que pedir o recordar<input id="ot" required maxlength="80" placeholder="Ej. Pedido de 200 unidades de chuletero" value="${P0?esc(P0.title||""):""}"></label>
-  <div class="row"><label>Fecha de entrega<input id="od" type="date" required value="${P0&&P0.due?esc(P0.due):def}"></label></div>
+  <div class="row"><label>Fecha de entrega (obligatoria)<input id="od" type="date" required min="${o?"":todayISO()}" value="${P0&&P0.due?esc(P0.due):""}"></label></div>
   <label>Lugar de destino (opcional)<input id="ode" maxlength="80" list="dests" placeholder="Ej. El local, Mercado Amazonas" value="${P0?esc(P0.dest||""):""}"><datalist id="dests">${[...new Set(S.data.orders.map(x=>x.dest).filter(Boolean))].map(d=>`<option value="${esc(d)}">`).join("")}</datalist></label>
   <label>Nota (opcional)<input id="on" maxlength="120" placeholder="Proveedor, teléfono…" value="${P0?esc(P0.note||""):""}"></label>
   ${o?`<label style="flex-direction:row;display:flex;align-items:center;gap:10px;color:var(--ink)"><input id="odn" type="checkbox" style="width:22px;height:22px" ${o.done?"checked":""}> Entregado</label>
   ${isAdmin()&&!o.done?`<button type="button" class="btn ghost" data-pingo="1">🔔 Reenviar notificación a todos</button>`:""}
   <button type="button" class="link" style="color:var(--red);justify-self:start" data-delo="1">Eliminar pedido</button>`:""}`,
-  async fm=>{need();const title=fm.querySelector("#ot").value.trim(),due=fm.querySelector("#od").value;if(!title||!due)throw new Error("Completa el pedido y la fecha.");
+  async fm=>{need();const title=fm.querySelector("#ot").value.trim(),due=fm.querySelector("#od").value;if(!title)throw new Error("Escribe qué hay que pedir.");if(!due)throw new Error("Pon la fecha para cuándo es el pedido.");
     const data={title,due,dest:fm.querySelector("#ode").value.trim(),bodega:"",note:fm.querySelector("#on").value.trim()};
     if(o){data.done=fm.querySelector("#odn").checked;await db.doc("orders/"+o.id).update(data);toast("Pedido actualizado")}
     else{await db.collection("orders").add({...data,done:false,by:S.session.user,at:Date.now()});toast("Pedido guardado")}},
