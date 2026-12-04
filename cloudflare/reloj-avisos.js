@@ -1,6 +1,6 @@
 // Reloj de avisos (Cloudflare Worker, plan gratis).
-// Cada 5 minutos pide a GitHub que corra el vigilante de avisos ("cambios"),
-// y a las 21:00, 06:00 y 07:00 de Ecuador lo corre en modo "recordatorio".
+// Cron en Cloudflare: "* * * * *" (cada minuto). Pide a GitHub que corra el vigilante de avisos;
+// el vigilante decide por la hora si además manda los recordatorios (21:00, 06:00 y 07:00 Ecuador).
 // Necesita la variable secreta GH_TOKEN: token de GitHub con permiso "Actions: lectura y escritura" solo en este repositorio.
 const URL = "https://api.github.com/repos/ldguaranguay/bodegas-carniceros/actions/workflows/avisos.yml/dispatches";
 export default {

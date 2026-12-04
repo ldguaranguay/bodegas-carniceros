@@ -11,7 +11,7 @@ const APP_URL = "https://ldguaranguay.github.io/bodegas-carniceros/";
 const TZ = "America/Guayaquil";
 const LOW = 2;
 const BODEGAS = { natabuela: "Natabuela", ibarra: "Ibarra" };
-const MODE = process.env.MODE === "recordatorio" ? "recordatorio" : "cambios";
+let MODE = process.env.MODE === "recordatorio" ? "recordatorio" : "cambios";
 
 const raw = process.env.FIREBASE_SERVICE_ACCOUNT;
 if (!raw) { console.log("Falta el secreto FIREBASE_SERVICE_ACCOUNT; no se envía nada."); process.exit(0); }
@@ -37,6 +37,14 @@ const woAlive = w => Date.now() < Date.parse(w.date + "T12:00:00-05:00") + 864e5
 const state = stateDoc.exists ? stateDoc.data() : {};
 const seen = state.seen || {};
 const first = !state.v2;
+// El reloj de Cloudflare corre cada minuto (siempre manda modo "recordatorio"; aquí se decide según la hora). Los recordatorios salen solo a las 21:00, 06:00 y 07:00 (Ecuador),
+// una sola vez por horario; el resto de las veces solo se avisa lo nuevo.
+const hourEC = +new Intl.DateTimeFormat("en-US", { timeZone: TZ, hour: "numeric", hourCycle: "h23" }).format(new Date());
+const minEC = new Date().getUTCMinutes();
+const slot = `${today}:${hourEC}`;
+let remSlot = state.remSlot || "";
+MODE = "cambios";
+if ([21, 6, 7].includes(hourEC) && minEC < 15 && remSlot !== slot) { MODE = "recordatorio"; remSlot = slot; }
 
 // Avisos pendientes (lo que se repite en los recordatorios)
 const pending = [];
@@ -99,7 +107,8 @@ for (const d of woSnap.docs) {
   }
 }
 
-let toSend = MODE === "recordatorio" ? pending.map(a => ({ ...a, title: "Recordatorio · " + a.title })) : changes;
+const pendTags = new Set(pending.map(a => a.tag));
+let toSend = MODE === "recordatorio" ? [...pending.map(a => ({ ...a, title: "Recordatorio · " + a.title })), ...changes.filter(c => !pendTags.has(c.tag))] : changes;
 if (first && MODE === "cambios") { console.log("Primera ejecución: se registran los avisos actuales sin enviarlos."); toSend = []; }
 for (const c of changes) seen[c.key] = Date.now();
 // Reenvíos pedidos por un administrador (botón 🔔): se mandan siempre, una sola vez cada uno.
@@ -141,4 +150,4 @@ if (dead.size) console.log(`Teléfonos dados de baja: ${dead.size}`);
 
 // Olvidar lo resuelto, para que si vuelve a pasar se avise de nuevo
 for (const k of Object.keys(seen)) if (!keep.has(k)) delete seen[k];
-await db.doc("notif/state").set({ v2: true, seen, updatedAt: Date.now(), lastMode: MODE });
+await db.doc("notif/state").set({ v2: true, seen, remSlot, updatedAt: Date.now(), lastMode: MODE });

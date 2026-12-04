@@ -1,7 +1,7 @@
 name: Avisos push
 
 on:
-  # Lo dispara un reloj de Cloudflare (cada 5 min y recordatorios 21:00, 06:00 y 07:00 Ecuador).
+  # Lo dispara un reloj de Cloudflare cada minuto; el script decide si toca recordatorio (21:00, 06:00, 07:00 Ecuador).
   workflow_dispatch:
     inputs:
       modo:
@@ -11,7 +11,7 @@ on:
         default: cambios
 
 concurrency:
-  group: avisos-${{ github.event.inputs.modo == 'recordatorio' && github.run_id || 'cambios' }}
+  group: avisos
   cancel-in-progress: false
 
 jobs:
