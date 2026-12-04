@@ -30,6 +30,7 @@ const [supSnap, ordSnap, tokSnap, stateDoc, taskSnap] = await Promise.all([
   db.collection("supplies").get(), db.collection("orders").get(), db.collection("tokens").get(), db.doc("notif/state").get(), db.collection("tasks").get()
 ]);
 const pingSnap = await db.collection("pings").where("sent", "==", false).get();
+const woSnap = await db.collection("workorders").where("date", ">=", today).get();
 const state = stateDoc.exists ? stateDoc.data() : {};
 const seen = state.seen || {};
 const first = !state.v2;
@@ -77,6 +78,17 @@ for (const d of taskSnap.docs) {
   }
 }
 
+// Órdenes de trabajo: la nueva le llega a la persona indicada o a todo el equipo; se recuerdan el mismo día.
+for (const d of woSnap.docs) {
+  const w = d.data();
+  if (w.done) continue;
+  const to = (w.assignees && w.assignees.length) ? w.assignees : (w.assignee ? [w.assignee] : []);
+  const a = { tag: `w:${d.id}`, toList: to, staff: !to.length, title: `Orden de trabajo: ${w.title}`, body: `${w.date === today ? "Hoy" : fmtDate(w.date)}${w.time ? " a las " + w.time : ""}${w.code ? " · Código " + w.code : ""}${w.dest ? " · " + w.dest : ""}` };
+  if (w.date === today) pending.push(a);
+  const k = `w:${d.id}`; keep.add(k);
+  if (!seen[k]) changes.push({ ...a, title: `Nueva orden de trabajo: ${w.title}`, key: k });
+}
+
 let toSend = MODE === "recordatorio" ? pending.map(a => ({ ...a, title: "Recordatorio · " + a.title })) : changes;
 if (first && MODE === "cambios") { console.log("Primera ejecución: se registran los avisos actuales sin enviarlos."); toSend = []; }
 for (const c of changes) seen[c.key] = Date.now();
@@ -86,11 +98,12 @@ for (const d of pings) { const x = d.data(); toSend.push({ tag: `p:${x.kind}:${x
 
 const tokens = tokSnap.docs.map(d => d.id);
 const tokUser = Object.fromEntries(tokSnap.docs.map(d => [d.id, d.data().user || ""]));
+const tokRole = Object.fromEntries(tokSnap.docs.map(d => [d.id, d.data().role || ""]));
 console.log(`Modo ${MODE}. Pendientes: ${pending.length}, cambios nuevos: ${changes.length}, a enviar: ${toSend.length}, teléfonos: ${tokens.length}`);
 
 const dead = new Set();
 for (const a of toSend) {
-  const list = a.to ? tokens.filter(t => tokUser[t] === a.to) : tokens;
+  const list = a.toList && a.toList.length ? tokens.filter(t => a.toList.includes(tokUser[t])) : a.to ? tokens.filter(t => tokUser[t] === a.to) : a.staff ? tokens.filter(t => tokRole[t] === "bodeguero") : tokens;
   for (let i = 0; i < list.length; i += 500) {
     const batch = list.slice(i, i + 500).filter(t => !dead.has(t));
     if (!batch.length) continue;

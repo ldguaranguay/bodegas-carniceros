@@ -31,6 +31,13 @@ service cloud.firestore {
       allow create: if isBodeguero() && request.resource.data.img is string && request.resource.data.img.size() < 900000;
       allow update, delete: if false;
     }
+    // Órdenes de trabajo: las crean, editan y eliminan los administradores; cualquiera del equipo las marca hechas.
+    match /workorders/{id} {
+      allow read: if isBodeguero();
+      allow create, delete: if isAdmin();
+      allow update: if isAdmin()
+        || (isBodeguero() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['done', 'doneBy', 'doneAt']));
+    }
     // Reenvío de notificaciones (botón 🔔 de los administradores).
     match /pings/{id} {
       allow read: if true;

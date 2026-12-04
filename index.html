@@ -146,6 +146,16 @@ input,select,textarea{font-size:16px;padding:12px 14px;border-radius:12px;border
 .ptr svg{width:22px;height:22px}.ptr.spin svg{animation:spin .8s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
 html,body{overscroll-behavior-y:contain}
+.fab{position:fixed;right:max(16px,calc(50% - 320px + 16px));bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:7;width:62px;height:62px;border-radius:50%;background:var(--red);color:#fff;display:grid;place-items:center;box-shadow:0 8px 24px color-mix(in srgb,var(--red) 45%,transparent);touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;transition:transform .15s}
+.fab svg{width:28px;height:28px}.fab.on{transform:scale(1.18);animation:pulse 1.2s ease-out infinite}
+@keyframes pulse{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--red) 55%,transparent)}100%{box-shadow:0 0 0 26px transparent}}
+.vov{position:fixed;inset:0;z-index:6;background:rgba(0,0,0,.35);display:flex;align-items:flex-end;justify-content:center;padding:0 16px calc(170px + env(safe-area-inset-bottom,0px));pointer-events:none;animation:fade .15s}
+@keyframes fade{from{opacity:0}}
+.vbox{background:var(--card);border-radius:20px;padding:18px 20px;max-width:420px;width:100%;display:grid;gap:6px;text-align:center;box-shadow:0 10px 40px rgba(0,0,0,.25)}
+.vbox b{font-size:18px}.vbox p{margin:0}
+.vwave{display:flex;gap:5px;justify-content:center;align-items:center;height:34px}.vwave i{width:5px;border-radius:3px;background:var(--red);animation:wv 1s ease-in-out infinite}
+.vwave i:nth-child(2){animation-delay:.15s}.vwave i:nth-child(3){animation-delay:.3s}.vwave i:nth-child(4){animation-delay:.45s}.vwave i:nth-child(5){animation-delay:.6s}
+@keyframes wv{0%,100%{height:8px}50%{height:32px}}
 .toast{position:fixed;left:50%;bottom:calc(90px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:99px;font-size:14px;font-weight:600;z-index:30}
 .done{text-decoration:line-through;color:var(--sub)}
 .bar2{height:6px;border-radius:3px;background:var(--fill);overflow:hidden;margin-top:6px}
@@ -187,7 +197,7 @@ const fmt=n=>(Math.round(n*10)/10).toLocaleString("es-EC");
 const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 
 const S={session:store.get("cx_session"),bodega:store.get("cx_bodega")||"natabuela",tab:"inicio",freezer:null,
-  data:{freezers:[],products:[],supplies:[],orders:[],moves:[],tasks:[]},loaded:false,offline:false,readonly:false};
+  data:{freezers:[],products:[],supplies:[],orders:[],moves:[],tasks:[],workorders:[]},loaded:false,offline:false,readonly:false};
 let db=null;
 const canEdit=()=>S.session&&S.session.role==="bodeguero"&&!S.readonly;
 const isStaff=()=>S.session&&S.session.role==="bodeguero";
@@ -239,6 +249,7 @@ const IC={
  inicio:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>',
  congeladores:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><rect x="3" y="7" width="18" height="13" rx="2.5"/><path d="M3 11h18M8 4.5h8"/><path d="M12 14v3M10.5 15.5h3"/></svg>',
  insumos:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6v4l2 3v10a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V10l2-3z"/><path d="M9 7h6M7 13h10"/></svg>',
+ mic:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg>',
  bell:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></svg>',
  tareas:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3.5" width="16" height="17" rx="2.5"/><path d="m8 9 1.5 1.5L12.5 7.5M8 15.5h8"/></svg>',
  pedidos:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4M8 14h3"/></svg>'};
@@ -248,14 +259,14 @@ const pig='<svg width="50" height="50" viewBox="0 0 64 64"><ellipse cx="32" cy="
 function render(){
   if(!S.session){if(!document.getElementById("lf"))renderLogin();return}
   const lows=lowSupplies(),dues=dueOrders();
-  const badge={insumos:lows.length,pedidos:dues.length,tareas:isAdmin()?openTasks().length:isStaff()?myTasks().length:0};
+  const badge={insumos:lows.length,pedidos:dues.length,tareas:(isAdmin()?openTasks().length:isStaff()?myTasks().length:0)+(isStaff()?activeWO().filter(w=>!w.done&&w.date===todayISO()).length:0)};
   const tabs=[["inicio","Inicio"],["congeladores","Congeladores"],["insumos","Insumos"],["pedidos","Pedidos"],...(isStaff()?[["tareas","Tareas"]]:[])];
   if(S.tab==="tareas"&&!isStaff())S.tab="inicio";
   const who=S.session.role==="bodeguero"?`<span class="chip r">${esc(uname(S.session.user))}</span>`:`<span class="chip">Invitado · solo ver</span>`;
   app.innerHTML=`<header><div class="wrap"><div class="hrow"><img class="hlogo" src="icons/logo.png" alt="Carniceros"><div class="who" style="margin-left:auto;margin-right:12px">${who}${S.readonly&&S.session.role==="bodeguero"?'<span class="chip">sin permiso de escritura</span>':''}</div>${(()=>{const n=notifCount();return `<button class="bell" data-a="notifs" aria-label="Notificaciones">${IC.bell}${n?`<span class="badge">${n}</span>`:""}</button>`})()}<button class="link" data-a="logout">Salir</button></div>
   ${S.tab==="inicio"||S.tab==="tareas"||S.tab==="pedidos"?"":`<div class="seg" role="group" aria-label="Bodega">${BODEGAS.map(b=>`<button data-a="bodega" data-id="${b.id}" aria-pressed="${S.bodega===b.id}">${b.name}</button>`).join("")}</div>`}</div></header>
   <main><div class="wrap">${S.loaded?view():'<p class="empty">Conectando con la bodega…</p>'}${S.offline?`<p class="muted" style="text-align:center">${window.FIREBASE_CONFIG&&window.FIREBASE_CONFIG.apiKey?"Sin conexión. Mostrando los últimos datos guardados en este teléfono.":"La app aún no está conectada al servidor."}</p>`:''}</div></main>
-  <nav class="tabs"><div class="wrap">${tabs.map(([k,l])=>`<button data-a="tab" data-id="${k}" aria-current="${S.tab===k}">${IC[k]}${badge[k]?`<span class="badge">${badge[k]}</span>`:""}${l}</button>`).join("")}</div></nav>`;
+  ${fabHtml()}<nav class="tabs"><div class="wrap">${tabs.map(([k,l])=>`<button data-a="tab" data-id="${k}" aria-current="${S.tab===k}">${IC[k]}${badge[k]?`<span class="badge">${badge[k]}</span>`:""}${l}</button>`).join("")}</div></nav>`;
 }
 function view(){
   if(S.tab==="congeladores")return S.freezer?viewFreezer():viewFreezers();
@@ -422,6 +433,10 @@ function viewOrders(){
 /* ---------- tareas ---------- */
 function homeTasks(){
   if(!isStaff())return"";
+  const wt=activeWO().filter(w=>!w.done&&w.date===todayISO());const wk="w:"+todayISO()+":"+wt.map(w=>w.id).sort().join(",");
+  const woCard=wt.length&&!dismissed.has(wk)?`<div class="alerts"><div class="alert a" style="cursor:pointer" data-swipe="${esc(wk)}" data-a="goalert" data-kind="t"><i>🛠</i><div class="grow"><b>${wt.length} orden${wt.length===1?"":"es"} de trabajo para hoy</b><span class="muted">${wt.map(w=>(w.time?w.time+" ":"")+esc(w.title)).join(" · ")}</span></div><button class="ax" data-a="dismiss" data-k="${esc(wk)}" aria-label="Quitar aviso">✕</button></div></div>`:"";
+  return woCard+homeTasks0()}
+function homeTasks0(){
   const mt=myTasks();if(!mt.length)return"";const k=alertKey.t(mt);if(dismissed.has(k))return"";const n=mt.length,adm=false;
   return `<div class="alerts"><div class="alert" style="background:color-mix(in srgb,var(--ice) 13%,var(--card));cursor:pointer" data-swipe="${esc(k)}" data-a="goalert" data-kind="t"><i style="background:var(--ice)">✓</i><div class="grow"><b>${adm?`${n} tarea${n===1?"":"s"} sin terminar en el equipo`:`Tienes ${n} tarea${n===1?"":"s"} asignada${n===1?"":"s"}`}</b><span class="muted">${adm?"Toca para ver quién las tiene":"Tócala para terminarla con una foto"}</span></div><button class="ax" data-a="dismiss" data-k="${esc(k)}" aria-label="Quitar aviso">✕</button></div></div>`}
 const dtf=t=>{const d=new Date(t||0);return d.toLocaleDateString("es-EC",{day:"numeric",month:"short"})+" "+d.toLocaleTimeString("es-EC",{hour:"2-digit",minute:"2-digit"})};
@@ -441,6 +456,7 @@ function viewTasks(){
   setTimeout(loadThumbs,0);
   return `<h1>Tareas</h1><p class="lead">${isAdmin()?"Asigna tareas a cada bodeguero. Se terminan solo con una foto del trabajo hecho.":"Tus tareas asignadas. Para terminar una, toma una foto del trabajo hecho."}</p>
   ${isAdmin()?`<p style="margin-top:16px"><button class="btn" data-a="newtask">＋ Asignar tarea</button></p>`:""}
+  ${woSection()}
   ${mineA.length?`<h2>Mis tareas <small>${mineA.length}</small></h2><div class="card list olist">${mineA.map(taskRow).join("")}</div>`:""}
   <h2>${isAdmin()?"Pendientes del equipo":"Mis tareas"} <small>${pend.length||""}</small></h2>
   <div class="card list olist">${pend.map(taskRow).join("")||`<div class="empty">${isAdmin()?"No hay tareas pendientes.":"No tienes tareas pendientes."}</div>`}</div>
@@ -450,13 +466,13 @@ function viewTasks(){
 const photoCache={};
 async function getPhoto(id){if(photoCache[id])return photoCache[id];const d=await db.doc("taskPhotos/"+id).get();const v=d.exists?d.data().img:"";if(v)photoCache[id]=v;return v}
 function loadThumbs(){document.querySelectorAll("img[data-thumb]").forEach(async im=>{if(im.src)return;try{const v=await getPhoto(im.dataset.thumb);if(v)im.src=v}catch(e){}})}
-function sheetTask(e){
+function sheetTask(e,pre){const P0=e||pre||null;
   const t=new Date();const iso=x=>x.getFullYear()+"-"+String(x.getMonth()+1).padStart(2,"0")+"-"+String(x.getDate()).padStart(2,"0");
   openSheet(`<h3>${e?"Editar tarea":"Asignar tarea"}</h3>
-  <label>Para quién<select id="ta" required><option value="">Elige a quién</option>${USERS.map(u=>`<option value="${u}" ${e&&e.assignee===u?"selected":""}>${uname(u)}${ADMINS.includes(u)?" (administrador)":""}</option>`).join("")}</select></label>
-  <label>Tarea<input id="tt" required maxlength="80" placeholder="Ej. Limpiar congelador 2 de Ibarra" value="${e?esc(e.title):""}"></label>
-  <label>Detalle (opcional)<textarea id="td" maxlength="300" placeholder="Qué hay que hacer exactamente">${e?esc(e.detail||""):""}</textarea></label>
-  <label>Para cuándo (opcional)<input id="tdu" type="date" ${e?"":`min="${iso(t)}"`} value="${e?esc(e.due||""):""}"></label>`,
+  <label>Para quién<select id="ta" required><option value="">Elige a quién</option>${USERS.map(u=>`<option value="${u}" ${P0&&P0.assignee===u?"selected":""}>${uname(u)}${ADMINS.includes(u)?" (administrador)":""}</option>`).join("")}</select></label>
+  <label>Tarea<input id="tt" required maxlength="80" placeholder="Ej. Limpiar congelador 2 de Ibarra" value="${P0?esc(P0.title||""):""}"></label>
+  <label>Detalle (opcional)<textarea id="td" maxlength="300" placeholder="Qué hay que hacer exactamente">${P0?esc(P0.detail||""):""}</textarea></label>
+  <label>Para cuándo (opcional)<input id="tdu" type="date" ${e?"":`min="${iso(t)}"`} value="${P0?esc(P0.due||""):""}"></label>`,
   async fm=>{need();const assignee=fm.querySelector("#ta").value,title=fm.querySelector("#tt").value.trim();if(!assignee)throw new Error("Elige a quién se la asignas.");if(!title)throw new Error("Escribe la tarea.");
     const data={title,detail:fm.querySelector("#td").value.trim(),assignee,due:fm.querySelector("#tdu").value||""};
     if(e){await db.doc("tasks/"+e.id).update({...data,editedBy:S.session.user,editedAt:Date.now()});toast(e.assignee!==assignee?"Tarea pasada a "+uname(assignee):"Tarea actualizada")}
@@ -583,7 +599,7 @@ const NUMW={un:1,uno:1,una:1,dos:2,tres:3,cuatro:4,cinco:5,seis:6,siete:7,ocho:8
 const nrm=t=>String(t||"").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"");
 const sing=w=>w.length>4&&/es$/.test(w)&&!/(ces|ses)$/.test(w)?w.slice(0,-2):w.length>3&&/s$/.test(w)?w.slice(0,-1):w;
 function lev(a,b){const m=a.length,n=b.length;if(!m)return n;if(!n)return m;let p=[...Array(n+1).keys()];for(let i=1;i<=m;i++){const c=[i];for(let j=1;j<=n;j++)c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));p=c}return p[n]}
-const FILL=new Set("de del el la los las y e en con unidad unidades u piezas pieza ingresa ingresar ingreso agrega agregar pon poner meter mete al a para tambien mas luego despues son estan esta hay que kilos kilo libras cajas caja saca sacar saco sacamos sacan salida retira retirar retiro quita quitar quito".split(" "));
+const FILL=new Set("de del el la los las y e en con bodega estoy estamos voy vamos unidad unidades u piezas pieza ingresa ingresar ingreso agrega agregar pon poner meter mete al a para tambien mas luego despues son estan esta hay que kilos kilo libras cajas caja saca sacar saco sacamos sacan salida retira retirar retiro quita quitar quito".split(" "));
 function matchProduct(words){
   const w=words.map(sing).filter(x=>x&&!FILL.has(x));if(!w.length)return null;
   let best=null,bs=0;
@@ -599,6 +615,7 @@ function parseDictation(text,fz){
   let freezer=fz;
   const fm=t.match(/(?:en (?:el )?)?congelador (?:numero )?(\d+|uno|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez)/);
   if(fm){const n=String(/\d/.test(fm[1])?fm[1]:NUMW[fm[1]]);const cand=S.data.freezers.filter(x=>x.bodega===fz.bodega&&nrm(x.name).replace(/\D+/g," ").trim().split(" ").includes(n));if(cand.length===1)freezer=cand[0];t=t.replace(fm[0]," , ")}
+  for(const b of BODEGAS){const re=new RegExp("(?:en |de |la |bodega )*"+nrm(b.name)+"\\b","g");if(re.test(t)){t=t.replace(re," , ");if(freezer.bodega!==b.id){const c=S.data.freezers.filter(x=>x.bodega===b.id).sort((a,b2)=>(a.createdAt||0)-(b2.createdAt||0));if(c.length)freezer=c[0]}}}
   const toks=t.split(/\s+/).filter(Boolean);
   const items=[];let cur=null,global=null,pendState=null;
   const stOf=w=>/^fresc[oa]s?$/.test(w)?"fresco":/^congelad[oa]s?$/.test(w)?"congelado":/^semi/.test(w)?"semi":null;
@@ -641,7 +658,7 @@ function sheetVoice(f,type){type=type||"in";const OUT=type==="out";
       catch(e){document.getElementById("se").textContent="No se pudo usar el micrófono. Usa el 🎤 del teclado o escribe."}}});
 }
 function sheetVoiceConfirm(f,items,txt){
-  const fzs=S.data.freezers.filter(x=>x.bodega===f.bodega);
+  const fzs=S.data.freezers.slice().sort((a,b)=>a.bodega.localeCompare(b.bodega)||(a.createdAt||0)-(b.createdAt||0));
   const pname=it=>it.product?(prodById(it.product)||{}).name:it.newName;
   const row=(it,i)=>`<div class="card" style="padding:12px 14px;display:grid;gap:8px" data-row="${i}">
     <div style="display:flex;gap:10px;align-items:center"><div class="grow"><b>${esc(pname(it))}</b>${it.product?"":` <span class="chip r" style="font-size:11px;padding:2px 8px">nuevo producto</span>`}</div>
@@ -651,7 +668,7 @@ function sheetVoiceConfirm(f,items,txt){
     ${it.state?"":`<span class="err" style="margin:0">¿Están frescas o congeladas?</span>`}</div>`;
   const draw=fm=>{fm.querySelector("#vl").innerHTML=items.map(row).join("")||'<div class="empty">No quedó nada para ingresar.</div>'};
   openSheet(`<h3>Confirma el ingreso</h3><p class="muted" style="margin:0">“${esc(txt)}”</p>
-  <label>Congelador<select id="vf">${fzs.map(x=>`<option value="${esc(x.id)}" ${x.id===f.id?"selected":""}>${esc(x.name)}</option>`).join("")}</select></label>
+  <label>Congelador<select id="vf">${fzs.map(x=>`<option value="${esc(x.id)}" ${x.id===f.id?"selected":""}>${esc(bname(x.bodega))} · ${esc(x.name)}</option>`).join("")}</select></label>
   <div id="vl" style="display:grid;gap:10px"></div>`,
   async fm=>{need();if(!items.length)throw new Error("No hay nada para ingresar.");const miss=items.filter(x=>!x.state);if(miss.length)throw new Error(`Elige si ${pname(miss[0])} está fresco o congelado.`);
     const fid=fm.querySelector("#vf").value;const F=S.data.freezers.find(x=>x.id===fid)||f;
@@ -665,7 +682,7 @@ function sheetVoiceConfirm(f,items,txt){
     fm.querySelector("#vl").oninput=e=>{const i=e.target.dataset.q;if(i!==undefined){const v=parseInt(e.target.value,10);if(v>0)items[+i].qty=v}}});
 }
 function sheetVoiceOut(f,items,txt){
-  const fzs=S.data.freezers.filter(x=>x.bodega===f.bodega);let F=f;
+  const fzs=S.data.freezers.slice().sort((a,b)=>a.bodega.localeCompare(b.bodega)||(a.createdAt||0)-(b.createdAt||0));let F=f;
   const SL={congelado:"❄ Congelado",semi:"Semicongelado",fresco:"Fresco"},SN={congelado:"congeladas",semi:"semicongeladas",fresco:"frescas"};
   const av=(p,st)=>{const x=detail([F.id])[p]||{fresh:0,semi:0,frozen:0};return st==="fresco"?x.fresh:st==="semi"?x.semi:x.frozen};
   const auto=()=>{for(const it of items)if(it.product&&!it.state){const ok=["congelado","semi","fresco"].filter(k=>av(it.product,k)>=it.qty);if(ok.length===1)it.state=ok[0]}};
@@ -680,7 +697,7 @@ function sheetVoiceOut(f,items,txt){
     ${!it.state?`<span class="err" style="margin:0">¿De qué unidades sacas?</span>`:a<it.qty?`<span class="err" style="margin:0">Solo hay ${U(a)} ${SN[it.state]} en ${esc(F.name)}.</span>`:""}</div>`};
   const draw=fm=>{auto();fm.querySelector("#vl").innerHTML=items.map(row).join("")||'<div class="empty">No quedó nada para sacar.</div>'};
   openSheet(`<h3>Confirma la salida</h3><p class="muted" style="margin:0">“${esc(txt)}”</p>
-  <label>Congelador<select id="vf">${fzs.map(x=>`<option value="${esc(x.id)}" ${x.id===f.id?"selected":""}>${esc(x.name)}</option>`).join("")}</select></label>
+  <label>Congelador<select id="vf">${fzs.map(x=>`<option value="${esc(x.id)}" ${x.id===f.id?"selected":""}>${esc(bname(x.bodega))} · ${esc(x.name)}</option>`).join("")}</select></label>
   <div id="vl" style="display:grid;gap:10px"></div>`,
   async fm=>{need();if(!items.length)throw new Error("No hay nada para sacar.");
     const unk=items.find(x=>!x.product);if(unk)throw new Error(`"${unk.newName}" no existe en la app. Quítalo de la lista.`);
@@ -696,6 +713,108 @@ function sheetVoiceOut(f,items,txt){
       const g=b.closest("[data-st]");if(g&&b.dataset.s){items[+g.dataset.st].state=b.dataset.s;draw(fm)}};
     fm.querySelector("#vl").onchange=e=>{const i=e.target.dataset.q;if(i!==undefined){const v=parseInt(e.target.value,10);if(v>0){items[+i].qty=v;draw(fm)}}}});
 }
+/* ---------- botón flotante: mantener presionado para hablar ---------- */
+const OUTW=/\b(saco|sacar|sacamos|sacan|saque|sacando|salida|salen|retiro|retira|retirar|retiramos|quito|quitar|despacho|despachar)\b/;
+const ORDW=/\borden(es)? de trabajo\b|\borden\b/;
+const TASKW=/\b(nueva |crea |asigna |asignar )?tarea\b/;
+function voiceIntent(text){const t=nrm(text);if(isAdmin()&&ORDW.test(t))return "order";if(isAdmin()&&TASKW.test(t)&&!/\d+\s+\w/.test(t.split("tarea")[0]))return "task";return OUTW.test(t)?"out":"in"}
+/* nombres dichos ("Giovanni" = Geovanny) */
+function findUsers(t){const found=[];const toks=nrm(t).split(/[^a-z0-9ñ]+/).filter(Boolean);
+  for(const w of toks)for(const u of USERS){if(found.includes(u))continue;if(w===u||(w.length>=4&&lev(w,u)<=(u.length>=6?2:1)))found.push(u)}
+  return found}
+function stripUsers(t){const toks=t.split(" ");return toks.filter(w=>!USERS.some(u=>w===u||(w.length>=4&&lev(w,u)<=(u.length>=6?2:1)))).join(" ")}
+function bestFreezerFor(items,bodega){const fz=S.data.freezers.filter(x=>x.bodega===bodega).sort((a,b)=>(a.createdAt||0)-(b.createdAt||0));if(!fz.length)return null;
+  let best=fz[0],bs=-1;for(const f of fz){const d=detail([f.id]);let sc=0;for(const it of items)if(it.product){const x=d[it.product];if(x)sc+=Math.min(it.qty,x.fresh+x.semi+x.frozen)}if(sc>bs){bs=sc;best=f}}return best}
+function handleVoiceText(txt){
+  txt=String(txt||"").trim();if(!txt){toast("No escuché nada. Mantén presionado y habla.");return}
+  const kind=voiceIntent(txt);
+  if(kind==="order")return sheetWorkOrder(parseWorkOrder(txt),txt);
+  if(!isAdmin()&&(ORDW.test(nrm(txt))||TASKW.test(nrm(txt)))&&!/\d/.test(txt)){toast("Las órdenes y tareas solo las crean los administradores. Por voz puedes ingresar o sacar producto.");return}
+  if(kind==="task"){const w=parseWorkOrder(txt.replace(/tarea/i,"orden"));return sheetTask(null,{title:w.title,assignee:w.assignees[0]||"",due:w.date===todayISO()?"":w.date,detail:[w.time?"A las "+w.time:"",w.code?"Código "+w.code:"",w.dest?"Destino: "+w.dest:""].filter(Boolean).join(" · ")})}
+  const base=S.data.freezers.find(x=>x.bodega===S.bodega)||S.data.freezers[0];if(!base){toast("Primero crea un congelador.");return}
+  const r=parseDictation(txt,base);if(!r.items.length){toast("No entendí productos y cantidades. Ej.: ingreso 10 chuleteros frescos");return}
+  let f=r.freezer;if(kind==="out"&&f===base){const g=bestFreezerFor(r.items,f.bodega);if(g)f=g}
+  (kind==="out"?sheetVoiceOut:sheetVoiceConfirm)(f,r.items,txt)}
+window.__handleVoiceText=handleVoiceText;
+function fabHtml(){if(!isStaff()||S.readonly||S.tab!=="inicio")return"";return `<button class="fab" id="fab" aria-label="Mantén presionado para hablar">${IC.mic}</button>`}
+{let rec=null,holding=false,txt="",ov=null,t0=0;
+ const SR=()=>window.SpeechRecognition||window.webkitSpeechRecognition;
+ const show=()=>{ov=document.createElement("div");ov.className="vov";ov.innerHTML=`<div class="vbox"><div class="vwave"><i></i><i></i><i></i><i></i><i></i></div><b>Te escucho…</b><p class="muted" id="vtx">${isAdmin()?"Ej.: “ingreso 10 chuleteros frescos”, “saco 5 nucas” u “orden de trabajo: mañana a las 4 faenar 3 cerdos”":"Ej.: “ingreso 10 chuleteros frescos” o “saco 5 nucas congeladas”"}</p><span class="muted" style="font-size:13px">Suelta para enviar · desliza fuera para cancelar</span></div>`;document.body.appendChild(ov)};
+ const hide=()=>{if(ov){ov.remove();ov=null}document.getElementById("fab")&&document.getElementById("fab").classList.remove("on")};
+ const start=e=>{const b=e.target.closest("#fab");if(!b)return;e.preventDefault();
+   const S_=SR();if(!S_){hide();return sheetVoiceAny()}
+   holding=true;txt="";t0=Date.now();b.classList.add("on");show();if(navigator.vibrate)navigator.vibrate(15);
+   try{rec=new S_();rec.lang="es-EC";rec.interimResults=true;rec.continuous=true;
+     rec.onresult=ev=>{let all="";for(let i=0;i<ev.results.length;i++)all+=ev.results[i][0].transcript+" ";txt=all.replace(/\s+/g," ").trim();const el=document.getElementById("vtx");if(el)el.textContent="“"+txt+"”"};
+     rec.onerror=ev=>{if(ev.error==="not-allowed"){holding=false;hide();toast("Permite el micrófono para hablar con la app")}};
+     rec.onend=()=>{if(holding){try{rec.start()}catch(_){}}else finish()};
+     rec.start()}catch(_){holding=false;hide();sheetVoiceAny()}};
+ let cancel=false;
+ const finish=()=>{hide();if(cancel){cancel=false;return}if(Date.now()-t0<500&&!txt){toast("Mantén presionado mientras hablas");return}handleVoiceText(txt)};
+ const stop=e=>{if(!holding)return;holding=false;const f=document.getElementById("fab");
+   if(e&&e.type!=="pointercancel"&&f&&ov){const r=f.getBoundingClientRect();const x=e.clientX,y=e.clientY;cancel=x!==undefined&&(Math.abs(x-(r.left+r.width/2))>140||Math.abs(y-(r.top+r.height/2))>180)}
+   try{rec&&rec.stop()}catch(_){finish()}setTimeout(()=>{if(ov)finish()},1500)};
+ document.addEventListener("pointerdown",start);document.addEventListener("pointerup",stop);document.addEventListener("pointercancel",stop);
+ document.addEventListener("contextmenu",e=>{if(e.target.closest("#fab"))e.preventDefault()});}
+function sheetVoiceAny(){
+  openSheet(`<h3>Hablar con la app</h3><p class="muted" style="margin:0">Toca el cuadro y usa el 🎤 de tu teclado para dictar. Ej.: <i>“ingreso 10 chuleteros frescos”</i>, <i>“saco 5 nucas congeladas”</i>${isAdmin()?` u <i>“orden de trabajo: mañana a las 4 faenar 3 cerdos”</i>`:""}.</p>
+  <textarea id="vt" rows="4" placeholder="Ingreso 10 chuleteros frescos y 5 nucas congeladas"></textarea>`,
+  async fm=>{const t=fm.querySelector("#vt").value.trim();if(!t)throw new Error("Dicta o escribe algo.");setTimeout(()=>handleVoiceText(t),60)},
+  fm=>{fm.querySelector("[type=submit]").textContent="Enviar";setTimeout(()=>fm.querySelector("#vt").focus(),80)})}
+
+/* ---------- órdenes de trabajo (del día; caducan al terminar su fecha) ---------- */
+const isoD=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+const todayISO=()=>isoD(new Date());
+function parseWorkOrder(text){
+  let t=nrm(text).replace(/[.,;:!?¿¡]/g," ").replace(/\s+/g," ").trim();
+  t=t.replace(/^(.*?\b)?(genera|crea|nueva|hacer|haz)?\s*(una )?orden(es)? de trabajo( para)?\s*/,"").replace(/^(.*?\b)?orden( para)?\s*/,"");
+  const d=new Date();let date=isoD(d);
+  if(/\bpasado manana\b/.test(t)){d.setDate(d.getDate()+2);date=isoD(d);t=t.replace(/\bpasado manana\b/," ")}
+  else if(/\bmanana\b(?! (de|en) la manana)/.test(t.replace(/de la manana/g,""))&&/\bmanana\b/.test(t.replace(/(de|en|por) la manana/g,""))){d.setDate(d.getDate()+1);date=isoD(d);t=t.replace(/(^|\s)manana(?!\s*(de|en) la)/,"$1 ").replace(/^\s*manana\s/," ")}
+  else if(/\bhoy\b/.test(t))t=t.replace(/\bhoy\b/," ");
+  const days=["domingo","lunes","martes","miercoles","jueves","viernes","sabado"];
+  for(let i=0;i<7;i++){const re=new RegExp("\\b(el )?"+days[i]+"\\b");if(re.test(t)){const x=new Date();let k=(i-x.getDay()+7)%7||7;x.setDate(x.getDate()+k);date=isoD(x);t=t.replace(re," ")}}
+  let time="";
+  const tm=t.match(/\ba las? (\d{1,2}|una|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce)(?:[: ]?(\d{2})| y media| y cuarto)?\s*(de la manana|de la madrugada|de la tarde|de la noche|am|pm|a m|p m)?/);
+  if(tm){let h=/\d/.test(tm[1])?parseInt(tm[1],10):NUMW[tm[1]];let m=tm[2]?parseInt(tm[2],10):/y media/.test(tm[0])?30:/y cuarto/.test(tm[0])?15:0;const ap=tm[3]||"";
+    if(/tarde|noche|pm|p m/.test(ap)&&h<12)h+=12;if(/manana|madrugada|am|a m/.test(ap)&&h===12)h=0;
+    time=String(h).padStart(2,"0")+":"+String(m).padStart(2,"0");t=t.replace(tm[0]," ")}
+  let code="";const cm=t.match(/\bcodigo (?:numero )?([a-z0-9-]+(?: [0-9]+)*)/);if(cm){code=cm[1].toUpperCase().replace(/ /g,"");t=t.replace(cm[0]," ")}
+  let assignees=/\b(a todos|para todos|todo el equipo|a todo el equipo)\b/.test(t)?[]:findUsers(t);t=t.replace(/\b(a todos|para todos|a todo el equipo|todo el equipo)\b/," ");
+  if(assignees.length){t=stripUsers(t).replace(/ y (?=y |$)/g," ");t=t.replace(/\b(enviale|envia|enviar|mandale|manda|mandar|le envio|le mando|se la mando|se la envio)\b( a)?/g," ").replace(/\b(a|para) (y |, )*(?=(a|para)?\s*$)/," ")}
+  let dest="";const dm=t.match(/\b(?:para (?:llevar|entregar|enviar) (?:a|al|en)|para llevarlo (?:a|al)|llevar (?:a|al)|entregar (?:a|al|en)|destino) (.+)$/);if(dm){dest=dm[1].replace(/( (y|a|para|e))+$/,"").trim();t=t.replace(dm[0]," ")}
+  t=t.replace(/\b(se madruga y|se madruga|madrugar y)\b/," ").replace(/\s+/g," ").replace(/( (y|a|para|e))+$/,"").replace(/^((y|que|se|para|a|e) )+/,"").trim();
+  const title=t?t.charAt(0).toUpperCase()+t.slice(1):"";
+  return {title,date,time,code,dest,assignees}}
+window.__parseWorkOrder=parseWorkOrder;
+function sheetWorkOrder(o,txt,edit){
+  o=o||{title:"",date:todayISO(),time:"",code:"",dest:"",assignees:[]};let sel=(o.assignees||(o.assignee?[o.assignee]:[])).slice();
+  openSheet(`<h3>${edit?"Editar orden de trabajo":"Orden de trabajo"}</h3>${txt?`<p class="muted" style="margin:0">“${esc(txt)}”</p>`:""}
+  <label>Qué hay que hacer<input id="wt" required maxlength="140" value="${esc(o.title)}" placeholder="Ej. Faenar 3 cerdos"></label>
+  <div class="row"><label>Día<input id="wd" type="date" required value="${esc(o.date)}"></label><label>Hora<input id="wh" type="time" value="${esc(o.time)}"></label></div>
+  <label>Código (opcional)<input id="wc" maxlength="30" value="${esc(o.code)}"></label>
+  <label>Para quién</label><div class="pills" id="wa"></div>
+  <label>Destino (opcional)<input id="wde" maxlength="80" value="${esc(o.dest)}" placeholder="Ej. El local, Mercado Amazonas"></label>
+  <p class="muted" style="margin:-4px 0 0">Aparece en Tareas como orden de trabajo y caduca al terminar ese día.</p>
+  ${edit?`<button type="button" class="link" style="color:var(--red);justify-self:start" data-delw="1">Eliminar orden</button>`:""}`,
+  async fm=>{need();const data={title:fm.querySelector("#wt").value.trim(),date:fm.querySelector("#wd").value,time:fm.querySelector("#wh").value||"",code:fm.querySelector("#wc").value.trim(),assignees:sel.slice(),assignee:"",dest:fm.querySelector("#wde").value.trim()};
+    if(!data.title)throw new Error("Escribe qué hay que hacer.");if(!data.date)throw new Error("Elige el día.");
+    if(edit){await db.doc("workorders/"+edit.id).update({...data,editedBy:S.session.user,editedAt:Date.now()});toast("Orden actualizada")}
+    else{await db.collection("workorders").add({...data,done:false,createdBy:S.session.user,createdAt:Date.now()});toast("Orden de trabajo creada")}},
+  fm=>{fm.querySelector("[type=submit]").textContent=edit?"Guardar cambios":"Enviar orden";
+    const pw=fm.querySelector("#wa");const drawP=()=>{pw.innerHTML=`<button type="button" data-u="" aria-pressed="${!sel.length}">Todo el equipo</button>`+USERS.map(u=>`<button type="button" data-u="${u}" aria-pressed="${sel.includes(u)}">${uname(u)}</button>`).join("")};drawP();
+    pw.onclick=e=>{const b=e.target.closest("button");if(!b)return;const u=b.dataset.u;if(!u)sel=[];else sel=sel.includes(u)?sel.filter(x=>x!==u):[...sel,u];drawP()};
+    const d=fm.querySelector("[data-delw]");
+    if(d)d.onclick=async()=>{if(!d.dataset.sure){d.dataset.sure="1";d.textContent="Toca otra vez para eliminar";return}try{await db.doc("workorders/"+edit.id).delete();closeSheet();toast("Orden eliminada")}catch(e){toast(errMsg(e))}}})}
+const woTo=w=>w.assignees&&w.assignees.length?w.assignees:w.assignee?[w.assignee]:[];
+const activeWO=()=>S.data.workorders.filter(w=>w.date>=todayISO()&&(isAdmin()||!woTo(w).length||woTo(w).includes(S.session.user))).sort((a,b)=>(a.date+(a.time||"99")).localeCompare(b.date+(b.time||"99")));
+function woRow(w){const today=w.date===todayISO();const dd=new Date(w.date+"T00:00:00");
+  return `<div class="orow ${today&&!w.done?"soon":""}" ${isAdmin()?`data-a="editwo" data-id="${esc(w.id)}" style="cursor:pointer"`:""}><div class="odate"><b>${w.time||dd.getDate()}</b><span>${w.time?(today?"hoy":dd.toLocaleDateString("es-EC",{weekday:"short"}).replace(".","")):dd.toLocaleDateString("es-EC",{month:"short"}).replace(".","")}</span></div>
+  <div class="grow"><div><span class="who2" style="background:color-mix(in srgb,var(--amber) 18%,transparent);color:var(--amber);margin-right:6px">Orden</span><b class="${w.done?"done":""}">${esc(w.title)}</b></div><div class="muted">${today?"Hoy":esc(fmtDate(w.date))}${w.code?" · Código "+esc(w.code):""}${w.dest?" · 📍 "+esc(w.dest):""} · ${woTo(w).length?woTo(w).map(u=>esc(uname(u))).join(", "):"Todo el equipo"}</div>
+  ${!S.readonly?`<button class="btn sm ${w.done?"ghost":""}" style="margin-top:8px" data-a="wodone" data-id="${esc(w.id)}">${w.done?"Deshacer":"✓ Marcar hecha"}</button>`:""}</div>${w.done?`<span class="chip ok">✓ Hecha</span>`:""}</div>`}
+function woSection(){const ws=activeWO();if(!ws.length&&!isAdmin())return"";
+  return `<h2>Órdenes de trabajo <small>${ws.filter(w=>!w.done).length||""}</small></h2>${isAdmin()?`<p style="margin:-2px 0 10px"><button class="link" data-a="newwo">＋ Nueva orden de trabajo</button> <span class="muted" style="font-size:13px">· o dila con el 🎤 de Inicio</span></p>`:""}
+  <div class="card list olist">${ws.map(woRow).join("")||'<div class="empty">No hay órdenes para hoy ni para los próximos días.</div>'}</div>`}
 function sheetProducts(){
   const all={};for(const b of BODEGAS){const t=bodegaStock(b.id);for(const k in t)all[k]=(all[k]||0)+Math.max(0,t[k])}
   openSheet(`<h3>Tipos de producto</h3><div class="card list">${S.data.products.map(p=>`<div><i class="dot" style="background:${esc(prodColor(p))}"></i><div class="grow">${esc(p.name)}<div class="muted">${all[p.id]?U(all[p.id])+" en bodegas":"Sin unidades"}</div></div><button type="button" class="link" style="color:var(--red)" data-delp="${esc(p.id)}">Borrar</button></div>`).join("")||'<div class="empty">Sin productos</div>'}</div>
@@ -770,6 +889,9 @@ document.addEventListener("click",async e=>{
   if(a==="openfz"){S.freezer=id;window.scrollTo(0,0);return render()}
   if(a==="back"){S.freezer=null;return render()}
   if(a==="histall"){S.histAll=!S.histAll;return render()}
+  if(a==="newwo"){if(isAdmin()&&!S.readonly)sheetWorkOrder();return}
+  if(a==="editwo"){if(e.target.closest("[data-a=wodone]"))return;const w=S.data.workorders.find(x=>x.id===id);if(w&&isAdmin()&&!S.readonly)sheetWorkOrder({...w},"",w);return}
+  if(a==="wodone"){e.stopPropagation();const w=S.data.workorders.find(x=>x.id===id);if(!w||S.readonly||!db)return;try{await db.doc("workorders/"+id).update({done:!w.done,doneBy:S.session.user,doneAt:Date.now()});toast(w.done?"Orden pendiente otra vez":"Orden hecha ✓")}catch(err){toast(errMsg(err))}return}
   if(a==="ping"){e.stopPropagation();if(isAdmin()&&!S.readonly)sendPing(el.dataset.kind,id);return}
   if(a==="opentask"){if(e.target.closest("[data-a=finishtask]"))return;const t=S.data.tasks.find(x=>x.id===id);return t&&sheetTaskInfo(t)}
   if(a==="finishtask"){const t=S.data.tasks.find(x=>x.id===id);if(t&&!S.readonly)sheetFinish(t);return}
@@ -801,7 +923,7 @@ document.addEventListener("click",async e=>{
  const set=(d,anim)=>{const k=d<=MAX?d:MAX+(d-MAX)*.7;const m=app.querySelector("main");const h=(app.querySelector("header")||{}).offsetHeight||0;const tr=anim?"transform .25s ease":"none";
    if(m){m.style.transition=tr;m.style.transform=k?`translateY(${k}px)`:""}
    ind.style.transition=anim?"transform .25s ease,opacity .25s":"none";ind.style.top=(h+6)+"px";ind.style.transform=`translateY(${Math.max(0,k/2-22)}px) rotate(${k*3}deg)`;ind.style.opacity=String(Math.min(1,k/TRIG))};
- document.addEventListener("touchstart",e=>{if(busy||sheetEl.innerHTML||!S.session||window.scrollY>0||e.touches.length>1||e.target.closest("[data-swipe],input,textarea,select"))return;y0=e.touches[0].clientY;dy=0},{passive:true});
+ document.addEventListener("touchstart",e=>{if(busy||sheetEl.innerHTML||!S.session||window.scrollY>0||e.touches.length>1||e.target.closest("[data-swipe],input,textarea,select,#fab"))return;y0=e.touches[0].clientY;dy=0},{passive:true});
  document.addEventListener("touchmove",e=>{if(y0===null)return;dy=(e.touches[0].clientY-y0)*.6;if(dy<=0||window.scrollY>0){if(dy<-5)y0=null;set(0);return}if(e.cancelable)e.preventDefault();set(dy)},{passive:false});
  document.addEventListener("touchend",async()=>{if(y0===null)return;y0=null;if(dy<TRIG){set(0,true);return}
    busy=true;set(TRIG,true);ind.classList.add("spin");
@@ -840,8 +962,11 @@ render();
   let unsubT=null;
   function subTasks(){
     if(unsubT){unsubT();unsubT=null}
-    if(!isStaff()||!auth.currentUser){S.data.tasks=[];return}
+    if(!isStaff()||!auth.currentUser){S.data.tasks=[];S.data.workorders=[];return}
     unsubT=db.collection("tasks").onSnapshot(snap=>{S.data.tasks=snap.docs.map(d=>({id:d.id,...d.data()}));if(sheetEl.innerHTML)return;sched()},err=>console.warn("tasks",err));
+    const minD=isoD(new Date(Date.now()-864e5));
+    const u2=db.collection("workorders").where("date",">=",minD).onSnapshot(snap=>{S.data.workorders=snap.docs.map(d=>({id:d.id,...d.data()}));if(sheetEl.innerHTML)return;sched()},err=>console.warn("workorders",err));
+    const u1=unsubT;unsubT=()=>{u1();u2();S.data.workorders=[]};
   }
   const pingStart=Date.now(),pingSeen=new Set();
   db.collection("pings").where("at",">",pingStart-5000).onSnapshot(snap=>{
@@ -876,6 +1001,7 @@ function notifyCheck(){
   const items=[...lowSupplies().map(s=>["s:"+s.id+":"+s.qty,"Reponer "+s.name,bname(s.bodega)+" · quedan "+fmt(s.qty)]),
     ...dueOrders().map(o=>["o:"+o.id+":"+o.due,"Pedido: "+o.title,fmtDate(o.due)]),
     ...myTasks().map(t=>["t:"+t.id+":"+t.assignee,"Nueva tarea: "+t.title,"Termínala con una foto en la app"]),
+    ...(isStaff()?activeWO().filter(w=>!w.done&&w.createdBy!==S.session.user).map(w=>["w:"+w.id,"Orden de trabajo: "+w.title,(w.date===todayISO()?"Hoy":fmtDate(w.date))+(w.time?" a las "+w.time:"")+(w.dest?" · "+w.dest:"")]):[]),
     ...(isAdmin()?S.data.tasks.filter(t=>t.status==="hecha"&&t.createdBy===S.session.user&&t.doneBy!==S.session.user&&Date.now()-(t.doneAt||0)<864e5).map(t=>["td:"+t.id,"Tarea terminada: "+t.title,uname(t.doneBy)+" la terminó"+(t.note?": "+t.note:".")+" Mira la foto en la app."]):[])];
   let changed=false;
   for(const [k,t,b] of items){if(seen.has(k))continue;seen.add(k);changed=true;
