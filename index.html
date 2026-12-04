@@ -610,6 +610,9 @@ function matchProduct(words){
   if(bs>=1)return {p:best};
   let ws=words.slice();while(ws.length&&FILL.has(ws[0]))ws.shift();while(ws.length&&FILL.has(ws[ws.length-1]))ws.pop();
   const nm=ws.join(" ");return {name:nm.charAt(0).toUpperCase()+nm.slice(1)}}
+/* Devuelve tildes y eñes a las palabras tal como se dijeron (la comparación interna las quita). */
+function withAccents(text,x){if(!x)return x;const orig={};for(const w of String(text).toLowerCase().split(/[^a-z0-9áéíóúüñ]+/))if(w)orig[nrm(w)]=w;
+  return String(x).split(" ").map(w=>{const o=orig[nrm(w)];if(!o)return w;return w[0]&&w[0]!==w[0].toLowerCase()?o.charAt(0).toUpperCase()+o.slice(1):o}).join(" ")}
 function parseDictation(text,fz){
   let t=nrm(text).replace(/(\d+)[.,](\d+)/g,"$1.$2").replace(/[,;:.!?¿¡]/g," , ");
   // congelador N
@@ -634,7 +637,7 @@ function parseDictation(text,fz){
     if(cur)cur.words.push(w)}
   const out=[];
   for(const it of items){if(!(it.qty>0))continue;const m=matchProduct(it.words);if(!m)continue;
-    out.push({qty:Math.round(it.qty),state:it.state||global||null,product:m.p?m.p.id:null,newName:m.p?null:m.name})}
+    out.push({qty:Math.round(it.qty),state:it.state||global||null,product:m.p?m.p.id:null,newName:m.p?null:withAccents(text,m.name)})}
   // unir líneas repetidas
   const merged=[];for(const x of out){const y=merged.find(z=>z.product&&z.product===x.product&&z.state===x.state);if(y)y.qty+=x.qty;else merged.push(x)}
   return {items:merged,freezer}}
@@ -825,9 +828,21 @@ function sheetVoiceAny(){
 /* ---------- órdenes de trabajo (del día; caducan al terminar su fecha) ---------- */
 const isoD=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
 const todayISO=()=>isoD(new Date());
+/* Deja solo lo que la persona necesita saber: quita saludos, muletillas y frases de relleno,
+   y pasa "que limpie / que lleven" a "limpiar / llevar". */
+const WO_CHAT=/\b(por favor|porfa|porfavor|gracias|muchas gracias|oye|oigan|bueno|eh|em|mira|miren|ok|okay|listo|ya|vale|chicos|chicas|muchachos|mijo|mija|senores|companeros|equipo|amigos|nada mas|eso es todo|eso seria todo|eso seria|ahi|no mas|nomas|de una|rapido|porfis|mismo)\b/g;
+const WO_LEAD=/^((necesito|quiero|quisiera|les pido|te pido|le pido|pidele|diles|dile|digale|avisale|avisales|recuerdale|recuerdales|acuerdate|acuerdense|recuerden|no se olviden|no te olvides|hay|tienen|tienes|tiene|tengo|tenemos|deben|debe|van a|vas a|va a|vamos a|podrian|podrias|puedes|pueden|me ayudas|me ayudan|ayudame|ayudenme|de|a|que|y|e|para|se|le|les|lo|favor|este|bueno|hoy|ahora|luego|despues)\b\s*)+/;
+const WO_VERB={limpie:"limpiar",limpien:"limpiar",lleve:"llevar",lleven:"llevar",saque:"sacar",saquen:"sacar",faene:"faenar",faenen:"faenar",prepare:"preparar",preparen:"preparar",ordene:"ordenar",ordenen:"ordenar",organice:"organizar",organicen:"organizar",revise:"revisar",revisen:"revisar",haga:"hacer",hagan:"hacer",corte:"cortar",corten:"cortar",empaque:"empacar",empaquen:"empacar",lave:"lavar",laven:"lavar",cargue:"cargar",carguen:"cargar",descargue:"descargar",descarguen:"descargar",recoja:"recoger",recojan:"recoger",traiga:"traer",traigan:"traer",compre:"comprar",compren:"comprar",vaya:"ir",vayan:"ir",entregue:"entregar",entreguen:"entregar",despache:"despachar",despachen:"despachar",descongele:"descongelar",descongelen:"descongelar",congele:"congelar",congelen:"congelar",ingrese:"ingresar",ingresen:"ingresar",pese:"pesar",pesen:"pesar",muela:"moler",muelan:"moler",pique:"picar",piquen:"picar",arregle:"arreglar",arreglen:"arreglar",desposte:"despostar",desposten:"despostar",madrugue:"madrugar",madruguen:"madrugar",
+  limpia:"limpiar",lleva:"llevar",saca:"sacar",faena:"faenar",prepara:"preparar",ordena:"ordenar",revisa:"revisar",haz:"hacer",corta:"cortar",empaca:"empacar",lava:"lavar",carga:"cargar",descarga:"descargar",recoge:"recoger",trae:"traer",compra:"comprar",entrega:"entregar",despacha:"despachar",descongela:"descongelar",
+  limpiar:"limpiar"};
+function woClean(t){t=" "+t+" ";t=t.replace(WO_CHAT," ").replace(/\s+/g," ").trim();
+  for(let k=0;k<3;k++)t=t.replace(WO_LEAD,"").trim();
+  t=t.replace(/^que /,"");const w=t.split(" ");if(w.length&&WO_VERB[w[0]])w[0]=WO_VERB[w[0]];
+  else{const i=w.findIndex(x=>WO_VERB[x]);if(i>0&&i<=3&&/^(que|y|a|se|le|les|lo|la|los|las|me|nos)$/.test(w[i-1])){w.splice(0,i);w[0]=WO_VERB[w[0]]}}
+  return w.join(" ").replace(/( (y|a|para|e|que|de|con))+$/,"").trim()}
 function parseWorkOrder(text){
   let t=nrm(text).replace(/[.,;:!?¿¡]/g," ").replace(/\s+/g," ").trim();
-  t=t.replace(/^(.*?\b)?(genera|crea|nueva|hacer|haz)?\s*(una )?orden(es)? de trabajo( para)?\s*/,"").replace(/^(.*?\b)?orden( para)?\s*/,"");
+  t=t.replace(/^(.*?\b)?(genera|crea|nueva|hacer|haz)?\s*(una )?orden(es)? de trabajo( para)?\s*/,"").replace(/^(.*?\b)?(orden|tarea)( para)?\s*/,"");
   const d=new Date();let date=isoD(d);
   if(/\bpasado manana\b/.test(t)){d.setDate(d.getDate()+2);date=isoD(d);t=t.replace(/\bpasado manana\b/," ")}
   else if(/\bmanana\b(?! (de|en) la manana)/.test(t.replace(/de la manana/g,""))&&/\bmanana\b/.test(t.replace(/(de|en|por) la manana/g,""))){d.setDate(d.getDate()+1);date=isoD(d);t=t.replace(/(^|\s)manana(?!\s*(de|en) la)/,"$1 ").replace(/^\s*manana\s/," ")}
@@ -842,8 +857,11 @@ function parseWorkOrder(text){
   let code="";const cm=t.match(/\bcodigo (?:numero )?([a-z0-9-]+(?: [0-9]+)*)/);if(cm){code=cm[1].toUpperCase().replace(/ /g,"");t=t.replace(cm[0]," ")}
   let assignees=/\b(a todos|para todos|todo el equipo|a todo el equipo)\b/.test(t)?[]:findUsers(t);t=t.replace(/\b(a todos|para todos|a todo el equipo|todo el equipo)\b/," ");
   if(assignees.length){t=stripUsers(t).replace(/ y (?=y |$)/g," ");t=t.replace(/\b(enviale|envia|enviar|mandale|manda|mandar|le envio|le mando|se la mando|se la envio)\b( a)?/g," ").replace(/\b(a|para) (y |, )*(?=(a|para)?\s*$)/," ")}
-  let dest="";const dm=t.match(/\b(?:para (?:llevar|entregar|enviar) (?:a|al|en)|para llevarlo (?:a|al)|(?:llevar|llevalos|llevalo|llevala|llevalas|llevarlos|llevarlo) (?:a|al)|entregar (?:a|al|en)|destino) (.+)$/);if(dm){dest=dm[1].replace(/( (y|a|para|e))+$/,"").trim();t=t.replace(dm[0]," ")}
+  let dest="";const dm=t.match(/\b(?:para (?:llevar|entregar|enviar) (?:a|al|en)|para llevarlo (?:a|al)|(?:llevar|llevalos|llevalo|llevala|llevalas|llevarlos|llevarlo|lleve|lleven|llevenlo|llevenlos) (?:a|al)|entregar (?:a|al|en)|destino) (.+)$/);if(dm){dest=dm[1].replace(/( (y|a|para|e))+$/,"").trim();t=t.replace(dm[0]," ")}
   t=t.replace(/\b(se madruga y|se madruga|madrugar y)\b/," ").replace(/\s+/g," ").trim().replace(/( (y|a|para|e))+$/,"").replace(/^((y|que|se|para|a|e|dile|digale|avisale|encargale|mandale|enviale|tienen que|tiene que|deben|debe|hay que|por favor|porfa) )+/,"").trim();
+  t=woClean(t);dest=woClean(dest);
+  /* devolver tildes y eñes a las palabras tal como se dijeron */
+  t=withAccents(text,t);dest=withAccents(text,dest);
   const title=t?t.charAt(0).toUpperCase()+t.slice(1):"";
   return {title,date,time,code,dest,assignees}}
 window.__parseWorkOrder=parseWorkOrder;
