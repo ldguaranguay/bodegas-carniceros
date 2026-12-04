@@ -149,6 +149,7 @@ html,body{overscroll-behavior-y:contain}
 .fab{position:fixed;right:max(16px,calc(50% - 320px + 16px));bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:7;width:62px;height:62px;border-radius:50%;background:var(--red);color:#fff;display:grid;place-items:center;box-shadow:0 8px 24px color-mix(in srgb,var(--red) 45%,transparent);touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;transition:transform .15s}
 .fab svg{width:28px;height:28px}.fab.on{transform:scale(1.18);animation:pulse 1.2s ease-out infinite}
 @keyframes pulse{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--red) 55%,transparent)}100%{box-shadow:0 0 0 26px transparent}}
+.btn.listening{background:var(--ink);color:#fff;animation:mpulse 1.2s ease-in-out infinite}@keyframes mpulse{50%{box-shadow:0 0 0 8px rgba(206,12,0,.18)}}
 .vov{touch-action:none;position:fixed;inset:0;z-index:25;background:rgba(0,0,0,.35);display:flex;align-items:flex-end;justify-content:center;padding:0 16px calc(170px + env(safe-area-inset-bottom,0px));pointer-events:none;animation:fade .15s}
 @keyframes fade{from{opacity:0}}
 .vbox{background:var(--card);border-radius:20px;padding:18px 20px;max-width:420px;width:100%;display:grid;gap:6px;text-align:center;box-shadow:0 10px 40px rgba(0,0,0,.25)}
@@ -406,7 +407,7 @@ function viewFreezer(){
   <div class="card list">${S.data.products.map(p=>`<div><i class="dot" style="background:${esc(prodColor(p))}"></i><div class="grow">${esc(p.name)}${stateLine(dd[p.id])}</div><span class="num">${U(Math.max(0,s[p.id]||0))}</span></div>`).join("")}</div>
   <h2>Historial <small>${moves.length?"últimos "+moves.length:""}</small></h2>
   <div class="card list">${moves.map(moveRow).join("")||'<div class="empty">Sin movimientos todavía.</div>'}</div>
-  ${canEdit()?`<p style="text-align:center;margin-top:24px"><button class="link" data-a="editfz">Renombrar</button> &nbsp; · &nbsp; <button class="link" style="color:var(--red)" data-a="delfz">Eliminar congelador</button></p>`:""}`;
+  ${canEdit()?`<p style="text-align:center;margin-top:24px"><button class="link" data-a="editfz">Renombrar</button>${isAdmin()&&S.data.freezers.filter(x=>x.bodega===f.bodega).length>1?` &nbsp; · &nbsp; <button class="link" data-a="mergefz">Unir con otro congelador</button>`:""} &nbsp; · &nbsp; <button class="link" style="color:var(--red)" data-a="delfz">Eliminar congelador</button></p>`:""}`;
 }
 function viewSupplies(){
   const list=S.data.supplies.filter(s=>s.bodega===S.bodega).sort((a,b)=>(a.order||0)-(b.order||0)||a.name.localeCompare(b.name));
@@ -652,30 +653,56 @@ function parseDictation(text,fz){
   const merged=[];for(const x of out){const y=merged.find(z=>z.product&&z.product===x.product&&z.state===x.state);if(y)y.qty+=x.qty;else merged.push(x)}
   return {items:merged,freezer}}
 window.__parseDictation=parseDictation;
+/* ---------- Dictado de un toque: escribe lo que oye dentro de un cuadro de texto ----------
+   Un solo reconocedor para toda la app, reutilizado (crear uno nuevo cada vez dejaba sordo al segundo dictado en Android).
+   En Android escucha por tramos y se vuelve a encender solo hasta que tocas "Detener". */
+const Dict=(()=>{let R=null,on=false,active=false,base="",ta=null,cb=null,queued=false,guard=null,errMsg="";
+  const AND=/android/i.test(navigator.userAgent);
+  const SRc=()=>window.SpeechRecognition||window.webkitSpeechRecognition;
+  const st=(x,m)=>{if(cb)try{cb(x,m)}catch(_){}};
+  const getR=()=>{if(R)return R;const C=SRc();R=new C();R.interimResults=true;R.maxAlternatives=1;
+    R.onstart=()=>{active=true;st("on")};
+    R.onresult=e=>{if(!on||!ta)return;let fin="",tmp="";for(let i=0;i<e.results.length;i++){const r=e.results[i];if(r.isFinal)fin+=r[0].transcript+" ";else tmp+=r[0].transcript+" "}
+      ta.value=(base+" "+fin+tmp).replace(/\s+/g," ").trim();ta.dispatchEvent(new Event("input"))};
+    R.onerror=e=>{if(e.error==="not-allowed"||e.error==="service-not-allowed"){on=false;st("off","Permite el micrófono para dictar (o usa el 🎤 del teclado).")}
+      else if(e.error==="language-not-supported"&&typeof VLANGS!=="undefined"&&vli<VLANGS.length-1){vli++;store.set("cx_vlang",vli)}
+      else if(e.error==="audio-capture")st("on","El micrófono está ocupado por otra app (llamada, WhatsApp…).");
+      else if(e.error==="network")st("on","El dictado necesita internet. Revisa los datos o el Wi-Fi.")};
+    R.onend=()=>{active=false;if(ta)base=ta.value;
+      if(queued){queued=false;begin();return}
+      if(on&&ta&&document.body.contains(ta)){setTimeout(()=>{if(on&&!active)begin()},60)}else{on=false;st("off")}};
+    return R};
+  const begin=()=>{let r;try{r=getR()}catch(_){on=false;st("off","Este teléfono no permite dictar aquí. Usa el 🎤 del teclado.");return}
+    if(active){queued=true;try{r.stop()}catch(_){}return}
+    r.lang=(typeof VLANGS!=="undefined"&&VLANGS[vli])||"es-EC";r.continuous=!AND;
+    try{r.start()}catch(_){queued=true;try{r.stop()}catch(_){}setTimeout(()=>{if(queued&&!active){queued=false;try{r.abort()}catch(_){}R=null;begin()}},1200)}};
+  return {ok:()=>!!SRc(),get on(){return on},
+    start(t,c){if(on)this.stop();ta=t;cb=c;base=t.value.trim();on=true;st("wait");begin();
+      clearInterval(guard);guard=setInterval(()=>{if(!ta||!document.body.contains(ta)){this.stop();clearInterval(guard)}},500)},
+    stop(){const was=on;on=false;queued=false;clearInterval(guard);if(R&&active)try{R.stop()}catch(_){}if(was)st("off")}}})();
+/* Botón de micrófono para cualquier cuadro: tocar = empezar, tocar otra vez = detener. */
+function bindMic(btn,ta,note){const L={wait:"⏳ Preparando micrófono…",on:"⏹ Detener",off:"🎤 Hablar"};
+  const set=(x,m)=>{btn.textContent=L[x]||L.off;btn.classList.toggle("red",x==="off");btn.classList.toggle("listening",x!=="off");if(note)note.textContent=m||(x==="on"?"Te escucho… habla con normalidad.":x==="wait"?"":"");if(x==="on"&&navigator.vibrate&&!btn._vib){btn._vib=1;navigator.vibrate(30)}if(x==="off")btn._vib=0};
+  btn.onclick=()=>{if(Dict.on)Dict.stop();else Dict.start(ta,set)};set("off");return set}
 function sheetVoice(f,type){type=type||"in";const OUT=type==="out";
-  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let rec=null,on=false;
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
   openSheet(`<h3>${OUT?"Sacar":"Ingresar"} por voz</h3><p class="muted" style="margin:0">${esc(f.name)} · ${esc(bname(f.bodega))}. ${OUT?`Di qué sacas, por ejemplo: <i>"saco 5 chuleteros congelados y 3 nucas frescas"</i>.`:`Di qué ingresas, por ejemplo: <i>"10 chuleteros frescos, 5 nucas congeladas y 8 costillas frescas"</i>.`}</p>
   ${SR?`<button type="button" class="btn red" id="mic">🎤 Empezar a hablar</button>`:""}
   <label>${SR?"Lo que dijiste (puedes corregirlo)":"Dicta con el micrófono del teclado o escribe"}<textarea id="vt" rows="4" placeholder="${OUT?"5 chuleteros congelados y 3 nucas frescas":"10 chuleteros frescos y 5 nucas congeladas"}"></textarea></label>
   ${SR?"":`<p class="muted" style="margin:-6px 0 0">En este teléfono la app no puede escuchar directamente: toca el cuadro y usa el 🎤 de tu teclado.</p>`}`,
-  async fm=>{if(rec&&on)rec.stop();const txt=fm.querySelector("#vt").value.trim();if(!txt)throw new Error(OUT?"Dicta o escribe lo que vas a sacar.":"Dicta o escribe lo que vas a ingresar.");
+  async fm=>{Dict.stop();const txt=fm.querySelector("#vt").value.trim();if(!txt)throw new Error(OUT?"Dicta o escribe lo que vas a sacar.":"Dicta o escribe lo que vas a ingresar.");
     const r=parseDictation(txt,f);if(!r.items.length)throw new Error("No entendí cantidades y productos. Ejemplo: 10 chuleteros frescos.");
     setTimeout(()=>(OUT?sheetVoiceOut:sheetVoiceConfirm)(r.freezer,r.items,txt),60)},
   fm=>{fm.querySelector("[type=submit]").textContent="Revisar";const ta=fm.querySelector("#vt");if(!SR){setTimeout(()=>ta.focus(),80);return}
-    const mic=fm.querySelector("#mic");let base="";
-    mic.onclick=()=>{if(on){rec.stop();return}
-      try{if(rec){try{rec.onend=rec.onerror=rec.onresult=null;rec.abort()}catch(_){}}rec=new SR();rec.lang=(typeof VLANGS!=="undefined"&&VLANGS[vli])||"es-EC";rec.interimResults=true;rec.continuous=true;base=ta.value?ta.value.trim()+" ":"";
-        rec.onresult=e=>{let fin="",tmp="";for(let i=0;i<e.results.length;i++){const r=e.results[i];if(r.isFinal)fin+=r[0].transcript+" ";else tmp+=r[0].transcript}ta.value=(base+fin+tmp).replace(/\s+/g," ").trim()};
-        rec.onend=()=>{on=false;mic.textContent="🎤 Seguir hablando";mic.classList.add("red")};
-        rec.onerror=e=>{on=false;mic.textContent="🎤 Intentar de nuevo";document.getElementById("se").textContent=e.error==="not-allowed"?"Permite el micrófono para dictar, o usa el 🎤 del teclado.":"No se pudo escuchar. Usa el 🎤 del teclado o escribe."};
-        rec.start();on=true;mic.textContent="⏹ Terminar de hablar";mic.classList.remove("red")}
-      catch(e){document.getElementById("se").textContent="No se pudo usar el micrófono. Usa el 🎤 del teclado o escribe."}}});
+    bindMic(fm.querySelector("#mic"),ta,document.getElementById("se"));fm.querySelector("#mic").click()});
 }
 /* Lo que se dicta con "agregar más" se suma a la lista que ya está en pantalla. */
 function mergeItems(items,add){for(const it of add){const ex=items.find(x=>(x.product?x.product===it.product:!it.product&&nrm(x.newName||"")===nrm(it.newName||""))&&(x.state||"")===(it.state||""));if(ex)ex.qty+=it.qty;else items.push(it)}}
-const VHOLD=`<button type="button" class="btn ghost vhold" data-vhold="1" style="touch-action:none;user-select:none;-webkit-user-select:none">🎤 Mantén presionado para agregar más</button>`;
-function bindVHold(fm,items,draw,getF){const vh=fm.querySelector("[data-vhold]");if(!vh)return;
-  vh._onVoice=t=>{const r=parseDictation(t,getF());if(!r.items.length){toast("No entendí productos con cantidad. Ej.: 5 nucas congeladas");return}
+const VHOLD=`<div class="card" style="padding:12px;display:grid;gap:8px"><b style="font-size:15px">¿Algo más?</b><textarea id="va" rows="2" placeholder="Ej.: y 5 nucas congeladas"></textarea><span class="muted" id="vanote" style="font-size:13px"></span><div class="row"><button type="button" class="btn ghost" data-vmic="1">🎤 Hablar</button><button type="button" class="btn ghost" data-vadd="1">＋ Agregar a la lista</button></div></div>`;
+function bindVHold(fm,items,draw,getF){const mic=fm.querySelector("[data-vmic]"),add=fm.querySelector("[data-vadd]"),va=fm.querySelector("#va");if(!mic)return;
+  if(Dict.ok())bindMic(mic,va,fm.querySelector("#vanote"));else mic.remove();
+  add.onclick=()=>{Dict.stop();setTimeout(()=>{const t=va.value.trim();if(!t){toast("Dicta o escribe qué más agregar");return}onAdd(t);va.value=""},Dict.on?500:250)};
+  const onAdd=t=>{const r=parseDictation(t,getF());if(!r.items.length){toast("No entendí productos con cantidad. Ej.: 5 nucas congeladas");return}
     mergeItems(items,r.items);draw(fm);const q=fm.querySelector("p.muted");if(q)q.textContent=q.textContent.replace(/”$/,"")+" + "+t+"”";toast("Agregado a la lista")}}
 function sheetVoiceConfirm(f,items,txt){
   const fzs=S.data.freezers.slice().sort((a,b)=>a.bodega.localeCompare(b.bodega)||(a.createdAt||0)-(b.createdAt||0));
@@ -799,7 +826,17 @@ function sheetVoiceUnclear(txt,noItems){
   fm=>{fm.querySelector("[type=submit]").textContent="Continuar";
     fm.querySelector("#vk").onclick=e=>{const b=e.target.closest("button");if(!b)return;fm.dataset.k=b.dataset.k;fm.querySelectorAll("#vk button").forEach(x=>x.setAttribute("aria-pressed",x===b))}})}
 window.__handleVoiceText=handleVoiceText;
-function fabHtml(){if(!isStaff()||S.readonly||S.tab!=="inicio")return"";return `<button class="fab" id="fab" aria-label="Mantén presionado para hablar">${IC.mic}</button>`}
+/* Un toque en el micrófono: abre el cuadro de dictado y empieza a escuchar. */
+function sheetDictate(){const A=isAdmin();
+  openSheet(`<h3>Dictar</h3><p class="muted" style="margin:0">Di lo que quieres hacer, por ejemplo: <i>“ingreso 10 chuleteros frescos y 5 nucas congeladas”</i>, <i>“saco 3 nucas”</i>${A?`, <i>“orden de trabajo mañana a las 4 faenar 3 cerdos para Geovanny”</i>`:""} o <i>“pedido de 200 nucas para el viernes”</i>.</p>
+  <button type="button" class="btn red" id="dmic">🎤 Hablar</button><span class="muted" id="dnote" style="font-size:13px;min-height:18px"></span>
+  <label>Lo que dijiste (puedes corregirlo o seguir dictando)<textarea id="vt" rows="4" placeholder="Habla o escribe aquí"></textarea></label>`,
+  async fm=>{Dict.stop();await new Promise(r=>setTimeout(r,350));const t=fm.querySelector("#vt").value.trim();if(!t)throw new Error("Dicta o escribe qué quieres hacer.");setTimeout(()=>handleVoiceText(t),60)},
+  fm=>{fm.querySelector("[type=submit]").textContent="Continuar";const ta=fm.querySelector("#vt");
+    if(!Dict.ok()){fm.querySelector("#dmic").remove();fm.querySelector("#dnote").textContent="Toca el cuadro y usa el 🎤 de tu teclado.";setTimeout(()=>ta.focus(),80);return}
+    bindMic(fm.querySelector("#dmic"),ta,fm.querySelector("#dnote"));fm.querySelector("#dmic").click()})}
+document.addEventListener("click",e=>{if(e.target.closest&&e.target.closest("#fab")){e.preventDefault();if(!S.readonly)sheetDictate()}});
+function fabHtml(){if(!isStaff()||S.readonly||S.tab!=="inicio")return"";return `<button class="fab" id="fab" aria-label="Toca para dictar">${IC.mic}</button>`}
 /* Dictado siempre en español (si el teléfono no tiene español de Ecuador, usa otro español). */
 const VLANGS=["es-EC","es-US","es-MX","es-ES"];let vli=Math.min(+store.get("cx_vlang")||0,VLANGS.length-1);
 {let holding=false,txt="",ov=null,t0=0,done=true,prev="",ready=false,endT=null,sid=0,heard=false,wd=null,restarts=0,tgt=null;
@@ -855,10 +892,10 @@ const VLANGS=["es-EC","es-US","es-MX","es-ES"];let vli=Math.min(+store.get("cx_v
    clearTimeout(wd);if(!R||!active){endT=setTimeout(finish,400);return}
    try{R.stop()}catch(_){}endT=setTimeout(finish,2500)};
  // Solo se termina al levantar el dedo; mover el dedo por la pantalla no corta el dictado.
- document.addEventListener("pointerdown",start);
+ // (antes: mantener presionado; ahora el micrófono funciona con un toque)
  document.addEventListener("pointerup",stop);
  document.addEventListener("touchend",e=>{if(holding&&!e.touches.length)stop()});
- document.addEventListener("touchstart",e=>{if(e.target.closest&&e.target.closest("#fab,[data-vhold]"))e.preventDefault()},{passive:false});
+
  document.addEventListener("touchmove",e=>{if(holding)e.preventDefault()},{passive:false});
  document.addEventListener("touchcancel",e=>{if(holding&&!e.touches.length)stop()});
  document.addEventListener("visibilitychange",()=>{if(document.hidden)stop()});
@@ -1022,6 +1059,16 @@ function sheetDelFreezer(f){
   openSheet(`<h3>¿Eliminar ${esc(f.name)}?</h3><p class="muted" style="margin:0">Se quitará el congelador y su historial dejará de mostrarse. Escribe ELIMINAR para confirmar.</p><input id="dc" autocomplete="off">`,
   async fm=>{need();if(fm.querySelector("#dc").value.trim().toUpperCase()!=="ELIMINAR")throw new Error("Escribe ELIMINAR para confirmar.");await db.doc("freezers/"+f.id).delete();S.freezer=null;toast("Congelador eliminado")});
 }
+/* Unir: todo el contenido y el historial de este congelador pasan a otro de la misma bodega, y este se quita. */
+function sheetMergeFreezer(f){const others=S.data.freezers.filter(x=>x.bodega===f.bodega&&x.id!==f.id).sort((a,b)=>(a.createdAt||0)-(b.createdAt||0));
+  const n=S.data.moves.filter(m=>m.freezer===f.id).length;
+  openSheet(`<h3>Unir ${esc(f.name)} con otro congelador</h3><p class="muted" style="margin:0">Todo lo que hay en ${esc(f.name)} y su historial (${n} movimiento${n===1?"":"s"}) pasan al congelador que elijas. Luego ${esc(f.name)} desaparece. No se pierde ningún dato.</p>
+  <label>Pasar todo a<select id="mt">${others.map(x=>`<option value="${esc(x.id)}">${esc(x.name)}${x.note?" · "+esc(x.note):""}</option>`).join("")}</select></label>`,
+  async fm=>{need();if(!isAdmin())throw new Error("Solo un administrador puede unir congeladores.");const to=S.data.freezers.find(x=>x.id===fm.querySelector("#mt").value);if(!to)throw new Error("Elige el congelador.");
+    const ms=S.data.moves.filter(m=>m.freezer===f.id);
+    for(let i=0;i<ms.length;i+=400){const b=db.batch();ms.slice(i,i+400).forEach(m=>b.update(db.doc("moves/"+m.id),{freezer:to.id,bodega:to.bodega,fromFreezer:f.id}));await b.commit()}
+    await db.doc("freezers/"+f.id).delete();S.freezer=to.id;toast(`Listo: todo quedó en ${to.name}`)},
+  fm=>{fm.querySelector("[type=submit]").textContent="Unir congeladores"})}
 function sheetSupply(){
   openSheet(`<h3>Nuevo insumo en ${esc(bname(S.bodega))}</h3><label>Nombre<input id="sn" required maxlength="50" placeholder="Ej. Guantes, Jabón"></label>
   <div class="row"><label>Cantidad<input id="sqn" type="number" inputmode="numeric" min="0" step="1" required></label><label>Unidad<input id="su" maxlength="20" value="unidades"></label></div>`,
@@ -1082,6 +1129,7 @@ document.addEventListener("click",async e=>{
   if(a==="newfz")return sheetFreezer();
   if(a==="editfz")return sheetFreezer(fz);
   if(a==="delfz")return sheetDelFreezer(fz);
+  if(a==="mergefz")return sheetMergeFreezer(fz);
   if(a==="move")return sheetMove(el.dataset.t);
   if(a==="newsup")return sheetSupply();
   if(a==="editsup")return sheetEditSupplies();
