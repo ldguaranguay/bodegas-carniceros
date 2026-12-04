@@ -55,7 +55,7 @@ header{position:sticky;top:0;z-index:5;background:var(--bar);backdrop-filter:sat
 .orow.soon .otag{background:color-mix(in srgb,var(--amber) 25%,transparent);color:var(--amber)}
 .orow.late .otag{background:color-mix(in srgb,var(--red) 18%,transparent);color:var(--red)}
 .omore{width:100%;justify-content:center;color:var(--ice);font-weight:600;font-size:15px}
-.odone{margin-top:10px}.odone summary{cursor:pointer;padding:6px 2px}
+.odone{margin-top:10px}.hday{font-size:15px;margin:12px 2px 8px}.hday small{color:var(--muted);font-weight:600}.hdet summary b{color:var(--ink)}.odone summary{cursor:pointer;padding:6px 2px}
 .chip.st-fz{background:color-mix(in srgb,var(--ice) 15%,transparent);color:var(--ice)}
 .chip.st-fr{background:color-mix(in srgb,var(--ok) 15%,transparent);color:var(--ok)}
 .chip.st-se{background:color-mix(in srgb,#2bb3c0 18%,transparent);color:light-dark(#11808b,#5fd3dd)}
@@ -453,7 +453,11 @@ function viewTasks(){
   const mineA=isAdmin()?myTasks():[];
   const pend=(isAdmin()?all.filter(t=>t.status==="pendiente"&&t.assignee!==S.session.user):myTasks()).sort((a,b)=>String(a.due||"9").localeCompare(String(b.due||"9"))||(a.createdAt||0)-(b.createdAt||0));
   const hist=all.filter(t=>t.status!=="pendiente"&&(isAdmin()||t.assignee===S.session.user)).sort((a,b)=>(b.doneAt||b.deletedAt||0)-(a.doneAt||a.deletedAt||0));
-  const showH=S.histAll?hist:hist.slice(0,15);
+  const hAt=t=>t.doneAt||t.deletedAt||0;const wk=Date.now()-7*864e5;const hist7=hist.filter(t=>hAt(t)>=wk);
+  const dkey=ms=>isoD(new Date(ms));const groups=[];for(const t of hist7){const k=dkey(hAt(t));let g=groups.find(x=>x.k===k);if(!g)groups.push(g={k,items:[]});g.items.push(t)}
+  const dname=k=>{if(k===todayISO())return"Hoy";const y=new Date();y.setDate(y.getDate()-1);if(k===isoD(y))return"Ayer";const d=new Date(k+"T00:00:00");const s=d.toLocaleDateString("es-EC",{weekday:"long",day:"numeric",month:"long"});return s.charAt(0).toUpperCase()+s.slice(1)};
+  const histHtml=groups.map(g=>g.k===todayISO()?`<h3 class="hday">Hoy <small>${g.items.length}</small></h3><div class="card list olist">${g.items.map(taskRow).join("")}</div>`:
+    `<details class="odone hdet"><summary class="muted"><b>${esc(dname(g.k))}</b> · ${g.items.length} actividad${g.items.length===1?"":"es"}</summary><div class="card list olist" style="margin-top:8px">${g.items.map(taskRow).join("")}</div></details>`).join("");
   setTimeout(loadThumbs,0);
   return `<h1>Tareas</h1><p class="lead">${isAdmin()?"Asigna tareas a cada bodeguero. Se terminan solo con una foto del trabajo hecho.":"Tus tareas asignadas. Para terminar una, toma una foto del trabajo hecho."}</p>
   ${isAdmin()?`<p style="margin-top:16px"><button class="btn" data-a="newtask">＋ Asignar tarea</button></p>`:""}
@@ -461,9 +465,15 @@ function viewTasks(){
   ${mineA.length?`<h2>Mis tareas <small>${mineA.length}</small></h2><div class="card list olist">${mineA.map(taskRow).join("")}</div>`:""}
   <h2>${isAdmin()?"Pendientes del equipo":"Mis tareas"} <small>${pend.length||""}</small></h2>
   <div class="card list olist">${pend.map(taskRow).join("")||`<div class="empty">${isAdmin()?"No hay tareas pendientes.":"No tienes tareas pendientes."}</div>`}</div>
-  <h2>Registro de actividades <small>${hist.length||""}</small></h2>
-  <div class="card list olist">${showH.map(taskRow).join("")||'<div class="empty">Aún no hay actividades terminadas.</div>'}
-  ${hist.length>15?`<button class="omore" data-a="histall">${S.histAll?"Ver menos ⌃":`Ver todo el registro (${hist.length}) ⌄`}</button>`:""}</div>`}
+  <h2>Registro de actividades <small>${hist7.length||""}</small></h2>
+  ${histHtml||'<div class="card"><div class="empty">No hay actividades terminadas en los últimos 7 días.</div></div>'}
+  <p class="muted" style="font-size:13px;margin:10px 2px">Aquí se ven los últimos 7 días. Lo anterior queda guardado${isAdmin()?"; descárgalo cuando quieras.":"."}</p>
+  ${isAdmin()&&hist.length?`<button class="btn ghost" data-a="histcsv">⬇ Descargar registro completo (${hist.length})</button>`:""}`}
+/* Registro completo de tareas en un archivo que abre Excel (incluye lo de más de 7 días). */
+function downloadTaskCSV(){const q=v=>'"'+String(v==null?"":v).replace(/"/g,'""')+'"';const f=ms=>ms?new Date(ms).toLocaleString("es-EC"):"";
+  const rows=[["Tarea","Detalle","Asignada a","Asignó","Asignada el","Para el","Estado","Terminada/eliminada el","Por","Observación","Con foto"]];
+  for(const t of S.data.tasks.slice().sort((a,b)=>(b.createdAt||0)-(a.createdAt||0)))rows.push([t.title,t.detail||"",uname(t.assignee),uname(t.createdBy||""),f(t.createdAt),t.due||"",t.status,f(t.doneAt||t.deletedAt),uname(t.doneBy||t.deletedBy||""),t.note||"",t.hasPhoto?"Sí":"No"]);
+  const csv="\ufeff"+rows.map(r=>r.map(q).join(";")).join("\r\n");const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));a.download="registro-tareas-"+todayISO()+".csv";document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500);toast("Registro descargado")}
 const photoCache={};
 async function getPhoto(id){if(photoCache[id])return photoCache[id];const d=await db.doc("taskPhotos/"+id).get();const v=d.exists?d.data().img:"";if(v)photoCache[id]=v;return v}
 function loadThumbs(){document.querySelectorAll("img[data-thumb]").forEach(async im=>{if(im.src)return;try{const v=await getPhoto(im.dataset.thumb);if(v)im.src=v}catch(e){}})}
@@ -722,6 +732,7 @@ const OUTW=/\b(saco|sacar|sacamos|sacan|saque|sacando|sacaron|saca|salida|salen|
 const INW=/\b(ingreso|ingresa|ingresar|ingresamos|ingrese|ingresando|entrada|entra|entran|entraron|llego|llegaron|recibi|recibimos|recibo|meto|meti|metimos|metemos|mete|meter|pongo|puse|pusimos|pon|poner|guardo|guarde|guardamos|guarda|guardar|agrego|agregue|agrega|agregar|anade|suma|sumar|sube|subir|registra|registrar|anota|anotar)\b/g;
 const ORDW=/\borden(es)? de trabajo\b|\borden\b/;
 const TASKW=/\b(nueva |crea |asigna |asignar )?tarea\b/;
+const PEDW=/\b(pedido|pedidos|hacer un pedido|haz un pedido|generar pedido|genera un pedido|encargar|encarga|encargo|hay que pedir|pedir|pidan|pide)\b/;
 const JOBW=/\b(faenar|faena|despostar|desposte|limpiar|limpien|lavar|ordenar|organizar|preparar|cortar|empacar|empaquetar|arreglar|revisar|descongelar|pelar|moler|picar|cargar|descargar|madrugar|madruga|recoger|traer|comprar)\b/;
 const SENDW=/\b(enviale|envia|mandale|manda|dile|digale|avisale|encargale|que (haga|hagan|lleve|lleven|saque|saquen|vaya|vayan|limpie|limpien|prepare|preparen)|tiene que|tienen que|debe|deben)\b/;
 const cnt=(re,t)=>(t.match(re)||[]).length;
@@ -731,13 +742,16 @@ function voiceScore(text){const t=nrm(text).replace(/[.,;:!?¿¡]/g," ").replace
     +(/\b(manana|pasado manana|lunes|martes|miercoles|jueves|viernes|sabado|domingo)\b/.test(t.replace(/(de|en|por) la manana/g,""))?2:0)
     +(/\b(para (llevar|entregar|enviar)|llevar(lo|los|la|las)? (a|al)|llevalos|llevalo|entregar|destino)\b/.test(t)?2:0)
     +(/\bcodigo\b/.test(t)?2:0)+(JOBW.test(t)?1:0)+(SENDW.test(t)?2:0)+(/\b(a todos|todo el equipo)\b/.test(t)?3:0);
-  const task=(TASKW.test(t)?6:0)+(/\b(encargo|encarga|pendiente|recuerdale|recordar)\b/.test(t)?2:0);
-  return {t,ord,task,out:cnt(OUTW,t),inn:cnt(INW,t)}}
+  const task=(TASKW.test(t)?6:0)+(/\b(pendiente|recuerdale|recordar)\b/.test(t)?2:0);
+  const ped=/\bpedidos?\b/.test(t)?6:PEDW.test(t)?4:0;
+  return {t,ord,task,ped,out:cnt(OUTW,t),inn:cnt(INW,t)}}
 /* Decide qué quiso decir: ingreso, salida, orden de trabajo o tarea (las dos últimas solo administradores).
    Pesa las señales en lugar de buscar una sola palabra, para entender frases dichas a la manera de cada uno. */
 function voiceIntent(text,known){const v=voiceScore(text);known=known||0;
   const stock=known*2+(v.out+v.inn)*2;
   if(isAdmin()){
+    if(v.ped>=6&&!ORDW.test(v.t)&&!TASKW.test(v.t))return "pedido";
+    if(v.ped>=4&&!known&&!ORDW.test(v.t)&&!TASKW.test(v.t)&&v.out+v.inn===0)return "pedido";
     if(v.task>=6&&v.task>=v.ord-3)return "task";
     if(v.ord>=6||(v.ord>=4&&v.ord>stock))return v.task>v.ord?"task":"order";
     if(v.task>=2&&!known)return "task"}
@@ -756,7 +770,11 @@ function handleVoiceText(txt,force){
   const base=S.data.freezers.find(x=>x.bodega===S.bodega)||S.data.freezers[0];
   const r=base?parseDictation(txt,base):{items:[],freezer:null};const known=r.items.filter(x=>x.product).length;
   let kind=force||voiceIntent(txt,known);
-  if(!isAdmin()&&(kind==="order"||kind==="task"))kind="none";
+  if(!isAdmin()&&(kind==="order"||kind==="task"||kind==="pedido"))kind="none";
+  if(!isAdmin()&&/\bpedidos?\b/.test(nrm(txt))&&!voiceScore(txt).out&&!voiceScore(txt).inn)kind="none";
+  if(kind==="pedido"){const w=parseWorkOrder(txt.replace(/\b(genera|generar|crea|crear|haz|hacer|nuevo|nueva|registra|registrar|anota|anotar|agrega|agregar)?\s*(un |una )?(pedido|pedidos|encargo)( de| para)?\b/i," orden ").replace(/\b(hay que pedir|pidan|pide|pedir|encargar|encarga)\b/i," orden "));
+    let title=w.title;if(title&&!/^pedido/i.test(title))title="Pedido de "+title.charAt(0).toLowerCase()+title.slice(1);
+    return sheetOrder(null,{title,due:w.dated?w.date:"",dest:w.dest,note:[w.time?"A las "+w.time:"",w.code?"Código "+w.code:"",w.assignees.length?"Para "+w.assignees.map(uname).join(", "):""].filter(Boolean).join(" · "),said:txt})}
   if(kind==="order")return sheetWorkOrder(parseWorkOrder(txt),txt);
   if(kind==="task"){const w=parseWorkOrder(txt.replace(/\b(nueva |crea |asigna |asignar )?tarea\b/i,"orden"));return sheetTask(null,{title:w.title,assignee:w.assignees[0]||"",due:w.date===todayISO()?"":w.date,detail:[w.time?"A las "+w.time:"",w.code?"Código "+w.code:"",w.dest?"Destino: "+w.dest:""].filter(Boolean).join(" · ")})}
   if(kind==="none"||!r.items.length)return sheetVoiceUnclear(txt,!r.items.length&&kind!=="none");
@@ -800,7 +818,9 @@ const VLANGS=["es-EC","es-US","es-MX","es-ES"];let vli=Math.min(+store.get("cx_v
  const start=e=>{const b=e.target.closest("#fab");if(!b||holding)return;e.preventDefault();
    if(!SR()){hide();return sheetVoiceAny()}
    holding=true;done=false;ready=false;txt="";prev="";t0=Date.now();b.classList.add("on");show();try{b.setPointerCapture(e.pointerId)}catch(_){}
-   if(!listen()){holding=false;done=true;hide();sheetVoiceAny()}};
+   micHint();if(!listen()){holding=false;done=true;hide();sheetVoiceAny()}};
+ /* Si el teléfono todavía va a preguntar por el micrófono, recordar cómo dejarlo permitido para siempre. */
+ const micHint=async()=>{try{const p=navigator.permissions&&await navigator.permissions.query({name:"microphone"});if(p&&p.state==="prompt")setMsg(null,"Cuando el teléfono pregunte, elige «Permitir en cada visita» (o «Mientras se usa la app») para que no vuelva a preguntar.")}catch(_){}};
  const finish=()=>{if(done)return;done=true;clearTimeout(endT);hide();
    if(!txt){if(Date.now()-t0<900)toast("Mantén presionado el botón mientras hablas");else toast("No alcancé a escucharte. Espera la vibración y habla cerca del teléfono.");return}
    handleVoiceText(txt)};
@@ -847,8 +867,17 @@ function parseWorkOrder(text){
   if(/\bpasado manana\b/.test(t)){d.setDate(d.getDate()+2);date=isoD(d);t=t.replace(/\bpasado manana\b/," ")}
   else if(/\bmanana\b(?! (de|en) la manana)/.test(t.replace(/de la manana/g,""))&&/\bmanana\b/.test(t.replace(/(de|en|por) la manana/g,""))){d.setDate(d.getDate()+1);date=isoD(d);t=t.replace(/(^|\s)manana(?!\s*(de|en) la)/,"$1 ").replace(/^\s*manana\s/," ")}
   else if(/\bhoy\b/.test(t))t=t.replace(/\bhoy\b/," ");
+  let dated=d.getDate()!==new Date().getDate()||/\bhoy\b/.test(nrm(text));
+  const MESES=["enero","febrero","marzo","abril","mayo","junio","julio","agosto","septiembre","octubre","noviembre","diciembre"];
+  const NW2={uno:1,un:1,una:1,dos:2,tres:3,cuatro:4,cinco:5,seis:6,siete:7,ocho:8,nueve:9,diez:10,quince:15,veinte:20,treinta:30};
+  const enN=t.match(/\b(?:en|dentro de) (\d{1,2}|un|una|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|quince|veinte|treinta) (dias|dia|semanas|semana)\b/);
+  if(enN){const n=/\d/.test(enN[1])?+enN[1]:NW2[enN[1]];const x=new Date();x.setDate(x.getDate()+n*(/semana/.test(enN[2])?7:1));date=isoD(x);dated=true;t=t.replace(enN[0]," ")}
+  const fm=t.match(/\b(?:el )?(?:dia )?(\d{1,2}) de (enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|octubre|noviembre|diciembre)\b/);
+  if(fm){const x=new Date();let y=x.getFullYear();const m=MESES.indexOf(fm[2]);const c=new Date(y,m,+fm[1]);if(c<new Date(x.getFullYear(),x.getMonth(),x.getDate()))c.setFullYear(y+1);date=isoD(c);dated=true;t=t.replace(fm[0]," ")}
+  else{const fd=t.match(/\bel dia (\d{1,2})\b/);if(fd){const x=new Date();const c=new Date(x.getFullYear(),x.getMonth(),+fd[1]);if(c<new Date(x.getFullYear(),x.getMonth(),x.getDate()))c.setMonth(c.getMonth()+1);date=isoD(c);dated=true;t=t.replace(fd[0]," ")}}
+  if(/\bla (proxima|otra) semana\b/.test(t)){const x=new Date();x.setDate(x.getDate()+7);date=isoD(x);dated=true;t=t.replace(/\bla (proxima|otra) semana\b/," ")}
   const days=["domingo","lunes","martes","miercoles","jueves","viernes","sabado"];
-  for(let i=0;i<7;i++){const re=new RegExp("\\b(el )?"+days[i]+"\\b");if(re.test(t)){const x=new Date();let k=(i-x.getDay()+7)%7||7;x.setDate(x.getDate()+k);date=isoD(x);t=t.replace(re," ")}}
+  for(let i=0;i<7;i++){const re=new RegExp("\\b(el )?"+days[i]+"\\b");if(re.test(t)){const x=new Date();let k=(i-x.getDay()+7)%7||7;x.setDate(x.getDate()+k);date=isoD(x);dated=true;t=t.replace(re," ")}}
   let time="";
   const tm=t.match(/\ba las? (\d{1,2}|una|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce)(?:[: ]?(\d{2})| y media| y cuarto)?\s*(de la manana|de la madrugada|de la tarde|de la noche|am|pm|a m|p m)?/);
   if(tm){let h=/\d/.test(tm[1])?parseInt(tm[1],10):NUMW[tm[1]];let m=tm[2]?parseInt(tm[2],10):/y media/.test(tm[0])?30:/y cuarto/.test(tm[0])?15:0;const ap=tm[3]||"";
@@ -857,13 +886,13 @@ function parseWorkOrder(text){
   let code="";const cm=t.match(/\bcodigo (?:numero )?([a-z0-9-]+(?: [0-9]+)*)/);if(cm){code=cm[1].toUpperCase().replace(/ /g,"");t=t.replace(cm[0]," ")}
   let assignees=/\b(a todos|para todos|todo el equipo|a todo el equipo)\b/.test(t)?[]:findUsers(t);t=t.replace(/\b(a todos|para todos|a todo el equipo|todo el equipo)\b/," ");
   if(assignees.length){t=stripUsers(t).replace(/ y (?=y |$)/g," ");t=t.replace(/\b(enviale|envia|enviar|mandale|manda|mandar|le envio|le mando|se la mando|se la envio)\b( a)?/g," ").replace(/\b(a|para) (y |, )*(?=(a|para)?\s*$)/," ")}
-  let dest="";const dm=t.match(/\b(?:para (?:llevar|entregar|enviar) (?:a|al|en)|para llevarlo (?:a|al)|(?:llevar|llevalos|llevalo|llevala|llevalas|llevarlos|llevarlo|lleve|lleven|llevenlo|llevenlos) (?:a|al)|entregar (?:a|al|en)|destino) (.+)$/);if(dm){dest=dm[1].replace(/( (y|a|para|e))+$/,"").trim();t=t.replace(dm[0]," ")}
-  t=t.replace(/\b(se madruga y|se madruga|madrugar y)\b/," ").replace(/\s+/g," ").trim().replace(/( (y|a|para|e))+$/,"").replace(/^((y|que|se|para|a|e|dile|digale|avisale|encargale|mandale|enviale|tienen que|tiene que|deben|debe|hay que|por favor|porfa) )+/,"").trim();
+  let dest="";const dm=t.match(/\b(?:para (?:llevar|entregar|enviar) (?:a|al|en)|para llevarlo (?:a|al)|(?:llevar|llevalos|llevalo|llevala|llevalas|llevarlos|llevarlo|lleve|lleven|llevenlo|llevenlos) (?:a|al)|(?:para |hasta )?(?:al|para el|a la|para la)(?= (?:local|tienda|mercado|bodega|negocio|restaurante|cliente|natabuela|ibarra)\b)|entregar (?:a|al|en)|destino) (.+)$/);if(dm){dest=dm[1].replace(/( (y|a|para|e))+$/,"").trim();t=t.replace(dm[0]," ")}
+  t=t.replace(/\b(se madruga y|se madruga|madrugar y)\b/," ").replace(/\s+/g," ").trim().replace(/( (y|a|para|e))+$/,"").replace(/\b(para el|para la|para|el) (?=$)/,"").replace(/^((y|que|se|para|a|e|dile|digale|avisale|encargale|mandale|enviale|tienen que|tiene que|deben|debe|hay que|por favor|porfa) )+/,"").trim();
   t=woClean(t);dest=woClean(dest);
   /* devolver tildes y eñes a las palabras tal como se dijeron */
   t=withAccents(text,t);dest=withAccents(text,dest);
   const title=t?t.charAt(0).toUpperCase()+t.slice(1):"";
-  return {title,date,time,code,dest,assignees}}
+  return {title,date,dated,time,code,dest,assignees}}
 window.__parseWorkOrder=parseWorkOrder;
 function sheetWorkOrder(o,txt,edit){
   o=o||{title:"",date:todayISO(),time:"",code:"",dest:"",assignees:[]};let sel=(o.assignees||(o.assignee?[o.assignee]:[])).slice();
@@ -956,12 +985,12 @@ function sheetEditSupplies(){
   openSheet(`<h3>Cantidades en ${esc(bname(S.bodega))}</h3>${list.map(s=>`<label>${esc(s.name)} <span class="muted">(${esc(s.unit||"unidades")})</span><input type="number" inputmode="numeric" min="0" step="1" data-sid="${esc(s.id)}" value="${typeof s.qty==="number"?s.qty:""}" placeholder="Sin contar"></label>`).join("")}`,
   async fm=>{need();for(const i of fm.querySelectorAll("[data-sid]")){if(i.value==="")continue;const v=parseFloat(i.value);const s=list.find(x=>x.id===i.dataset.sid);if(v>=0&&s.qty!==v)await db.doc("supplies/"+s.id).update({qty:v,by:S.session.user,at:Date.now()})}toast("Cantidades guardadas")});
 }
-function sheetOrder(o){
+function sheetOrder(o,pre){const P0=o||pre||null;
   const t=new Date();t.setDate(t.getDate()+3);const def=t.getFullYear()+"-"+String(t.getMonth()+1).padStart(2,"0")+"-"+String(t.getDate()).padStart(2,"0");
-  openSheet(`<h3>${o?"Editar pedido":"Nuevo pedido o recordatorio"}</h3><label>Qué hay que pedir o recordar<input id="ot" required maxlength="80" placeholder="Ej. Pedido de 200 unidades de chuletero" value="${o?esc(o.title):""}"></label>
-  <div class="row"><label>Fecha de entrega<input id="od" type="date" required value="${o?esc(o.due):def}"></label></div>
-  <label>Lugar de destino (opcional)<input id="ode" maxlength="80" list="dests" placeholder="Ej. El local, Mercado Amazonas" value="${o?esc(o.dest||""):""}"><datalist id="dests">${[...new Set(S.data.orders.map(x=>x.dest).filter(Boolean))].map(d=>`<option value="${esc(d)}">`).join("")}</datalist></label>
-  <label>Nota (opcional)<input id="on" maxlength="120" placeholder="Proveedor, teléfono…" value="${o?esc(o.note||""):""}"></label>
+  openSheet(`<h3>${o?"Editar pedido":"Nuevo pedido o recordatorio"}</h3>${pre&&pre.said?`<p class="muted" style="margin:0">“${esc(pre.said)}”</p>`:""}<label>Qué hay que pedir o recordar<input id="ot" required maxlength="80" placeholder="Ej. Pedido de 200 unidades de chuletero" value="${P0?esc(P0.title||""):""}"></label>
+  <div class="row"><label>Fecha de entrega<input id="od" type="date" required value="${P0&&P0.due?esc(P0.due):def}"></label></div>
+  <label>Lugar de destino (opcional)<input id="ode" maxlength="80" list="dests" placeholder="Ej. El local, Mercado Amazonas" value="${P0?esc(P0.dest||""):""}"><datalist id="dests">${[...new Set(S.data.orders.map(x=>x.dest).filter(Boolean))].map(d=>`<option value="${esc(d)}">`).join("")}</datalist></label>
+  <label>Nota (opcional)<input id="on" maxlength="120" placeholder="Proveedor, teléfono…" value="${P0?esc(P0.note||""):""}"></label>
   ${o?`<label style="flex-direction:row;display:flex;align-items:center;gap:10px;color:var(--ink)"><input id="odn" type="checkbox" style="width:22px;height:22px" ${o.done?"checked":""}> Entregado</label>
   ${isAdmin()&&!o.done?`<button type="button" class="btn ghost" data-pingo="1">🔔 Reenviar notificación a todos</button>`:""}
   <button type="button" class="link" style="color:var(--red);justify-self:start" data-delo="1">Eliminar pedido</button>`:""}`,
@@ -993,6 +1022,7 @@ document.addEventListener("click",async e=>{
   if(a==="openfz"){S.freezer=id;window.scrollTo(0,0);return render()}
   if(a==="back"){S.freezer=null;return render()}
   if(a==="histall"){S.histAll=!S.histAll;return render()}
+  if(a==="histcsv"){downloadTaskCSV();return}
   if(a==="newwo"){if(isAdmin()&&!S.readonly)sheetWorkOrder();return}
   if(a==="wodetail"){if(e.target.closest("[data-a=worecv]"))return;const w=S.data.workorders.find(x=>x.id===id);if(w)sheetWODetail(w);return}
   if(a==="worecv"){e.stopPropagation();const w=S.data.workorders.find(x=>x.id===id);if(!w||S.readonly||!db)return;try{await db.doc("workorders/"+id).update({["recv."+S.session.user]:Date.now()});toast("Orden recibida ✓")}catch(err){toast(errMsg(err))}return}
