@@ -73,6 +73,17 @@ for (const o of orders) {
   }
   if (!seen[kNew]) changes.push({ key: kNew, tag: `o:${o.id}`, title: `Nuevo pedido: ${o.title}`, body: `Para el ${fmtDate(o.due)}${o.dest ? " · " + o.dest : ""}` });
 }
+// Pedido cambiado (título, fecha, destino o nota): se avisa a todos en el momento.
+for (const d of ordSnap.docs) {
+  const o = { id: d.id, ...d.data() }; if (o.done || !o.due) continue;
+  const sig = [o.title || "", o.due || "", o.dest || "", o.note || ""].join("|");
+  const kSig = `e:${o.id}`; keep.add(kSig);
+  const prevSig = seen[kSig + ":sig"]; keep.add(kSig + ":sig");
+  if (prevSig !== undefined && prevSig !== sig && seen[`n:${o.id}`]) {
+    changes.push({ key: `e:${o.id}:${Date.now()}`, tag: `o:${o.id}`, title: `Pedido cambiado: ${o.title}`, body: `Para el ${fmtDate(o.due)}${o.dest ? " · " + o.dest : ""}${o.note ? " · " + o.note : ""}` });
+  }
+  seen[kSig + ":sig"] = sig;
+}
 
 // Tareas: la tarea nueva le llega solo al bodeguero asignado; la tarea terminada, al administrador.
 const uname = u => { u = String(u || ""); return u.charAt(0).toUpperCase() + u.slice(1); };
