@@ -855,12 +855,118 @@ function sheetVoiceUnclear(txt,noItems){
   fm=>{fm.querySelector("[type=submit]").textContent="Continuar";
     fm.querySelector("#vk").onclick=e=>{const b=e.target.closest("button");if(!b)return;fm.dataset.k=b.dataset.k;fm.querySelectorAll("#vk button").forEach(x=>x.setAttribute("aria-pressed",x===b))}})}
 window.__handleVoiceText=handleVoiceText;
+/* ---------- Asistente inteligente (Cloudflare Workers AI, gratis) ----------
+   Entiende frases libres y devuelve cambios; la persona los revisa y confirma.
+   Si no responde (sin internet o límite diario), se usa el dictado de siempre. */
+const ASSIST_URL="https://asistente-carniceros.dguaranguay.workers.dev";
+const ASSIST_MODEL="@cf/openai/gpt-oss-120b";
+/* Instrucciones del asistente (viven aquí para poder mejorarlas publicando la app). */
+function assistPrompt(c){return `Eres el asistente de la app de bodegas de congeladores de la carnicería "Carniceros" (Ecuador).
+Conviertes lo que dice la persona en cambios para la app. Responde SOLO con un objeto JSON válido (comillas dobles), sin texto antes ni después:
+{"say":"...","actions":[ ... ]}   ("say" = qué entendiste, en una frase corta en español)
+
+Hoy es ${c.today} (${c.weekday}). Calendario: ${c.cal}. Habla: ${c.user} (${c.admin?"administrador":"bodeguero"}). Bodega abierta en la app: ${c.bodega}.
+Bodegas: natabuela, ibarra.
+Congeladores: ${c.freezers.map(f=>f.bodega+" / "+f.name).join("; ")}.
+Productos registrados: ${c.products.join(", ")}.
+Inventario actual (unidades): ${c.stock}
+Personas: ${c.users.join(", ")}.
+
+Acciones posibles (cantidades en unidades enteras; usa "" cuando no se dijo algo):
+1. Ingreso (llegó, ingreso, meto, guardo): {"type":"in","bodega":"natabuela|ibarra","freezer":"","product":"","qty":0,"state":"fresco|congelado|"}
+2. Salida (saco, salió, se vendió, se llevaron): {"type":"out","bodega":"","product":"","qty":0,"state":"fresco|semi|congelado|"}
+3. Lo que queda (me quedan, solo hay, quedó): {"type":"left","bodega":"","product":"","qty":0,"state":""}  (qty = lo que QUEDA; la app saca la diferencia)
+4. Pedido (pedido, hay que pedir, encargar): {"type":"pedido","title":"Pedido de ...","due":"YYYY-MM-DD o \"\" si no dijo fecha","dest":"","note":""}
+${c.admin?`5. Orden de trabajo (orden, que alguien haga algo hoy/mañana): {"type":"workorder","title":"verbo en infinitivo + qué","date":"YYYY-MM-DD","time":"HH:MM o \"\"","code":"solo dígitos o \"\"","dest":"","assignees":["nombre"]}
+6. Tarea (tarea, asigna, pendiente para alguien): {"type":"task","title":"","assignee":"nombre","due":"YYYY-MM-DD o \"\"","detail":""}`:`(Esta persona NO puede crear órdenes de trabajo ni tareas. Si las pide, dilo en "say" y no las pongas.)`}
+7. Duda: {"type":"question","text":"pregunta corta"} solo si falta algo imprescindible.
+
+Reglas:
+- Una acción por producto. Puede haber varias acciones en una frase.
+- Si no dice la bodega, usa ${c.bodega}. "product" debe ser uno de los productos registrados si se parece (singular/plural, errores del dictado); si no se parece a ninguno, escribe el nombre dicho.
+- Fechas: usa el calendario de arriba (mañana, pasado mañana, "el miércoles" = el próximo miércoles del calendario, en 3 días, el 15). "a las 4 de la tarde" = 16:00; "a las 5" sin más = 05:00.
+- Números dichos con palabras van en cifras. Códigos de animal ("cerdo número veinticinco", "código uno dos tres") solo dígitos ("25", "123").
+- Títulos cortos, sin muletillas ni saludos, con tildes y ñ. En pedidos, la cantidad va en el título ("Pedido de 50 kilos de sal").
+- Personas: el dictado escribe mal los nombres (Giovanni = geovanny, Maite = mayte, Dorián = dorian). Usa siempre el nombre más parecido de la lista, en minúsculas; no preguntes por eso.
+- No inventes cantidades ni acciones que no se dijeron.`}
+const KEY3={congelado:"frozen",semi:"semi",fresco:"fresh"},ORD3=["congelado","semi","fresco"];
+function assistContext(){const now=new Date();
+  const stock=BODEGAS.map(b=>{const ids=S.data.freezers.filter(f=>f.bodega===b.id).map(f=>f.id);const d=detail(ids);
+    const parts=S.data.products.map(p=>{const x=d[p.id];if(!x)return"";const t=x.fresh+x.semi+x.frozen;return t?`${p.name} ${t} (${x.frozen} cong, ${x.semi} semi, ${x.fresh} fresc)`:""}).filter(Boolean);
+    return `${b.id}: ${parts.join("; ")||"vacío"}`}).join(" | ");
+  const cal=[];for(let k=0;k<15;k++){const d=new Date();d.setDate(d.getDate()+k);cal.push(`${d.toLocaleDateString("es-EC",{weekday:"long"})} ${isoD(d)}${k===0?" (hoy)":k===1?" (mañana)":""}`)}
+  return {cal:cal.join(", "),today:todayISO(),weekday:now.toLocaleDateString("es-EC",{weekday:"long"}),user:S.session.user,admin:isAdmin(),bodega:S.bodega,
+    freezers:S.data.freezers.map(f=>({name:f.name,bodega:f.bodega})),products:S.data.products.map(p=>p.name),users:USERS,stock}}
+async function askAssistant(text){try{const ac=new AbortController();const tm=setTimeout(()=>ac.abort(),20000);
+  const r=await fetch(ASSIST_URL,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({model:ASSIST_MODEL,effort:"low",max:2000,system:assistPrompt(assistContext()),text}),signal:ac.signal});clearTimeout(tm);
+  const j=await r.json().catch(()=>({}));if(!r.ok){if(j.error==="limite")toast("El asistente llegó a su límite de hoy; uso el dictado normal");return null}
+  const t=String(j.text||"");const a=t.indexOf("{"),b=t.lastIndexOf("}");if(a<0||b<a)return null;const o=JSON.parse(t.slice(a,b+1));
+  return {actions:Array.isArray(o.actions)?o.actions.slice(0,20):[],say:String(o.say||"")}}catch(_){return null}}
+window.__assist={assistPrompt,assistContext,askAssistant};
+function findProd(name){const n=sing(nrm(name||"").trim());if(!n)return null;const ps=S.data.products;
+  return ps.find(p=>sing(nrm(p.name))===n)||ps.find(p=>{const q=sing(nrm(p.name));return q.includes(n)||n.includes(q)})||ps.find(p=>lev(sing(nrm(p.name)),n)<=2)||null}
+const normBod=b=>{b=nrm(b||"");return /ibarra/.test(b)?"ibarra":/natabuela/.test(b)?"natabuela":S.bodega};
+const findUser=n=>{n=nrm(n||"");return USERS.find(u=>u===n)||USERS.find(u=>n.length>=4&&lev(n,u)<=2)||""};
+function availIn(bod,pid){const out=[];for(const f of S.data.freezers.filter(x=>x.bodega===bod)){const d=detail([f.id])[pid]||{fresh:0,semi:0,frozen:0};for(const st of ORD3)out.push({f,st,n:d[KEY3[st]]})}return out}
+function takePlan(bod,pid,qty,state){const pool=availIn(bod,pid).filter(a=>!state||a.st===state);const had=pool.reduce((a,x)=>a+x.n,0);let go=qty;const takes=[];
+  for(const st of ORD3)for(const a of pool.filter(x=>x.st===st).sort((x,y)=>y.n-x.n)){if(go<=0)break;const q=Math.min(go,a.n);if(q>0){takes.push({f:a.f,st,q});go-=q}}return {had,takes,missing:go}}
+const SNAME={congelado:"congelado",semi:"semicongelado",fresco:"fresco"};
+function sheetAssist(actions,say,txt){
+  const cap=x=>{x=String(x||"").trim();return x?x.charAt(0).toUpperCase()+x.slice(1):x};
+  const A=actions.filter(a=>a&&a.type).map(a=>({...a,title:cap(a.title),on:true}));
+  const prep=a=>{a.err="";a.desc="";const bod=normBod(a.bodega);const B=bname(bod);const st=a.state&&ORD3.includes(nrm(a.state))?nrm(a.state):null;
+    if(a.type==="in"){const p=findProd(a.product);a.pid=p?p.id:null;a.pname=p?p.name:String(a.product||"").trim();a.bod=bod;a.st=st==="semi"?"congelado":st;
+      const fz=S.data.freezers.filter(x=>x.bodega===bod);a.fz=(a.freezer&&fz.find(x=>nrm(x.name)===nrm(a.freezer)))||fz.sort((x,y)=>(x.createdAt||0)-(y.createdAt||0))[0]||null;
+      a.desc=`<b>Ingreso</b> · ${U(+a.qty||0)} de ${esc(a.pname)}${p?"":" <span class=\"chip r\" style=\"font-size:11px;padding:2px 8px\">nuevo</span>"} · ${esc(B)}${a.fz?" · "+esc(a.fz.name):""}`;
+      if(!a.fz)a.err="No hay congelador en "+B;else if(!(+a.qty>0))a.err="Falta la cantidad";else if(!a.st)a.err="Elige si está fresco o congelado"}
+    else if(a.type==="out"||a.type==="left"){const p=findProd(a.product);a.pid=p?p.id:null;a.pname=p?p.name:String(a.product||"");a.bod=bod;a.st=st;
+      if(!p){a.desc=`<b>${a.type==="out"?"Salida":"Lo que queda"}</b> · ${esc(a.pname)}`;a.err="Ese producto no existe en la app";return}
+      if(a.type==="out"){const pl=takePlan(bod,p.id,+a.qty||0,st);a.plan=pl;a.desc=`<b>Salida</b> · ${U(+a.qty||0)} de ${esc(p.name)}${st?" ("+SNAME[st]+")":""} · ${esc(B)}`;if(!(+a.qty>0))a.err="Falta la cantidad";else if(pl.missing>0)a.err=`Solo hay ${U(pl.had)}${st?" "+SNAME[st]:""} en ${B}`}
+      else{const left=Math.max(0,+a.qty||0);const had=availIn(bod,p.id).filter(x=>!st||x.st===st).reduce((s,x)=>s+x.n,0);const pl=takePlan(bod,p.id,Math.max(0,had-left),st);a.plan=pl;
+        a.desc=`<b>Quedan</b> ${U(left)} de ${esc(p.name)}${st?" ("+SNAME[st]+")":""} en ${esc(B)} · había ${U(had)} → ${had>left?`<b style="color:var(--red)">salen ${U(had-left)}</b>`:"sin cambios"}`;if(had<=left)a.on=false}}
+    else if(a.type==="pedido"){a.desc=`<b>Pedido</b> · ${esc(a.title||"")}${a.due?" · para el "+esc(fmtDate(a.due)):""}${a.dest?" · 📍 "+esc(a.dest):""}`;if(!a.title)a.err="Falta qué pedir";else if(!/^\d{4}-\d{2}-\d{2}$/.test(a.due||""))a.err="Pon la fecha para cuándo es el pedido"}
+    else if(a.type==="workorder"){a.who=(a.assignees||[]).map(findUser).filter(Boolean);a.desc=`<b>Orden de trabajo</b> · ${esc(a.title||"")} · ${esc(fmtDate(a.date||todayISO()))}${a.time?" "+esc(a.time):""}${a.code?" · Código "+esc(a.code):""} · para ${a.who.length?a.who.map(uname).join(", "):"?"}`;
+      if(!isAdmin())a.err="Solo un administrador puede crear órdenes";else if(!a.title)a.err="Falta qué hacer";else if(!a.who.length)a.err="Falta para quién"}
+    else if(a.type==="task"){a.who1=findUser(a.assignee);a.desc=`<b>Tarea</b> · ${esc(a.title||"")} · para ${a.who1?uname(a.who1):"?"}${a.due?" · "+esc(fmtDate(a.due)):""}`;
+      if(!isAdmin())a.err="Solo un administrador puede asignar tareas";else if(!a.title)a.err="Falta la tarea";else if(!a.who1)a.err="Falta a quién"}
+    else if(a.type==="question"){a.desc="💬 "+esc(a.text||"");a.on=false;a.info=true}
+    else{a.desc=esc(JSON.stringify(a));a.err="No sé hacer esto";a.on=false}};
+  const row=(a,i)=>`<div class="card" style="padding:12px 14px;display:grid;gap:8px;${a.on||a.info?"":"opacity:.55"}" data-i="${i}">
+    <div style="display:flex;gap:10px;align-items:flex-start">${a.info?"":`<input type="checkbox" data-on="${i}" ${a.on?"checked":""} style="width:22px;height:22px;flex:none;margin-top:2px">`}<div class="grow" style="line-height:1.4">${a.desc}</div></div>
+    ${a.type==="in"&&a.on?`<div class="pills" data-st="${i}">${["congelado","fresco"].map(k=>`<button type="button" data-s="${k}" aria-pressed="${a.st===k}">${k==="congelado"?"❄ Congelado":"Fresco"}</button>`).join("")}</div>`:""}
+    ${a.type==="pedido"&&a.on?`<label style="margin:0">Fecha del pedido<input type="date" data-due="${i}" min="${todayISO()}" value="${esc(a.due||"")}"></label>`:""}
+    ${a.err&&a.on?`<span class="err" style="margin:0">${esc(a.err)}</span>`:""}</div>`;
+  const draw=fm=>{A.forEach(a=>{const was=a.on;prep(a);if(a.manual!==undefined)a.on=a.manual&&!a.info});fm.querySelector("#al").innerHTML=A.map(row).join("")||'<div class="empty">No entendí ningún cambio.</div>'};
+  openSheet(`<h3>Esto entendí</h3><p class="muted" style="margin:0">“${esc(txt)}”</p>${say?`<p style="margin:0">${esc(say)}</p>`:""}
+  <div id="al" style="display:grid;gap:10px"></div><p class="muted" style="margin:0;font-size:13px">Revisa y quita la marca a lo que no quieras. Nada se guarda hasta que confirmes.</p>`,
+  async fm=>{need();A.forEach(prep);A.forEach(a=>{if(a.manual!==undefined)a.on=a.manual&&!a.info});const go=A.filter(a=>a.on&&!a.info);if(!go.length)throw new Error("No hay cambios marcados.");
+    const bad=go.find(a=>a.err);if(bad){draw(fm);throw new Error(bad.err)}
+    const now=Date.now();let k=0;const b=db.batch();const done=[];
+    for(const a of go){
+      if(a.type==="in"){let pid=a.pid;if(!pid){const ex=findProd(a.pname);if(ex)pid=ex.id;else{const ref=db.collection("products").doc();b.set(ref,{name:a.pname.charAt(0).toUpperCase()+a.pname.slice(1),color:COLORS[S.data.products.length%COLORS.length],order:now});pid=ref.id}}
+        b.set(db.collection("moves").doc(),{freezer:a.fz.id,bodega:a.fz.bodega,product:pid,qty:Math.round(+a.qty),unit:"u",state:a.st,type:"in",note:"Asistente",by:S.session.user,at:now+(k++)});done.push("ingreso")}
+      else if(a.type==="out"||a.type==="left"){for(const t of a.plan.takes)b.set(db.collection("moves").doc(),{freezer:t.f.id,bodega:t.f.bodega,product:a.pid,qty:t.q,unit:"u",state:t.st,type:"out",note:a.type==="left"?`Conteo: quedan ${a.qty}`:"Asistente",by:S.session.user,at:now+(k++)});done.push("salida")}
+      else if(a.type==="pedido"){b.set(db.collection("orders").doc(),{title:a.title,due:a.due,dest:a.dest||"",bodega:"",note:a.note||"",done:false,by:S.session.user,at:now});done.push("pedido")}
+      else if(a.type==="workorder"){b.set(db.collection("workorders").doc(),{title:a.title,date:/^\d{4}-\d{2}-\d{2}$/.test(a.date||"")?a.date:todayISO(),time:a.time||"",code:String(a.code||"").replace(/\D/g,"")||"",assignees:a.who,assignee:"",dest:a.dest||"",said:txt,recv:{},createdBy:S.session.user,createdAt:now});done.push("orden")}
+      else if(a.type==="task"){b.set(db.collection("tasks").doc(),{title:a.title,detail:a.detail||"",assignee:a.who1,due:/^\d{4}-\d{2}-\d{2}$/.test(a.due||"")?a.due:"",status:"pendiente",createdBy:S.session.user,createdAt:now});done.push("tarea")}}
+    await b.commit();toast(`Listo: ${done.length} cambio${done.length===1?"":"s"} guardado${done.length===1?"":"s"}`)},
+  fm=>{fm.querySelector("[type=submit]").textContent="Confirmar y guardar";draw(fm);
+    const al=fm.querySelector("#al");
+    al.onclick=e=>{const c=e.target.closest("[data-on]");if(c){A[+c.dataset.on].manual=c.checked;draw(fm);return}
+      const bt=e.target.closest("[data-s]");if(bt){const g=bt.closest("[data-st]");A[+g.dataset.st].state=bt.dataset.s;draw(fm)}};
+    al.onchange=e=>{const d=e.target.dataset.due;if(d!==undefined){A[+d].due=e.target.value;draw(fm)}}})}
+window.__sheetAssist=sheetAssist;
 /* Un toque en el micrófono: abre el cuadro de dictado y empieza a escuchar. */
 function sheetDictate(){const A=isAdmin();
   openSheet(`<h3>Dictar</h3><p class="muted" style="margin:0">Di lo que quieres hacer, por ejemplo: <i>“ingreso 10 chuleteros frescos y 5 nucas congeladas”</i>, <i>“saco 3 nucas”</i>${A?`, <i>“orden de trabajo mañana a las 4 faenar 3 cerdos para Geovanny”</i>`:""} o <i>“pedido de 200 nucas para el viernes”</i>.</p>
   <button type="button" class="btn red" id="dmic">🎤 Hablar</button><span class="muted" id="dnote" style="font-size:13px;min-height:18px"></span>
   <label>Lo que dijiste (puedes corregirlo o seguir dictando)<textarea id="vt" rows="4" placeholder="Habla o escribe aquí"></textarea></label>`,
-  async fm=>{Dict.stop();await new Promise(r=>setTimeout(r,350));const t=fm.querySelector("#vt").value.trim();if(!t)throw new Error("Dicta o escribe qué quieres hacer.");setTimeout(()=>handleVoiceText(t),60)},
+  async fm=>{Dict.stop();await new Promise(r=>setTimeout(r,350));const t=fm.querySelector("#vt").value.trim();if(!t)throw new Error("Dicta o escribe qué quieres hacer.");
+    const sb=fm.querySelector("[type=submit]");if(sb)sb.textContent="Entendiendo…";
+    const r=await askAssistant(t);
+    if(r&&r.actions&&r.actions.length){setTimeout(()=>sheetAssist(r.actions,r.say,t),60);return}
+    if(r&&r.say&&!r.error){setTimeout(()=>sheetAssist([{type:"question",text:r.say}],"",t),60);return}
+    setTimeout(()=>handleVoiceText(t),60)},
   fm=>{fm.querySelector("[type=submit]").textContent="Continuar";const ta=fm.querySelector("#vt");
     if(!Dict.ok()){fm.querySelector("#dmic").remove();fm.querySelector("#dnote").textContent="Toca el cuadro y usa el 🎤 de tu teclado.";setTimeout(()=>ta.focus(),80);return}
     bindMic(fm.querySelector("#dmic"),ta,fm.querySelector("#dnote"));fm.querySelector("#dmic").click()})}
