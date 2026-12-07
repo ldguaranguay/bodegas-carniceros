@@ -173,7 +173,7 @@ for (const a of toSend) {
       tokens: batch,
       webpush: {
         headers: { Urgency: "high", TTL: "43200" },
-        notification: { title: a.title, body: a.body, icon: APP_URL + "icons/icon-192.png", badge: APP_URL + "icons/icon-192.png", tag: a.tag, renotify: true },
+        notification: { title: a.title, body: a.body, icon: APP_URL + "icons/icon-192.png", badge: APP_URL + "icons/icon-192.png", tag: a.tag, renotify: true, vibrate: [200, 100, 200, 100, 400] },
         fcmOptions: { link: APP_URL + "#go=" + sectionFor(a.tag) }
       }
     });

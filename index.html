@@ -164,7 +164,8 @@ html,body{overscroll-behavior-y:contain}
 .task .grow b{font-weight:600}
 .task .who2{display:inline-block;font-size:12px;font-weight:600;padding:2px 8px;border-radius:99px;background:color-mix(in srgb,var(--ice) 14%,transparent);color:var(--ice);margin-right:6px}
 [hidden]{display:none!important}
-.clist{display:grid;gap:8px}.cday{text-align:center;font-size:13px;color:var(--sub);margin:10px 0 2px}.cmsg{display:flex}.cmsg.me{justify-content:flex-end}.cb{max-width:85%;background:var(--card);border-radius:16px;padding:10px 12px;box-shadow:0 1px 2px rgba(0,0,0,.06)}.cmsg.me .cb{background:color-mix(in srgb,var(--red) 10%,var(--card))}.cwho{font-size:13px;font-weight:700;color:var(--red)}.ctx{white-space:pre-wrap;word-break:break-word}.cimg{display:block;width:100%;max-height:320px;object-fit:contain;border-radius:10px;margin:4px 0;background:var(--fill)}.cimg:not([src]){min-height:120px}.cmeta{font-size:12px;color:var(--sub);margin-top:4px}.cav{width:40px;height:40px;border-radius:50%;background:color-mix(in srgb,var(--red) 14%,var(--card));color:var(--red);display:grid;place-items:center;font-weight:700;flex:none}.ccard{display:grid;gap:2px;border-left:3px solid var(--red);padding:4px 0 4px 10px;cursor:pointer}.crx{margin-top:4px;font-size:13px;font-weight:600}.crxb{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}.crxb button{font-size:12px;padding:4px 9px;border-radius:99px;background:var(--fill);color:var(--ink)}.crxb button[aria-pressed=true]{background:var(--red);color:#fff}img.thumb:not([src]){visibility:hidden}.mic{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}.btn.micbig{min-height:64px;font-size:18px;border-radius:16px}
+.clist{display:grid;gap:8px}.cday{text-align:center;font-size:13px;color:var(--sub);margin:10px 0 2px}.cmsg{display:flex}.cmsg.me{justify-content:flex-end}.cb{max-width:85%;background:var(--card);border-radius:16px;padding:10px 12px;box-shadow:0 1px 2px rgba(0,0,0,.06)}.cmsg.me .cb{background:color-mix(in srgb,var(--red) 10%,var(--card))}.cwho{font-size:13px;font-weight:700;color:var(--red)}.ctx{white-space:pre-wrap;word-break:break-word}.cimg{display:block;width:100%;max-height:320px;object-fit:contain;border-radius:10px;margin:4px 0;background:var(--fill)}.cimg:not([src]){min-height:120px}.cbar{position:fixed;left:0;right:0;bottom:calc(64px + env(safe-area-inset-bottom,0px));z-index:6;background:var(--bg);border-top:1px solid var(--line);padding:8px 0}.cbar .wrap{display:flex;gap:8px;align-items:flex-end}.cbar textarea{flex:1;resize:none;min-height:44px;max-height:120px;border-radius:22px;padding:11px 16px;font:inherit}.cplus,.csend{width:44px;height:44px;border-radius:50%;flex:none;display:grid;place-items:center;font-size:22px}.cplus{background:var(--fill);color:var(--ink)}.csend{background:var(--red);color:#fff;font-size:18px}.clist{padding-bottom:84px}
+.cmeta{font-size:12px;color:var(--sub);margin-top:4px}.cav{width:40px;height:40px;border-radius:50%;background:color-mix(in srgb,var(--red) 14%,var(--card));color:var(--red);display:grid;place-items:center;font-weight:700;flex:none}.ccard{display:grid;gap:2px;border-left:3px solid var(--red);padding:4px 0 4px 10px;cursor:pointer}.crx{margin-top:4px;font-size:13px;font-weight:600}.crxb{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}.crxb button{font-size:12px;padding:4px 9px;border-radius:99px;background:var(--fill);color:var(--ink)}.crxb button[aria-pressed=true]{background:var(--red);color:#fff}img.thumb:not([src]){visibility:hidden}.mic{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}.btn.micbig{min-height:64px;font-size:18px;border-radius:16px}
 .pf{display:grid;gap:8px}.pf img{width:100%;max-height:280px;object-fit:contain;border-radius:12px;background:var(--fill)}.pf .btn{text-align:center}
 .thumb{width:56px;height:56px;border-radius:12px;object-fit:cover;flex:none;background:var(--fill)}
 .shot{display:grid;place-items:center;gap:8px;border:2px dashed var(--line);border-radius:16px;padding:22px;text-align:center;color:var(--sub);cursor:pointer}
@@ -270,10 +271,12 @@ function render(){
   if(S.tab==="tareas"&&!isStaff())S.tab="inicio";
   if(S.tab==="chat"&&!isStaff())S.tab="inicio";
   const who=S.session.role==="bodeguero"?`<span class="chip r">${esc(uname(S.session.user))}</span>`:`<span class="chip">Invitado · solo ver</span>`;
+  const hadFocus=document.activeElement&&document.activeElement.id==="cin";
   app.innerHTML=`<header><div class="wrap"><div class="hrow"><img class="hlogo" src="icons/logo.png" alt="Carniceros"><div class="who" style="margin-left:auto;margin-right:12px">${who}${S.readonly&&S.session.role==="bodeguero"?'<span class="chip">sin permiso de escritura</span>':''}</div>${isStaff()?(()=>{const n=chatUnread();return `<button class="bell" data-a="tab" data-id="chat" aria-label="Chat" style="${S.tab==="chat"?"color:var(--red)":""}">${IC.chat}${n?`<span class="badge">${n}</span>`:""}</button>`})():""}${(()=>{const n=notifCount();return `<button class="bell" data-a="notifs" aria-label="Notificaciones">${IC.bell}${n?`<span class="badge">${n}</span>`:""}</button>`})()}<button class="link" data-a="logout">Salir</button></div>
   ${S.tab==="inicio"||S.tab==="tareas"||S.tab==="pedidos"||S.tab==="chat"?"":`<div class="seg" role="group" aria-label="Bodega">${BODEGAS.map(b=>`<button data-a="bodega" data-id="${b.id}" aria-pressed="${S.bodega===b.id}">${b.name}</button>`).join("")}</div>`}</div></header>
   <main><div class="wrap">${S.loaded?view():'<p class="empty">Conectando con la bodega…</p>'}${S.offline?`<p class="muted" style="text-align:center">${window.FIREBASE_CONFIG&&window.FIREBASE_CONFIG.apiKey?"Sin conexión. Mostrando los últimos datos guardados en este teléfono.":"La app aún no está conectada al servidor."}</p>`:''}</div></main>
   ${fabHtml()}<nav class="tabs"><div class="wrap">${tabs.map(([k,l])=>`<button data-a="tab" data-id="${k}" aria-current="${S.tab===k}">${IC[k]}${badge[k]?`<span class="badge">${badge[k]}</span>`:""}${l}</button>`).join("")}</div></nav>`;
+  if(hadFocus){const c=document.getElementById("cin");if(c){c.focus();const n=c.value.length;try{c.setSelectionRange(n,n)}catch(_){}}}
 }
 function view(){
   if(S.tab==="congeladores")return S.freezer?viewFreezer():viewFreezers();
@@ -303,6 +306,9 @@ function sheetNotifs(){
     ${hd.map(o=>`<div class="alert a" data-a="goalert" data-kind="o" data-id="${esc(o.id)}" data-b="" style="cursor:pointer"><i>⏰</i><div class="grow"><b>${esc(o.title)}</b><span class="muted">Pedido ${whenTxt(o)}${o.dest?" · 📍 "+esc(o.dest):""}</span></div>${back(alertKey.o(o))}</div>`).join("")}
     ${ht.length?`<div class="alert" data-a="goalert" data-kind="t" style="cursor:pointer;background:color-mix(in srgb,var(--ice) 13%,var(--card))"><i style="background:var(--ice)">✓</i><div class="grow"><b>Tienes ${ht.length} tarea${ht.length===1?"":"s"} asignada${ht.length===1?"":"s"}</b><span class="muted">${ht.map(t=>esc(t.title)).join(" · ")}</span></div>${back(alertKey.t(ht))}</div>`:""}
   </div>`:'<div class="card"><div class="empty">No hay avisos pendientes quitados.</div></div>'}
+  <div class="card" style="padding:12px 14px;display:grid;gap:8px;margin-top:6px"><b>🐷 Sonido de puerquito</b>
+    <span class="muted" style="font-size:14px">Con la app abierta, los avisos ya suenan como puerquito y vibran. Para que suene igual con la app cerrada (solo Android): descarga el sonido y elígelo en Ajustes del teléfono › Apps › Chrome › Notificaciones › ldguaranguay.github.io › Sonido.</span>
+    <div class="row"><button type="button" class="btn ghost" data-a="oinktest">▶ Escuchar</button><a class="btn ghost" style="text-align:center" href="icons/puerquito.mp3" download="puerquito.mp3">⬇ Descargar</a></div></div>
   ${isAdmin()?`<h2 style="margin:10px 0 0">Tareas sin terminar <small>${team.length||""}</small></h2>
   <div class="card list olist">${team.map(taskRow).join("")||'<div class="empty">Todo el equipo está al día.</div>'}</div>`:""}`,
   async()=>{},fm=>{fm.querySelector("[type=submit]").textContent="Listo";const c=fm.querySelector(".btn.ghost[data-a=closesheet]");if(c)c.remove()});
@@ -494,16 +500,21 @@ function viewChat(){const me=S.session.user;
   setTimeout(()=>{document.querySelectorAll("img[data-cphoto]").forEach(async im=>{if(im.src)return;try{const v=await getChatPhoto(im.dataset.cphoto);if(v)im.src=v}catch(_){}});if(!S.chatScrolled){window.scrollTo(0,document.body.scrollHeight);S.chatScrolled=true}chatMarks()},0);
   return `<p style="margin:6px 0 0"><button class="link" data-a="chatback">‹ Todos los chats</button></p><h1 style="margin-top:4px">${GR?"Grupo del equipo":esc(uname(w))}</h1>
   <div class="clist">${rows||'<div class="card"><div class="empty">Todavía no hay mensajes.</div></div>'}</div>
-  ${S.readonly?"":`<button class="btn" style="width:100%;margin-top:14px" data-a="chatnew">✏️ Escribir ${GR?"al grupo":"a "+esc(uname(w))}</button>`}`}
+  ${S.readonly?"":`<div class="cbar"><div class="wrap"><button type="button" class="cplus" data-a="chatnew" aria-label="Foto o archivo">＋</button><textarea id="cin" rows="1" maxlength="800" placeholder="Escribe ${GR?"al grupo":"a "+esc(uname(w))}…">${esc(S.chatDraft||"")}</textarea><button type="button" class="csend" data-a="chatsend" aria-label="Enviar">➤</button></div></div>`}`}
 function sheetChat(){let ph=null;const to=S.chatWith;
   openSheet(`<h3>Mensaje ${to==="grupo"?"al grupo del equipo":"para "+esc(uname(to))}</h3>
-  <textarea id="ctext" rows="3" maxlength="800" placeholder="Escribe tu mensaje"></textarea>
+  <textarea id="ctext" rows="2" maxlength="800" placeholder="Texto (opcional)">${esc(S.chatDraft||"")}</textarea>
   ${photoField("Foto (opcional)")}`,
   async fm=>{need();const text=fm.querySelector("#ctext").value.trim(),img=ph.img;if(!text&&!img)throw new Error("Escribe el mensaje o pon una foto.");
     const now=Date.now(),data=to==="grupo"?{from:S.session.user,to,text,photo:"",at:now,kind:"msg",ref:"",title:"",seen:{},rx:{}}:{from:S.session.user,to,text,photo:"",at:now,kind:"msg",ref:"",title:"",delivered:0,read:0,react:""};
     if(img){const pid="c-"+now.toString(36)+Math.random().toString(36).slice(2,6);await db.doc("chatPhotos/"+pid).set({img,from:S.session.user,to,at:now});cPhotoCache[pid]=img;data.photo=pid}
-    await db.collection("chat").add(data);S.chatScrolled=false;toast("Mensaje enviado")},
-  fm=>{fm.querySelector("[type=submit]").textContent="Enviar";ph=bindPhoto(fm);setTimeout(()=>fm.querySelector("#ctext").focus(),120)})}
+    await db.collection("chat").add(data);S.chatDraft="";S.chatScrolled=false;toast("Mensaje enviado")},
+  fm=>{fm.querySelector("[type=submit]").textContent="Enviar";ph=bindPhoto(fm)})}
+async function chatSend(){const ta=document.getElementById("cin");const text=(ta&&ta.value||"").trim();if(!text||!S.chatWith||S.readonly)return;
+  const to=S.chatWith,now=Date.now(),data=to==="grupo"?{from:S.session.user,to,text,photo:"",at:now,kind:"msg",ref:"",title:"",seen:{},rx:{}}:{from:S.session.user,to,text,photo:"",at:now,kind:"msg",ref:"",title:"",delivered:0,read:0,react:""};
+  S.chatDraft="";ta.value="";ta.style.height="";ta.focus();try{await db.collection("chat").add(data);S.chatScrolled=false}catch(e){S.chatDraft=text;ta.value=text;toast(errMsg(e))}}
+document.addEventListener("input",e=>{if(e.target.id==="cin"){S.chatDraft=e.target.value;e.target.style.height="auto";e.target.style.height=Math.min(120,e.target.scrollHeight)+"px"}});
+document.addEventListener("keydown",e=>{if(e.target.id==="cin"&&e.key==="Enter"&&!e.shiftKey&&!/android|iphone|ipad/i.test(navigator.userAgent)){e.preventDefault();chatSend()}});
 function viewTasks(){
   const all=S.data.tasks.slice();
   const mineA=isAdmin()?myTasks():[];
@@ -1423,8 +1434,10 @@ document.addEventListener("click",async e=>{
   if(a==="undismiss"){e.stopPropagation();dismissed.delete(el.dataset.k);store.set("cx_dismissed",[...dismissed]);if(sheetEl.innerHTML){closeSheet();return sheetNotifs()}return render()}
   if(a==="ordersopen"){S.ordersOpen=!S.ordersOpen;return render()}
   if(a==="tab"){if(id==="chat")S.chatWith=null;S.tab=id;S.freezer=null;S.chatScrolled=false;window.scrollTo(0,0);return render()}
+  if(a==="oinktest"){oinkT=0;oink();return}
   if(a==="chatnew"){if(isStaff()&&!S.readonly&&S.chatWith)sheetChat();return}
-  if(a==="chatwith"){S.chatWith=id;S.chatScrolled=false;return render()}
+  if(a==="chatwith"){S.chatWith=id;S.chatScrolled=false;S.chatDraft="";render();const c=document.getElementById("cin");if(c)c.focus();return}
+  if(a==="chatsend"){return chatSend()}
   if(a==="chatback"){S.chatWith=null;window.scrollTo(0,0);return render()}
   if(a==="chatrx"){if(!isStaff()||S.readonly)return;const m=S.data.chat.find(x=>x.id===id);if(!m)return;const me=S.session.user;
     try{if(isG(m)){const cur=(m.rx||{})[me];await db.doc("chat/"+id).update({["rx."+me]:cur===el.dataset.r?"":el.dataset.r,["seen."+me]:(m.seen||{})[me]||Date.now()})}
@@ -1518,7 +1531,10 @@ render();
     unsubT=db.collection("tasks").onSnapshot(snap=>{S.data.tasks=snap.docs.map(d=>({id:d.id,...d.data()}));if(sheetEl.innerHTML)return;sched()},err=>console.warn("tasks",err));
     const minD=isoD(new Date(Date.now()-864e5));
     const u2=db.collection("workorders").where("date",">=",minD).onSnapshot(snap=>{S.data.workorders=snap.docs.map(d=>({id:d.id,...d.data()}));if(sheetEl.innerHTML)return;sched()},err=>console.warn("workorders",err));
-    const me=S.session.user,cA={},cB={},cG={};const mergeChat=()=>{S.data.chat=Object.values({...cG,...cB,...cA});chatMarks();if(sheetEl.innerHTML)return;sched()};
+    const me=S.session.user,cA={},cB={},cG={};const t0c=Date.now(),seenC=new Set();const mergeChat=()=>{S.data.chat=Object.values({...cG,...cB,...cA});
+      for(const m of S.data.chat){if(seenC.has(m.id))continue;seenC.add(m.id);if(m.from===me||(m.at||0)<t0c)continue;
+        const here=S.tab==="chat"&&S.chatWith===(isG(m)?"grupo":m.from)&&!document.hidden;if(here){oink();continue}
+        showLocal(isG(m)?"Grupo · "+uname(m.from):m.kind==="task"?"Nueva tarea: "+m.title:m.kind==="wo"?"Nueva orden: "+m.title:"Mensaje de "+uname(m.from),m.kind==="msg"?(m.text||"📷 Foto"):(m.text||""),"ch:"+(isG(m)?"grupo":m.from))}chatMarks();if(sheetEl.innerHTML)return;sched()};
     const cs1=db.collection("chat").where("to","==",me).onSnapshot(snap=>{for(const k in cA)delete cA[k];snap.docs.forEach(d=>cA[d.id]={id:d.id,...d.data()});mergeChat()},err=>console.warn("chat",err));
     const cs2=db.collection("chat").where("from","==",me).onSnapshot(snap=>{for(const k in cB)delete cB[k];snap.docs.forEach(d=>cB[d.id]={id:d.id,...d.data()});mergeChat()},err=>console.warn("chat",err));
     const cs3=db.collection("chat").where("to","==","grupo").onSnapshot(snap=>{for(const k in cG)delete cG[k];snap.docs.forEach(d=>cG[d.id]={id:d.id,...d.data()});mergeChat()},err=>console.warn("chat grupo",err));
@@ -1548,9 +1564,12 @@ render();
 
 setInterval(()=>{if(S.session&&S.loaded&&!sheetEl.innerHTML)render()},60000);
 
-function showLocal(t,b,tag){
+/* Sonido de puerquito y vibración cuando llega un aviso con la app abierta. */
+let oinkA=null,oinkT=0;function oink(){if(Date.now()-oinkT<1500)return;oinkT=Date.now();try{if(navigator.vibrate)navigator.vibrate([200,100,200,100,400])}catch(_){}
+  try{if(!oinkA)oinkA=new Audio("icons/puerquito.mp3");oinkA.currentTime=0;oinkA.play().catch(()=>{})}catch(_){}}
+function showLocal(t,b,tag){oink();
   if(!("Notification" in window)||Notification.permission!=="granted"){toast(t);return}
-  (navigator.serviceWorker?navigator.serviceWorker.ready.then(r=>r.showNotification(t,{body:b,icon:"icons/icon-192.png",badge:"icons/icon-192.png",tag,renotify:true})):Promise.reject()).catch(()=>{try{new Notification(t,{body:b})}catch(e){}})}
+  (navigator.serviceWorker?navigator.serviceWorker.ready.then(r=>r.showNotification(t,{body:b,icon:"icons/icon-192.png",badge:"icons/icon-192.png",tag,renotify:true,vibrate:[200,100,200,100,400]})):Promise.reject()).catch(()=>{try{new Notification(t,{body:b})}catch(e){}})}
 /* ---------- avisos del sistema (mientras la app esté abierta o en segundo plano) ---------- */
 const seen=new Set(store.get("cx_seen")||[]);
 /* Al tocar una notificación se abre la sección de la que trata. */
