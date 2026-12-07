@@ -780,7 +780,10 @@ function voiceScore(text){const t=nrm(text).replace(/[.,;:!?¿¡]/g," ").replace
   return {t,ord,task,ped,out:cnt(OUTW,t),inn:cnt(INW,t)}}
 /* Decide qué quiso decir: ingreso, salida, orden de trabajo o tarea (las dos últimas solo administradores).
    Pesa las señales en lugar de buscar una sola palabra, para entender frases dichas a la manera de cada uno. */
+/* "me quedan 2 brazos", "solo hay 3 nucas", "quedó 1 chuletero": se dice lo que queda y sale el resto de ese producto. */
+const LEFTW=/\b(me queda|me quedan|nos queda|nos quedan|queda|quedan|quedaron|quedo|solo hay|hay solo|solamente hay|hay solamente|unicamente hay|ahora hay|ya solo hay|tengo solo|solo tengo|tenemos solo|solo tenemos)\b/;
 function voiceIntent(text,known){const v=voiceScore(text);known=known||0;
+  if(known&&LEFTW.test(v.t)&&!(isAdmin()&&(ORDW.test(v.t)||TASKW.test(v.t)))&&!/\b(pedido|pedidos)\b/.test(v.t))return "left";
   const stock=known*2+(v.out+v.inn)*2;
   if(v.ped>=6&&!(isAdmin()&&(ORDW.test(v.t)||TASKW.test(v.t))))return "pedido";
   if(v.ped>=4&&!known&&!(isAdmin()&&(ORDW.test(v.t)||TASKW.test(v.t)))&&v.out+v.inn===0)return "pedido";
@@ -811,16 +814,42 @@ function handleVoiceText(txt,force){
   if(kind==="task"){const w=parseWorkOrder(txt.replace(/\b(nueva |crea |asigna |asignar )?tarea\b/i,"orden"));return sheetTask(null,{title:w.title,assignee:w.assignees[0]||"",due:w.date===todayISO()?"":w.date,detail:[w.time?"A las "+w.time:"",w.code?"Código "+w.code:"",w.dest?"Destino: "+w.dest:""].filter(Boolean).join(" · ")})}
   if(kind==="none"||!r.items.length)return sheetVoiceUnclear(txt,!r.items.length&&kind!=="none");
   if(!base){toast("Primero crea un congelador.");return}
+  if(kind==="left"){const t=nrm(txt);const bod=/\bibarra\b/.test(t)?"ibarra":/\bnatabuela\b/.test(t)?"natabuela":(r.freezer&&r.freezer!==base?r.freezer.bodega:S.bodega);return sheetVoiceLeft(bod,r.items,txt)}
   let f=r.freezer;if(kind==="out"&&f===base){const g=bestFreezerFor(r.items,f.bodega);if(g)f=g}
   (kind==="out"?sheetVoiceOut:sheetVoiceConfirm)(f,r.items,txt)}
+/* Conteo: por cada producto dicho, lo que queda en la bodega. La diferencia se registra como salida
+   (primero de lo congelado, luego semicongelado y al final fresco, en el congelador que más tenga).
+   Los productos que no se mencionan no cambian. */
+function sheetVoiceLeft(bod,items,txt){
+  const fzs=()=>S.data.freezers.filter(x=>x.bodega===bod).sort((a,b)=>(a.createdAt||0)-(b.createdAt||0));
+  const ORD=["congelado","semi","fresco"],KEY={congelado:"frozen",semi:"semi",fresco:"fresh"},SN={congelado:"congeladas",semi:"semicongeladas",fresco:"frescas"};
+  const list=items.filter(x=>x.product).map(x=>({product:x.product,left:x.qty,state:x.state||null}));const unk=items.filter(x=>!x.product);
+  const plan=()=>{const out=[];for(const it of list){const avail=[];for(const f of fzs()){const d=detail([f.id])[it.product]||{fresh:0,semi:0,frozen:0};for(const st of ORD)avail.push({f,st,n:d[KEY[st]]})}
+      const pool=avail.filter(a=>!it.state||a.st===it.state);const had=pool.reduce((a,x)=>a+x.n,0);let go=Math.max(0,had-it.left);const takes=[];
+      for(const st of ORD)for(const a of pool.filter(x=>x.st===st).sort((x,y)=>y.n-x.n)){if(go<=0)break;const q=Math.min(go,a.n);if(q>0){takes.push({f:a.f,st,q});go-=q}}
+      out.push({it,had,takes,out:takes.reduce((a,x)=>a+x.q,0)})}return out};
+  const draw=fm=>{const P=plan();fm._plan=P;fm.querySelector("#ll").innerHTML=P.map((p,i)=>{const nm=(prodById(p.it.product)||{}).name;const stl=p.it.state?" ("+({congelado:"congelado",semi:"semicongelado",fresco:"fresco"})[p.it.state]+")":"";
+      return `<div class="card" style="padding:12px 14px;display:grid;gap:6px"><div style="display:flex;gap:10px;align-items:center"><div class="grow"><b>${esc(nm)}</b>${stl?`<span class="muted">${esc(stl)}</span>`:""}</div><span class="muted">quedan</span><input type="number" inputmode="numeric" min="0" step="1" value="${p.it.left}" data-l="${i}" style="width:74px;text-align:right"><button type="button" class="ax" data-rm="${i}" aria-label="Quitar">✕</button></div>
+      <div class="muted" style="font-size:14px">Había ${U(p.had)}${stl} · ${p.out?`<b style="color:var(--red)">salen ${U(p.out)}</b>`:p.it.left>p.had?`<span class="err" style="margin:0">dices que quedan más de los que hay; para sumar usa un ingreso</span>`:"sin cambios"}</div></div>`}).join("")||'<div class="empty">No quedó ningún producto.</div>'};
+  openSheet(`<h3>Lo que queda en ${esc(bname(bod))}</h3><p class="muted" style="margin:0">“${esc(txt)}”</p>
+  <p class="muted" style="margin:0;font-size:14px">Lo que falta se registra como salida. Los productos que no mencionaste no cambian.</p>
+  <label>Bodega<select id="lb">${BODEGAS.map(b=>`<option value="${b.id}" ${b.id===bod?"selected":""}>${esc(b.name)}</option>`).join("")}</select></label>
+  <div id="ll" style="display:grid;gap:10px"></div>${unk.length?`<p class="err" style="margin:0">No conozco: ${unk.map(x=>esc(x.newName)).join(", ")}. No se toca.</p>`:""}`,
+  async fm=>{need();const P=plan().filter(p=>p.out>0);if(!P.length)throw new Error("No hay nada que sacar: lo que queda es igual o más de lo registrado.");
+    const b=db.batch(),now=Date.now();let k=0;for(const p of P)for(const t of p.takes)b.set(db.collection("moves").doc(),{freezer:t.f.id,bodega:t.f.bodega,product:p.it.product,qty:t.q,unit:"u",state:t.st,type:"out",note:`Conteo: quedan ${p.it.left}`,by:S.session.user,at:now+(k++)});
+    await b.commit();toast(`Salida registrada: ${P.reduce((a,p)=>a+p.out,0)} u. en ${bname(bod)}`)},
+  fm=>{fm.querySelector("[type=submit]").textContent="Registrar salida";draw(fm);
+    fm.querySelector("#lb").onchange=e=>{bod=e.target.value;fm.querySelector("h3").textContent="Lo que queda en "+bname(bod);draw(fm)};
+    fm.querySelector("#ll").onclick=e=>{const b=e.target.closest("[data-rm]");if(b){list.splice(+b.dataset.rm,1);draw(fm)}};
+    fm.querySelector("#ll").onchange=e=>{const i=e.target.dataset.l;if(i!==undefined){const v=parseInt(e.target.value,10);if(v>=0){list[+i].left=v;draw(fm)}}}})}
 /* No quedó claro: muestra lo que se escuchó, deja corregirlo y elegir qué hacer. */
 function sheetVoiceUnclear(txt,noItems){
   const A=isAdmin();
   openSheet(`<h3>¿Qué quieres hacer?</h3><p class="muted" style="margin:0">${noItems?"No reconocí productos ni cantidades.":"No me quedó claro."} Corrige el texto si hace falta y elige una opción.${A?"":" Por voz puedes ingresar, sacar producto o crear pedidos."}</p>
   <label>Lo que escuché<textarea id="vt" rows="3">${esc(txt)}</textarea></label>
-  <div class="pills" id="vk"><button type="button" data-k="in" aria-pressed="false">Ingreso</button><button type="button" data-k="out" aria-pressed="false">Salida</button><button type="button" data-k="pedido" aria-pressed="false">Pedido</button>${A?`<button type="button" data-k="order" aria-pressed="false">Orden de trabajo</button><button type="button" data-k="task" aria-pressed="false">Tarea</button>`:""}</div>`,
+  <div class="pills" id="vk"><button type="button" data-k="in" aria-pressed="false">Ingreso</button><button type="button" data-k="out" aria-pressed="false">Salida</button><button type="button" data-k="left" aria-pressed="false">Lo que queda</button><button type="button" data-k="pedido" aria-pressed="false">Pedido</button>${A?`<button type="button" data-k="order" aria-pressed="false">Orden de trabajo</button><button type="button" data-k="task" aria-pressed="false">Tarea</button>`:""}</div>`,
   async fm=>{const t=fm.querySelector("#vt").value.trim();if(!t)throw new Error("Escribe o dicta qué quieres hacer.");const k=fm.dataset.k;if(!k)throw new Error("Elige una opción.");
-    if((k==="in"||k==="out")){const base=S.data.freezers.find(x=>x.bodega===S.bodega)||S.data.freezers[0];const r=base?parseDictation(t,base):{items:[]};
+    if((k==="in"||k==="out"||k==="left")){const base=S.data.freezers.find(x=>x.bodega===S.bodega)||S.data.freezers[0];const r=base?parseDictation(t,base):{items:[]};
       if(!r.items.length)throw new Error("No encuentro productos con cantidad. Ej.: 10 chuleteros frescos.")}
     setTimeout(()=>handleVoiceText(t,k),60)},
   fm=>{fm.querySelector("[type=submit]").textContent="Continuar";
