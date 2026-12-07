@@ -656,15 +656,17 @@ window.__parseDictation=parseDictation;
 /* ---------- Dictado de un toque: escribe lo que oye dentro de un cuadro de texto ----------
    Un solo reconocedor para toda la app, reutilizado (crear uno nuevo cada vez dejaba sordo al segundo dictado en Android).
    En Android escucha por tramos y se vuelve a encender solo hasta que tocas "Detener". */
-const Dict=(()=>{let R=null,on=false,active=false,base="",ta=null,cb=null,queued=false,guard=null,errMsg="";
+const Dict=(()=>{let R=null,on=false,active=false,base="",ta=null,cb=null,queued=false,guard=null,errMsg="",wd=null,started=false;
+  /* Si el teléfono deja el micrófono "colgado" (no avisa que terminó), se descarta y se crea uno nuevo. */
+  const reset=()=>{const r=R;R=null;active=false;queued=false;if(r){r.onstart=r.onresult=r.onerror=r.onend=null;try{r.abort()}catch(_){}}};
   const AND=/android/i.test(navigator.userAgent);
   const SRc=()=>window.SpeechRecognition||window.webkitSpeechRecognition;
   const st=(x,m)=>{if(cb)try{cb(x,m)}catch(_){}};
   const getR=()=>{if(R)return R;const C=SRc();R=new C();R.interimResults=true;R.maxAlternatives=1;
-    R.onstart=()=>{active=true;st("on")};
+    R.onstart=()=>{active=true;started=true;clearTimeout(wd);st("on")};
     R.onresult=e=>{if(!on||!ta)return;let fin="",tmp="";for(let i=0;i<e.results.length;i++){const r=e.results[i];if(r.isFinal)fin+=r[0].transcript+" ";else tmp+=r[0].transcript+" "}
       ta.value=(base+" "+fin+tmp).replace(/\s+/g," ").trim();ta.dispatchEvent(new Event("input"))};
-    R.onerror=e=>{if(e.error==="not-allowed"||e.error==="service-not-allowed"){on=false;st("off","Permite el micrófono para dictar (o usa el 🎤 del teclado).")}
+    R.onerror=e=>{if(e.error&&e.error!=="no-speech"&&e.error!=="aborted")errMsg=e.error;if(e.error==="not-allowed"||e.error==="service-not-allowed"){on=false;st("off","Permite el micrófono para dictar (o usa el 🎤 del teclado).")}
       else if(e.error==="language-not-supported"&&typeof VLANGS!=="undefined"&&vli<VLANGS.length-1){vli++;store.set("cx_vlang",vli)}
       else if(e.error==="audio-capture")st("on","El micrófono está ocupado por otra app (llamada, WhatsApp…).");
       else if(e.error==="network")st("on","El dictado necesita internet. Revisa los datos o el Wi-Fi.")};
@@ -672,14 +674,16 @@ const Dict=(()=>{let R=null,on=false,active=false,base="",ta=null,cb=null,queued
       if(queued){queued=false;begin();return}
       if(on&&ta&&document.body.contains(ta)){setTimeout(()=>{if(on&&!active)begin()},60)}else{on=false;st("off")}};
     return R};
-  const begin=()=>{let r;try{r=getR()}catch(_){on=false;st("off","Este teléfono no permite dictar aquí. Usa el 🎤 del teclado.");return}
-    if(active){queued=true;try{r.stop()}catch(_){}return}
-    r.lang=(typeof VLANGS!=="undefined"&&VLANGS[vli])||"es-EC";r.continuous=!AND;
-    try{r.start()}catch(_){queued=true;try{r.stop()}catch(_){}setTimeout(()=>{if(queued&&!active){queued=false;try{r.abort()}catch(_){}R=null;begin()}},1200)}};
+  let tries=0;
+  const begin=()=>{if(active){reset()}let r;try{r=getR()}catch(_){on=false;st("off","Este teléfono no permite dictar aquí. Usa el 🎤 del teclado.");return}
+    r.lang=(typeof VLANGS!=="undefined"&&VLANGS[vli])||"es-EC";r.continuous=!AND;started=false;
+    try{r.start()}catch(_){reset();if(tries++<2)return setTimeout(begin,150)}
+    /* Vigilante: si en 2,5 s el micrófono no arrancó, se crea uno nuevo (hasta 3 veces). */
+    clearTimeout(wd);wd=setTimeout(()=>{if(on&&!started){reset();if(tries++<3){st("wait","Reiniciando micrófono…");begin()}else{on=false;st("off","No pude abrir el micrófono"+(errMsg?" ("+errMsg+")":"")+". Escribe o usa el 🎤 del teclado.")}}},2500)};
   return {ok:()=>!!SRc(),get on(){return on},
-    start(t,c){if(on)this.stop();ta=t;cb=c;base=t.value.trim();on=true;st("wait");begin();
+    start(t,c){if(on)this.stop();reset();tries=0;errMsg="";ta=t;cb=c;base=t.value.trim();on=true;st("wait");begin();
       clearInterval(guard);guard=setInterval(()=>{if(!ta||!document.body.contains(ta)){this.stop();clearInterval(guard)}},500)},
-    stop(){const was=on;on=false;queued=false;clearInterval(guard);if(R&&active)try{R.stop()}catch(_){}if(was)st("off")}}})();
+    stop(){const was=on;on=false;queued=false;clearInterval(guard);clearTimeout(wd);if(R&&active){try{R.stop()}catch(_){}const r=R;setTimeout(()=>{if(R===r&&active)reset()},1200)}if(was)st("off")}}})();
 /* Botón de micrófono para cualquier cuadro: tocar = empezar, tocar otra vez = detener. */
 function bindMic(btn,ta,note){const L={wait:"⏳ Preparando micrófono…",on:"⏹ Detener",off:"🎤 Hablar"};
   const set=(x,m)=>{btn.textContent=L[x]||L.off;btn.classList.toggle("red",x==="off");btn.classList.toggle("listening",x!=="off");if(note)note.textContent=m||(x==="on"?"Te escucho… habla con normalidad.":x==="wait"?"":"");if(x==="on"&&navigator.vibrate&&!btn._vib){btn._vib=1;navigator.vibrate(30)}if(x==="off")btn._vib=0};
@@ -859,11 +863,11 @@ window.__handleVoiceText=handleVoiceText;
    Entiende frases libres y devuelve cambios; la persona los revisa y confirma.
    Si no responde (sin internet o límite diario), se usa el dictado de siempre. */
 const ASSIST_URL="https://asistente-carniceros.dguaranguay.workers.dev";
-const ASSIST_MODEL="@cf/openai/gpt-oss-120b";
+const ASSIST_MODEL="@cf/mistralai/mistral-small-3.1-24b-instruct";
 /* Instrucciones del asistente (viven aquí para poder mejorarlas publicando la app). */
 function assistPrompt(c){return `Eres el asistente de la app de bodegas de congeladores de la carnicería "Carniceros" (Ecuador).
 Conviertes lo que dice la persona en cambios para la app. Responde SOLO con un objeto JSON válido (comillas dobles), sin texto antes ni después:
-{"say":"...","actions":[ ... ]}   ("say" = qué entendiste, en una frase corta en español)
+{"say":"...","actions":[ ... ]}   ("say" = qué entendiste, máximo 10 palabras en español)
 
 Hoy es ${c.today} (${c.weekday}). Calendario: ${c.cal}. Habla: ${c.user} (${c.admin?"administrador":"bodeguero"}). Bodega abierta en la app: ${c.bodega}.
 Bodegas: natabuela, ibarra.
@@ -898,7 +902,7 @@ function assistContext(){const now=new Date();
   return {cal:cal.join(", "),today:todayISO(),weekday:now.toLocaleDateString("es-EC",{weekday:"long"}),user:S.session.user,admin:isAdmin(),bodega:S.bodega,
     freezers:S.data.freezers.map(f=>({name:f.name,bodega:f.bodega})),products:S.data.products.map(p=>p.name),users:USERS,stock}}
 async function askAssistant(text){try{const ac=new AbortController();const tm=setTimeout(()=>ac.abort(),20000);
-  const r=await fetch(ASSIST_URL,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({model:ASSIST_MODEL,effort:"low",max:2000,system:assistPrompt(assistContext()),text}),signal:ac.signal});clearTimeout(tm);
+  const r=await fetch(ASSIST_URL,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({model:ASSIST_MODEL,json:true,max:900,system:assistPrompt(assistContext()),text}),signal:ac.signal});clearTimeout(tm);
   const j=await r.json().catch(()=>({}));if(!r.ok){if(j.error==="limite")toast("El asistente llegó a su límite de hoy; uso el dictado normal");return null}
   const t=String(j.text||"");const a=t.indexOf("{"),b=t.lastIndexOf("}");if(a<0||b<a)return null;const o=JSON.parse(t.slice(a,b+1));
   return {actions:Array.isArray(o.actions)?o.actions.slice(0,20):[],say:String(o.say||"")}}catch(_){return null}}
