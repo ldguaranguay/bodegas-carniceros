@@ -11,7 +11,7 @@ service cloud.firestore {
       allow write: if isBodeguero() && col in ['freezers', 'products', 'supplies', 'orders', 'moves'];
     }
     // Tareas: el administrador asigna y elimina (queda marcada, nunca se borra).
-    // El bodeguero asignado solo puede terminarla, y solo con foto.
+    // El bodeguero asignado solo puede terminarla (la foto es opcional).
     match /tasks/{id} {
       allow read: if isBodeguero();
       allow create: if isAdmin() && request.resource.data.status == 'pendiente';
@@ -20,12 +20,12 @@ service cloud.firestore {
             && resource.data.status == 'pendiente'
             && resource.data.assignee + '@carniceros.app' == email()
             && request.resource.data.status == 'hecha'
-            && request.resource.data.hasPhoto == true
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'note', 'doneAt', 'doneBy', 'hasPhoto'])
-            && existsAfter(/databases/$(db)/documents/taskPhotos/$(id)));
+            && (request.resource.data.hasPhoto == false
+                || existsAfter(/databases/$(db)/documents/taskPhotos/$(id))));
       allow delete: if false;
     }
-    // Fotos de tareas terminadas: se guardan una vez y no se pueden cambiar ni borrar.
+    // Fotos de tareas terminadas y de pedidos: se guardan una vez y no se pueden cambiar ni borrar.
     match /taskPhotos/{id} {
       allow read: if isBodeguero();
       allow create: if isBodeguero() && request.resource.data.img is string && request.resource.data.img.size() < 900000;

@@ -163,6 +163,8 @@ html,body{overscroll-behavior-y:contain}
 .bar2>div{height:100%;border-radius:3px}
 .task .grow b{font-weight:600}
 .task .who2{display:inline-block;font-size:12px;font-weight:600;padding:2px 8px;border-radius:99px;background:color-mix(in srgb,var(--ice) 14%,transparent);color:var(--ice);margin-right:6px}
+[hidden]{display:none!important}img.thumb:not([src]){visibility:hidden}.mic{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}.btn.micbig{min-height:64px;font-size:18px;border-radius:16px}
+.pf{display:grid;gap:8px}.pf img{width:100%;max-height:280px;object-fit:contain;border-radius:12px;background:var(--fill)}.pf .btn{text-align:center}
 .thumb{width:56px;height:56px;border-radius:12px;object-fit:cover;flex:none;background:var(--fill)}
 .shot{display:grid;place-items:center;gap:8px;border:2px dashed var(--line);border-radius:16px;padding:22px;text-align:center;color:var(--sub);cursor:pointer}
 .shot img{width:100%;max-height:300px;object-fit:contain;border-radius:12px}
@@ -346,7 +348,7 @@ function notifCard(){
 }
 function orderRow(o,withActions){const d=daysTo(o.due);const cls=o.done?"":d<0?"late":d<=2?"soon":"";const tag=o.done?"Entregado":d<0?`Vencido hace ${-d} d`:d===0?"Hoy":d===1?"Mañana":`En ${d} días`;
   const dt=new Date(o.due+"T00:00:00");
-  return `<div class="orow ${cls}" ${canEdit()?`data-a="editorder" data-id="${esc(o.id)}" style="cursor:pointer"`:""}><div class="odate"><b>${dt.getDate()}</b><span>${dt.toLocaleDateString("es-EC",{month:"short"}).replace(".","")}</span></div><div class="grow"><div class="${o.done?"done":""}" style="font-weight:600">${esc(o.title)}</div><div class="muted">${o.dest?"📍 "+esc(o.dest):"Sin lugar de destino"}${o.note?" · "+esc(o.note):""}</div>
+  return `<div class="orow ${cls}" ${canEdit()?`data-a="editorder" data-id="${esc(o.id)}" style="cursor:pointer"`:""}><div class="odate"><b>${dt.getDate()}</b><span>${dt.toLocaleDateString("es-EC",{month:"short"}).replace(".","")}</span></div>${o.photo?`<img class="thumb" data-thumb="${esc(o.photo)}" alt="">${(setTimeout(loadThumbs,0),"")}`:""}<div class="grow"><div class="${o.done?"done":""}" style="font-weight:600">${esc(o.title)}</div><div class="muted">${o.dest?"📍 "+esc(o.dest):"Sin lugar de destino"}${o.note?" · "+esc(o.note):""}</div>
   ${withActions&&canEdit()&&!o.done?`<button class="btn sm ${d<=0?"":"ghost"}" style="margin-top:8px;white-space:nowrap;display:inline-block" data-a="deliver" data-id="${esc(o.id)}">✓ Marcar entregado</button>`:""}${withActions&&canEdit()&&o.done?`<button class="link" style="margin-top:6px;font-size:14px" data-a="undeliver" data-id="${esc(o.id)}">Deshacer</button>`:""}</div><span class="chip otag">${tag}</span></div>`}
 function homeOrders(){
   const os=S.data.orders.filter(o=>!o.done&&o.due).sort((a,b)=>a.due.localeCompare(b.due));
@@ -428,7 +430,7 @@ function viewOrders(){
   <h2>Próximos</h2>
   <div class="card list">${mine.map(o=>{const d=daysTo(o.due);const tag=o.done?"Listo":d<0?"Vencido":d===0?"Hoy":d===1?"Mañana":`En ${d} días`;
    return `<div>${canEdit()?`<button data-a="toggleorder" data-id="${esc(o.id)}" aria-label="Marcar" style="width:26px;height:26px;border-radius:50%;border:2px solid ${o.done?"var(--ok)":"var(--line)"};background:${o.done?"var(--ok)":"transparent"};color:#fff;font-size:14px;flex:none">${o.done?"✓":""}</button>`:""}
-   <div class="grow" ${canEdit()?`data-a="editorder" data-id="${esc(o.id)}" style="cursor:pointer"`:""}><div class="${o.done?"done":""}">${esc(o.title)}</div><div class="muted">${esc(fmtDate(o.due))}${o.note?" · "+esc(o.note):""}${o.dest?" · 📍 "+esc(o.dest):""}</div></div>
+   ${o.photo?`<img class="thumb" style="width:44px;height:44px" data-thumb="${esc(o.photo)}" alt="" ${canEdit()?`data-a="editorder" data-id="${esc(o.id)}"`:""}>${(setTimeout(loadThumbs,0),"")}`:""}   <div class="grow" ${canEdit()?`data-a="editorder" data-id="${esc(o.id)}" style="cursor:pointer"`:""}><div class="${o.done?"done":""}">${esc(o.title)}</div><div class="muted">${esc(fmtDate(o.due))}${o.note?" · "+esc(o.note):""}${o.dest?" · 📍 "+esc(o.dest):""}</div></div>
    <span class="chip" style="${!o.done&&d<=2?"background:color-mix(in srgb,var(--amber) 20%,transparent);color:var(--amber)":""}">${tag}</span>
    ${canEdit()?`<button data-a="delorder" data-id="${esc(o.id)}" class="muted" aria-label="Eliminar">✕</button>`:""}</div>`}).join("")||'<div class="empty">No hay pedidos programados.</div>'}</div>`;
 }
@@ -440,7 +442,7 @@ function homeTasks(){
   return woCard+homeTasks0()}
 function homeTasks0(){
   const mt=myTasks();if(!mt.length)return"";const k=alertKey.t(mt);if(dismissed.has(k))return"";const n=mt.length,adm=false;
-  return `<div class="alerts"><div class="alert" style="background:color-mix(in srgb,var(--ice) 13%,var(--card));cursor:pointer" data-swipe="${esc(k)}" data-a="goalert" data-kind="t"><i style="background:var(--ice)">✓</i><div class="grow"><b>${adm?`${n} tarea${n===1?"":"s"} sin terminar en el equipo`:`Tienes ${n} tarea${n===1?"":"s"} asignada${n===1?"":"s"}`}</b><span class="muted">${adm?"Toca para ver quién las tiene":"Tócala para terminarla con una foto"}</span></div><button class="ax" data-a="dismiss" data-k="${esc(k)}" aria-label="Quitar aviso">✕</button></div></div>`}
+  return `<div class="alerts"><div class="alert" style="background:color-mix(in srgb,var(--ice) 13%,var(--card));cursor:pointer" data-swipe="${esc(k)}" data-a="goalert" data-kind="t"><i style="background:var(--ice)">✓</i><div class="grow"><b>${adm?`${n} tarea${n===1?"":"s"} sin terminar en el equipo`:`Tienes ${n} tarea${n===1?"":"s"} asignada${n===1?"":"s"}`}</b><span class="muted">${adm?"Toca para ver quién las tiene":"Tócala para terminarla"}</span></div><button class="ax" data-a="dismiss" data-k="${esc(k)}" aria-label="Quitar aviso">✕</button></div></div>`}
 const dtf=t=>{const d=new Date(t||0);return d.toLocaleDateString("es-EC",{day:"numeric",month:"short"})+" "+d.toLocaleTimeString("es-EC",{hour:"2-digit",minute:"2-digit"})};
 function taskRow(t){
   const due=t.due?daysTo(t.due):null;const cls=t.status!=="pendiente"||due===null?"":due<0?"late":due<=1?"soon":"";
@@ -448,7 +450,7 @@ function taskRow(t){
   const sub=t.status==="hecha"?`Terminada ${dtf(t.doneAt)}${t.note?` · “${esc(t.note)}”`:""}`:t.status==="eliminada"?`Eliminada ${dtf(t.deletedAt)} por ${esc(uname(t.deletedBy))}`:`${t.detail?esc(t.detail)+" · ":""}Asignada ${dtf(t.createdAt)}${t.due?" · para el "+esc(fmtDate(t.due)):""}`;
   const mine=t.status==="pendiente"&&t.assignee===S.session.user;
   return `<div class="orow task ${cls}" data-a="opentask" data-id="${esc(t.id)}" style="cursor:pointer">${t.hasPhoto?`<img class="thumb" data-thumb="${esc(t.id)}" alt="">`:""}<div class="grow"><div>${isAdmin()||t.assignee!==S.session.user?`<span class="who2">${esc(uname(t.assignee))}</span>`:""}<b class="${t.status==="eliminada"?"done":""}">${esc(t.title)}</b></div><div class="muted">${sub}</div>
-  ${mine&&!S.readonly?`<button class="btn sm" style="margin-top:8px" data-a="finishtask" data-id="${esc(t.id)}">📷 Terminar con foto</button>`:""}</div>${st}</div>`}
+  ${mine&&!S.readonly?`<button class="btn sm" style="margin-top:8px" data-a="finishtask" data-id="${esc(t.id)}">✓ Terminar</button>`:""}</div>${st}</div>`}
 function viewTasks(){
   const all=S.data.tasks.slice();
   const mineA=isAdmin()?myTasks():[];
@@ -460,7 +462,7 @@ function viewTasks(){
   const histHtml=groups.map(g=>g.k===todayISO()?`<h3 class="hday">Hoy <small>${g.items.length}</small></h3><div class="card list olist">${g.items.map(taskRow).join("")}</div>`:
     `<details class="odone hdet"><summary class="muted"><b>${esc(dname(g.k))}</b> · ${g.items.length} actividad${g.items.length===1?"":"es"}</summary><div class="card list olist" style="margin-top:8px">${g.items.map(taskRow).join("")}</div></details>`).join("");
   setTimeout(loadThumbs,0);
-  return `<h1>Tareas</h1><p class="lead">${isAdmin()?"Asigna tareas a cada bodeguero. Se terminan solo con una foto del trabajo hecho.":"Tus tareas asignadas. Para terminar una, toma una foto del trabajo hecho."}</p>
+  return `<h1>Tareas</h1><p class="lead">${isAdmin()?"Asigna tareas a cada bodeguero. Al terminarlas pueden poner una foto. Tú también puedes marcarlas como hechas.":"Tus tareas asignadas. Al terminar una, toca ✓ Terminar (la foto es opcional)."}</p>
   ${isAdmin()?`<p style="margin-top:16px"><button class="btn" data-a="newtask">＋ Asignar tarea</button></p>`:""}
   ${woSection()}
   ${mineA.length?`<h2>Mis tareas <small>${mineA.length}</small></h2><div class="card list olist">${mineA.map(taskRow).join("")}</div>`:""}
@@ -494,19 +496,35 @@ function sheetTask(e,pre){const P0=e||pre||null;
 function shrink(file){return new Promise((ok,ko)=>{const url=URL.createObjectURL(file);const im=new Image();im.onload=()=>{const M=1280;let w=im.naturalWidth,h=im.naturalHeight;const k=Math.min(1,M/Math.max(w,h));w=Math.round(w*k);h=Math.round(h*k);
   const c=document.createElement("canvas");c.width=w;c.height=h;c.getContext("2d").drawImage(im,0,0,w,h);URL.revokeObjectURL(url);
   let q=.7,out=c.toDataURL("image/jpeg",q);while(out.length>700000&&q>.3){q-=.1;out=c.toDataURL("image/jpeg",q)}ok(out)};im.onerror=()=>ko(new Error("No se pudo leer la foto. Intenta otra vez."));im.src=url})}
-function sheetFinish(t){
-  let img="";
-  openSheet(`<h3>Terminar: ${esc(t.title)}</h3>${t.detail?`<p class="muted" style="margin:0">${esc(t.detail)}</p>`:""}
-  <label>Foto del trabajo terminado (obligatoria)</label>
-  <label class="shot" id="sh"><input id="tf" type="file" accept="image/*" capture="environment" hidden><span style="font-size:34px">📷</span><b style="color:var(--ink)">Abrir la cámara</b><span>Toma una foto de la tarea hecha</span></label>
-  <label>Observación (opcional)<textarea id="tn" maxlength="300" placeholder="Algo que el administrador deba saber"></textarea></label>`,
-  async fm=>{need();if(!img)throw new Error("Toma la foto del trabajo terminado para poder cerrarla.");
-    const now=Date.now(),b=db.batch();
-    b.set(db.doc("taskPhotos/"+t.id),{img,by:S.session.user,at:now});
-    b.update(db.doc("tasks/"+t.id),{status:"hecha",note:fm.querySelector("#tn").value.trim(),doneAt:now,doneBy:S.session.user,hasPhoto:true});
-    await b.commit();photoCache[t.id]=img;toast("Tarea terminada ✓")},
-  fm=>{fm.querySelector("[type=submit]").textContent="Terminar tarea";const inp=fm.querySelector("#tf"),box=fm.querySelector("#sh");
-    inp.onchange=async()=>{const f=inp.files&&inp.files[0];if(!f)return;document.getElementById("se").textContent="";box.innerHTML='<span class="muted">Preparando foto…</span>';try{img=await shrink(f);box.innerHTML=`<img src="${img}" alt="Foto"><span>Toca para tomar otra</span>`;box.appendChild(inp)}catch(e){box.innerHTML=`<span class="err">${esc(e.message)}</span>`;box.appendChild(inp)}}});
+/* Foto opcional: cámara o archivo. Después de la cámara: "Usar esta" o "Tomar otra". */
+const photoField=(label)=>`<div class="pf" data-pf><div class="muted" style="font-size:14px">${label}</div>
+  <div data-pfprev hidden style="display:grid;gap:8px"><img alt="Foto"><div class="row" data-pfask><button type="button" class="btn" data-pfuse>✓ Usar esta</button><button type="button" class="btn ghost" data-pfagain>↻ Tomar otra</button></div>
+  <button type="button" class="link" style="justify-self:start;color:var(--red)" data-pfdel>Quitar foto</button></div>
+  <div class="row" data-pfbtns><label class="btn ghost">📷 Cámara<input type="file" accept="image/*" capture="environment" hidden data-pfcam></label><label class="btn ghost">🖼️ Archivo<input type="file" accept="image/*" hidden data-pffile></label></div>
+  <span class="err" data-pferr style="margin:0"></span></div>`;
+function bindPhoto(fm,existing){const box=fm.querySelector("[data-pf]");let img="",changed=false;
+  const q=x=>box.querySelector(x),prev=q("[data-pfprev]"),btns=q("[data-pfbtns]"),ask=q("[data-pfask]"),cam=q("[data-pfcam]"),file=q("[data-pffile]"),err=q("[data-pferr]");
+  const show=(src,from)=>{prev.hidden=!src;btns.hidden=!!src&&!from;q("[data-pfprev] img").src=src||"";ask.hidden=!from;q("[data-pfdel]").hidden=!!from;
+    if(from){q("[data-pfagain]").textContent=from==="cam"?"↻ Tomar otra":"↻ Elegir otra";btns.hidden=true}};
+  const pick=(inp,from)=>{inp.onchange=async()=>{const f=inp.files&&inp.files[0];inp.value="";if(!f)return;err.textContent="Preparando foto…";
+    try{img=await shrink(f);changed=true;err.textContent="";show(img,from)}catch(e){err.textContent=e.message}}};
+  pick(cam,"cam");pick(file,"file");
+  q("[data-pfuse]").onclick=()=>show(img,null);
+  q("[data-pfagain]").onclick=()=>{(q("[data-pfagain]").textContent.includes("Tomar")?cam:file).click()};
+  q("[data-pfdel]").onclick=()=>{img="";changed=true;show("",null);btns.hidden=false};
+  if(existing){prev.hidden=false;btns.hidden=true;ask.hidden=true;getPhoto(existing).then(v=>{if(v&&!changed)q("[data-pfprev] img").src=v}).catch(()=>{});
+    q("[data-pfdel]").insertAdjacentHTML("beforebegin",'<button type="button" class="link" style="justify-self:start" data-pfchg>Cambiar foto</button>');q("[data-pfchg]").onclick=()=>{btns.hidden=false}}
+  return {get img(){return img},get changed(){return changed}}}
+function sheetFinish(t){let ph=null;const other=t.assignee!==S.session.user;
+  openSheet(`<h3>Terminar: ${esc(t.title)}</h3>${other?`<p class="muted" style="margin:0">Tarea de ${esc(uname(t.assignee))}. La marcas como hecha tú.</p>`:""}${t.detail?`<p class="muted" style="margin:0">${esc(t.detail)}</p>`:""}
+  ${photoField("Foto del trabajo (opcional)")}
+  <label>Observación (opcional)<textarea id="tn" maxlength="300" placeholder="${other?"Ej. Lo revisé y está listo":"Algo que el administrador deba saber"}"></textarea></label>`,
+  async fm=>{need();const img=ph.img,now=Date.now(),b=db.batch();
+    if(img)b.set(db.doc("taskPhotos/"+t.id),{img,by:S.session.user,at:now});
+    b.update(db.doc("tasks/"+t.id),{status:"hecha",note:fm.querySelector("#tn").value.trim(),doneAt:now,doneBy:S.session.user,hasPhoto:!!img});
+    try{await b.commit()}catch(e){if(!img&&/permission|insufficient/i.test(String(e&&(e.code||e.message))))throw new Error("Todavía falta un paso para cerrar sin foto. Por ahora agrega una foto.");throw e}
+    if(img)photoCache[t.id]=img;toast("Tarea terminada ✓")},
+  fm=>{fm.querySelector("[type=submit]").textContent="✓ Listo";ph=bindPhoto(fm)});
 }
 function sheetTaskInfo(t){
   const pend=t.status==="pendiente";
@@ -518,13 +536,14 @@ function sheetTaskInfo(t){
   ${t.status==="hecha"?`<div><div class="grow"><div class="muted">Terminada</div>${dtf(t.doneAt)} por ${esc(uname(t.doneBy))}${t.note?`<div style="margin-top:4px">“${esc(t.note)}”</div>`:""}</div></div>`:""}
   ${t.status==="eliminada"?`<div><div class="grow"><div class="muted">Eliminada</div>${dtf(t.deletedAt)} por ${esc(uname(t.deletedBy))}</div></div>`:""}</div>
   ${t.hasPhoto?`<img class="photo-full" id="tph" alt="Foto de la tarea terminada">`:""}
+  ${isAdmin()&&pend&&!S.readonly&&t.assignee!==S.session.user?`<button type="button" class="btn" data-donet="1">✓ Marcar como hecha</button>`:""}
   ${isAdmin()&&pend&&!S.readonly?`<button type="button" class="btn ghost" data-editt="1">✏️ Editar tarea</button>`:""}
   ${isAdmin()&&pend&&!S.readonly?`<button type="button" class="btn ghost" data-pingt="1">🔔 Reenviar notificación a ${esc(uname(t.assignee))}</button>`:""}
   ${isAdmin()&&pend&&!S.readonly?`<button type="button" class="link" style="color:var(--red);justify-self:start" data-delt="1">Eliminar tarea</button><p class="muted" style="margin:-6px 0 0">Desaparece de las pendientes y queda en el registro.</p>`:""}`,
   async()=>{},
-  fm=>{const sb=fm.querySelector("[type=submit]");if(t.assignee===S.session.user&&pend&&!S.readonly){sb.textContent="📷 Terminar con foto";sb.type="button";sb.onclick=()=>{closeSheet();sheetFinish(t)}}else{sb.textContent="Listo";fm.querySelector("[data-a=closesheet].btn").remove()}
+  fm=>{const sb=fm.querySelector("[type=submit]");if(t.assignee===S.session.user&&pend&&!S.readonly){sb.textContent="✓ Terminar";sb.type="button";sb.onclick=()=>{closeSheet();sheetFinish(t)}}else{sb.textContent="Listo";fm.querySelector("[data-a=closesheet].btn").remove()}
     const ph=fm.querySelector("#tph");if(ph)getPhoto(t.id).then(v=>{if(v)ph.src=v}).catch(()=>{});
-    const ed=fm.querySelector("[data-editt]");if(ed)ed.onclick=()=>{closeSheet();sheetTask(t)};
+    const ed=fm.querySelector("[data-editt]");if(ed)ed.onclick=()=>{closeSheet();sheetTask(t)};const dn=fm.querySelector("[data-donet]");if(dn)dn.onclick=()=>{closeSheet();sheetFinish(t)};
     const pg=fm.querySelector("[data-pingt]");if(pg)pg.onclick=()=>sendPing("t",t.id);
     const d=fm.querySelector("[data-delt]");if(d)d.onclick=async()=>{if(!d.dataset.sure){d.dataset.sure="1";d.textContent="Toca otra vez para eliminar";return}
       try{await db.doc("tasks/"+t.id).update({status:"eliminada",deletedAt:Date.now(),deletedBy:S.session.user});closeSheet();toast("Tarea eliminada · queda en el registro")}catch(e){toast(errMsg(e))}}});
@@ -686,7 +705,7 @@ const SpeechDict=(()=>{let R=null,on=false,active=false,base="",ta=null,cb=null,
     stop(){const was=on;on=false;queued=false;clearInterval(guard);clearTimeout(wd);if(R&&active){try{R.stop()}catch(_){}const r=R;setTimeout(()=>{if(R===r&&active)reset()},1200)}if(was)st("off");return new Promise(r=>setTimeout(r,400))}}})();
 /* Grabadora: graba el audio con el micrófono del teléfono, lo suelta al terminar y lo manda a escribir (Whisper, gratis en Cloudflare).
    Funciona igual la primera, la segunda y la décima vez, porque cada vez abre y cierra el micrófono de cero. */
-const Rec=(()=>{let on=false,stream=null,mr=null,chunks=[],ta=null,cb=null,pend=Promise.resolve(),ac=null,raf=null,maxT=null;
+const Rec=(()=>{let hold=false,on=false,stream=null,mr=null,chunks=[],ta=null,cb=null,pend=Promise.resolve(),ac=null,raf=null,maxT=null;
   const st=(x,m)=>{if(cb)try{cb(x,m)}catch(_){}};
   const release=()=>{cancelAnimationFrame(raf);clearTimeout(maxT);if(ac){try{ac.close()}catch(_){}ac=null}if(stream){stream.getTracks().forEach(t=>{try{t.stop()}catch(_){}});stream=null}};
   const mime=()=>["audio/webm;codecs=opus","audio/mp4","audio/webm","audio/ogg;codecs=opus"].find(m=>MediaRecorder.isTypeSupported&&MediaRecorder.isTypeSupported(m))||"";
@@ -704,7 +723,7 @@ const Rec=(()=>{let on=false,stream=null,mr=null,chunks=[],ta=null,cb=null,pend=
       st("busy");try{const t=await transcribe(blob);if(t&&ta&&!/^(gracias|subtítulos.*|\.+)$/i.test(t)){ta.value=(ta.value.trim()+" "+t).trim();ta.dispatchEvent(new Event("input"))}st("off",t?"":"No entendí el audio. Toca 🎤 e intenta otra vez.")}
       catch(e){st("off",e.message)}})();
     return pend}
-  async function start(t,c){if(on)await stop();ta=t;cb=c;on=true;st("wait");
+  async function start(t,c,o){if(on)await stop();ta=t;cb=c;on=true;hold=!!(o&&o.hold);st("wait");
     try{stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}})}
     catch(e){on=false;release();st("off",/NotAllowed|Permission|Security/i.test((e&&e.name||"")+(e&&e.message||""))?"Permite el micrófono para dictar (o usa el 🎤 del teclado).":"No pude abrir el micrófono ("+((e&&e.name)||e)+"). ¿Otra app lo está usando?");return}
     if(!on){release();return}
@@ -716,15 +735,26 @@ const Rec=(()=>{let on=false,stream=null,mr=null,chunks=[],ta=null,cb=null,pend=
       const loop=()=>{if(!on)return;if(ta&&!document.body.contains(ta))return stop();an.getByteTimeDomainData(buf);let q=0;for(let i=0;i<buf.length;i++){const d=(buf[i]-128)/128;q+=d*d}const rms=Math.sqrt(q/buf.length),now=Date.now();
         floor=!floor||rms<floor?rms:floor*1.002;if(rms>Math.max(0.03,floor*3)){last=now;heard=true}
         st("level",Math.min(1,rms*5));
-        if(heard&&now-last>2200&&now-t0>1500)return stop();if(!heard&&now-t0>10000)return stop();
+        if(!hold&&heard&&now-last>2200&&now-t0>1500)return stop();if(!hold&&!heard&&now-t0>10000)return stop();
         raf=requestAnimationFrame(loop)};loop()}catch(_){}
     maxT=setTimeout(()=>{if(on)stop()},60000)}
-  return {rec:true,ok:()=>!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia&&window.MediaRecorder),get on(){return on},start,stop}})();
+  return {rec:true,setHold:v=>{hold=!!v},ok:()=>!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia&&window.MediaRecorder),get on(){return on},start,stop}})();
 const Dict=Rec.ok()?Rec:SpeechDict;
 /* Botón de micrófono para cualquier cuadro: tocar = empezar, tocar otra vez = detener. */
-function bindMic(btn,ta,note){const L={wait:"⏳ Preparando micrófono…",on:"⏹ Terminar",busy:"✍️ Escribiendo…",off:"🎤 Hablar"};
-  const set=(x,m)=>{if(x==="level"){btn.style.boxShadow="0 0 0 "+Math.round(3+m*14)+"px rgba(206,12,0,.25)";return}btn.style.boxShadow="";btn.disabled=x==="busy";if(x==="on"&&Dict.rec&&!m)m="Te escucho… habla y al terminar espera un momento o toca ⏹.";if(x==="busy"&&!m)m="Escribiendo lo que dijiste…";btn.textContent=L[x]||L.off;btn.classList.toggle("red",x==="off");btn.classList.toggle("listening",x!=="off");if(note)note.textContent=m||(x==="on"?"Te escucho… habla con normalidad.":x==="wait"?"":"");if(x==="on"&&navigator.vibrate&&!btn._vib){btn._vib=1;navigator.vibrate(30)}if(x==="off")btn._vib=0};
-  btn.onclick=()=>{if(Dict.on)Dict.stop();else Dict.start(ta,set)};set("off");return set}
+function bindMic(btn,ta,note,onDone){btn.classList.add("mic");let mode="hold",pressing=false,t0=0,was=false;
+  const L=()=>({wait:"⏳ Abriendo micrófono…",on:mode==="hold"?"🔴 Suelta para terminar":"⏹ Toca para terminar",busy:"✍️ Escribiendo…",off:btn.dataset.off||"🎤 Mantén presionado y habla"});
+  const set=(x,m)=>{if(x==="level"){btn.style.boxShadow="0 0 0 "+Math.round(3+m*14)+"px rgba(206,12,0,.25)";return}btn.style.boxShadow="";btn.disabled=x==="busy";
+    if(x==="busy"&&!m)m="Escribiendo lo que dijiste…";btn.textContent=L()[x]||L().off;btn.classList.toggle("listening",x!=="off");
+    if(note)note.textContent=m||"";if(x==="on"&&navigator.vibrate&&!btn._vib){btn._vib=1;navigator.vibrate(30)}
+    if(x==="off"){btn._vib=0;if(was&&onDone)setTimeout(onDone,0);was=false}else was=true};
+  const press=()=>{if(pressing)return;if(Dict.on){Dict.stop();return}pressing=true;t0=Date.now();mode="hold";Dict.start(ta,set,{hold:true})};
+  const release=()=>{if(!pressing)return;pressing=false;
+    if(Date.now()-t0<450){mode="tap";if(Dict.setHold)Dict.setHold(false);if(Dict.on)set("on")}else Dict.stop()};
+  btn.addEventListener("pointerdown",e=>{e.preventDefault();press()});
+  btn.addEventListener("contextmenu",e=>e.preventDefault());
+  btn.onclick=e=>{if(e.detail===0){if(Dict.on)Dict.stop();else{mode="tap";Dict.start(ta,set)}}};
+  const up=()=>release();document.addEventListener("pointerup",up);document.addEventListener("pointercancel",up);document.addEventListener("touchend",e=>{if(!e.touches.length)up()});
+  set("off");return {set,press}}
 function sheetVoice(f,type){type=type||"in";const OUT=type==="out";
   const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
   openSheet(`<h3>${OUT?"Sacar":"Ingresar"} por voz</h3><p class="muted" style="margin:0">${esc(f.name)} · ${esc(bname(f.bodega))}. ${OUT?`Di qué sacas, por ejemplo: <i>"saco 5 chuleteros congelados y 3 nucas frescas"</i>.`:`Di qué ingresas, por ejemplo: <i>"10 chuleteros frescos, 5 nucas congeladas y 8 costillas frescas"</i>.`}</p>
@@ -735,13 +765,13 @@ function sheetVoice(f,type){type=type||"in";const OUT=type==="out";
     const r=parseDictation(txt,f);if(!r.items.length)throw new Error("No entendí cantidades y productos. Ejemplo: 10 chuleteros frescos.");
     setTimeout(()=>(OUT?sheetVoiceOut:sheetVoiceConfirm)(r.freezer,r.items,txt),60)},
   fm=>{fm.querySelector("[type=submit]").textContent="Revisar";const ta=fm.querySelector("#vt");if(!SR){setTimeout(()=>ta.focus(),80);return}
-    bindMic(fm.querySelector("#mic"),ta,document.getElementById("se"));fm.querySelector("#mic").click()});
+    bindMic(fm.querySelector("#mic"),ta,document.getElementById("se"))});
 }
 /* Lo que se dicta con "agregar más" se suma a la lista que ya está en pantalla. */
 function mergeItems(items,add){for(const it of add){const ex=items.find(x=>(x.product?x.product===it.product:!it.product&&nrm(x.newName||"")===nrm(it.newName||""))&&(x.state||"")===(it.state||""));if(ex)ex.qty+=it.qty;else items.push(it)}}
-const VHOLD=`<div class="card" style="padding:12px;display:grid;gap:8px"><b style="font-size:15px">¿Algo más?</b><textarea id="va" rows="2" placeholder="Ej.: y 5 nucas congeladas"></textarea><span class="muted" id="vanote" style="font-size:13px"></span><div class="row"><button type="button" class="btn ghost" data-vmic="1">🎤 Hablar</button><button type="button" class="btn ghost" data-vadd="1">＋ Agregar a la lista</button></div></div>`;
+const VHOLD=`<div class="card" style="padding:12px;display:grid;gap:8px"><button type="button" class="btn ghost" data-vmic="1" data-off="🎤 ¿Algo más? Mantén presionado">🎤 ¿Algo más? Mantén presionado</button><span class="muted" id="vanote" style="font-size:13px"></span><div style="display:flex;gap:8px"><input id="va" placeholder="o escríbelo: 5 nucas congeladas" style="flex:1"><button type="button" class="btn ghost" data-vadd="1" aria-label="Agregar">＋</button></div></div>`;
 function bindVHold(fm,items,draw,getF){const mic=fm.querySelector("[data-vmic]"),add=fm.querySelector("[data-vadd]"),va=fm.querySelector("#va");if(!mic)return;
-  if(Dict.ok())bindMic(mic,va,fm.querySelector("#vanote"));else mic.remove();
+  if(Dict.ok())bindMic(mic,va,fm.querySelector("#vanote"),()=>{const t=va.value.trim();if(t){onAdd(t);va.value=""}});else mic.remove();
   add.onclick=async()=>{await Dict.stop();const t=va.value.trim();if(!t){toast("Dicta o escribe qué más agregar");return}onAdd(t);va.value=""};
   const onAdd=t=>{const r=parseDictation(t,getF());if(!r.items.length){toast("No entendí productos con cantidad. Ej.: 5 nucas congeladas");return}
     mergeItems(items,r.items);draw(fm);const q=fm.querySelector("p.muted");if(q)q.textContent=q.textContent.replace(/”$/,"")+" + "+t+"”";toast("Agregado a la lista")}}
@@ -998,10 +1028,10 @@ function sheetAssist(actions,say,txt){
     al.onchange=e=>{const d=e.target.dataset.due;if(d!==undefined){A[+d].due=e.target.value;draw(fm)}}})}
 window.__sheetAssist=sheetAssist;
 /* Un toque en el micrófono: abre el cuadro de dictado y empieza a escuchar. */
-function sheetDictate(){const A=isAdmin();
-  openSheet(`<h3>Dictar</h3><p class="muted" style="margin:0">Di lo que quieres hacer, por ejemplo: <i>“ingreso 10 chuleteros frescos y 5 nucas congeladas”</i>, <i>“saco 3 nucas”</i>${A?`, <i>“orden de trabajo mañana a las 4 faenar 3 cerdos para Geovanny”</i>`:""} o <i>“pedido de 200 nucas para el viernes”</i>.</p>
-  <button type="button" class="btn red" id="dmic">🎤 Hablar</button><span class="muted" id="dnote" style="font-size:13px;min-height:18px"></span>
-  <label>Lo que dijiste (puedes corregirlo o seguir dictando)<textarea id="vt" rows="4" placeholder="Habla o escribe aquí"></textarea></label>`,
+function sheetDictate(fromPress){
+  openSheet(`<h3>Dictar</h3>
+  <button type="button" class="btn red micbig" id="dmic">🎤 Mantén presionado y habla</button><span class="muted" id="dnote" style="font-size:13px;min-height:18px;text-align:center"></span>
+  <textarea id="vt" rows="3" placeholder="Aquí aparece lo que digas. Puedes corregirlo."></textarea>`,
   async fm=>{await Dict.stop();const t=fm.querySelector("#vt").value.trim();if(!t)throw new Error("Dicta o escribe qué quieres hacer.");
     const sb=fm.querySelector("[type=submit]");if(sb)sb.textContent="Entendiendo…";
     const r=await askAssistant(t);
@@ -1010,9 +1040,12 @@ function sheetDictate(){const A=isAdmin();
     setTimeout(()=>handleVoiceText(t),60)},
   fm=>{fm.querySelector("[type=submit]").textContent="Continuar";const ta=fm.querySelector("#vt");
     if(!Dict.ok()){fm.querySelector("#dmic").remove();fm.querySelector("#dnote").textContent="Toca el cuadro y usa el 🎤 de tu teclado.";setTimeout(()=>ta.focus(),80);return}
-    bindMic(fm.querySelector("#dmic"),ta,fm.querySelector("#dnote"));fm.querySelector("#dmic").click()})}
-document.addEventListener("click",e=>{if(e.target.closest&&e.target.closest("#fab")){e.preventDefault();if(!S.readonly)sheetDictate()}});
-function fabHtml(){if(!isStaff()||S.readonly||S.tab!=="inicio")return"";return `<button class="fab" id="fab" aria-label="Toca para dictar">${IC.mic}</button>`}
+    const m=bindMic(fm.querySelector("#dmic"),ta,fm.querySelector("#dnote"));if(fromPress)m.press()})}
+/* Botón rojo: mantener presionado = abre "Dictar" y graba mientras lo tengas presionado; al soltar te quedas en la pantalla para seguir. Un toque corto = graba hasta que te quedes callado. */
+document.addEventListener("pointerdown",e=>{const f=e.target.closest&&e.target.closest("#fab");if(!f||S.readonly)return;e.preventDefault();sheetDictate(true)});
+document.addEventListener("contextmenu",e=>{if(e.target.closest&&e.target.closest("#fab"))e.preventDefault()});
+document.addEventListener("click",e=>{if(e.target.closest&&e.target.closest("#fab")){e.preventDefault();if(e.detail===0&&!S.readonly)sheetDictate()}});
+function fabHtml(){if(!isStaff()||S.readonly||S.tab!=="inicio")return"";return `<button class="fab mic" id="fab" aria-label="Mantén presionado para dictar">${IC.mic}</button>`}
 /* Dictado siempre en español (si el teléfono no tiene español de Ecuador, usa otro español). */
 const VLANGS=["es-EC","es-US","es-MX","es-ES"];let vli=Math.min(+store.get("cx_vlang")||0,VLANGS.length-1);
 {let holding=false,txt="",ov=null,t0=0,done=true,prev="",ready=false,endT=null,sid=0,heard=false,wd=null,restarts=0,tgt=null;
@@ -1261,14 +1294,16 @@ function sheetOrder(o,pre){const P0=o||pre||null;
   <div class="row"><label>Fecha de entrega (obligatoria)<input id="od" type="date" required min="${o?"":todayISO()}" value="${P0&&P0.due?esc(P0.due):""}"></label></div>
   <label>Lugar de destino (opcional)<input id="ode" maxlength="80" list="dests" placeholder="Ej. El local, Mercado Amazonas" value="${P0?esc(P0.dest||""):""}"><datalist id="dests">${[...new Set(S.data.orders.map(x=>x.dest).filter(Boolean))].map(d=>`<option value="${esc(d)}">`).join("")}</datalist></label>
   <label>Nota (opcional)<input id="on" maxlength="120" placeholder="Proveedor, teléfono…" value="${P0?esc(P0.note||""):""}"></label>
+  ${photoField("Foto (opcional)")}
   ${o?`<label style="flex-direction:row;display:flex;align-items:center;gap:10px;color:var(--ink)"><input id="odn" type="checkbox" style="width:22px;height:22px" ${o.done?"checked":""}> Entregado</label>
   ${isAdmin()&&!o.done?`<button type="button" class="btn ghost" data-pingo="1">🔔 Reenviar notificación a todos</button>`:""}
   <button type="button" class="link" style="color:var(--red);justify-self:start" data-delo="1">Eliminar pedido</button>`:""}`,
   async fm=>{need();const title=fm.querySelector("#ot").value.trim(),due=fm.querySelector("#od").value;if(!title)throw new Error("Escribe qué hay que pedir.");if(!due)throw new Error("Pon la fecha para cuándo es el pedido.");
     const data={title,due,dest:fm.querySelector("#ode").value.trim(),bodega:"",note:fm.querySelector("#on").value.trim()};
+    if(fm._ph&&fm._ph.changed){if(fm._ph.img){const pid="o-"+Date.now().toString(36)+Math.random().toString(36).slice(2,6);await db.doc("taskPhotos/"+pid).set({img:fm._ph.img,by:S.session.user,at:Date.now()});photoCache[pid]=fm._ph.img;data.photo=pid}else data.photo=""}
     if(o){data.done=fm.querySelector("#odn").checked;await db.doc("orders/"+o.id).update(data);toast("Pedido actualizado")}
     else{await db.collection("orders").add({...data,done:false,by:S.session.user,at:Date.now()});toast("Pedido guardado")}},
-  fm=>{const pg=fm.querySelector("[data-pingo]");if(pg)pg.onclick=()=>sendPing("o",o.id);const d=fm.querySelector("[data-delo]");if(d)d.onclick=async()=>{if(d.dataset.sure){try{await db.doc("orders/"+o.id).delete();closeSheet();toast("Pedido eliminado")}catch(e){toast(errMsg(e))}}else{d.dataset.sure="1";d.textContent="Toca otra vez para confirmar"}}});
+  fm=>{fm._ph=bindPhoto(fm,o&&o.photo);const pg=fm.querySelector("[data-pingo]");if(pg)pg.onclick=()=>sendPing("o",o.id);const d=fm.querySelector("[data-delo]");if(d)d.onclick=async()=>{if(d.dataset.sure){try{await db.doc("orders/"+o.id).delete();closeSheet();toast("Pedido eliminado")}catch(e){toast(errMsg(e))}}else{d.dataset.sure="1";d.textContent="Toca otra vez para confirmar"}}});
 }
 
 /* ---------- actions ---------- */
