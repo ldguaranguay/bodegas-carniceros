@@ -30,6 +30,7 @@ const where = b => b ? " · " + (BODEGAS[b] || b) : "";
 const [supSnap, ordSnap, tokSnap, stateDoc, taskSnap] = await Promise.all([
   db.collection("supplies").get(), db.collection("orders").get(), db.collection("tokens").get(), db.doc("notif/state").get(), db.collection("tasks").get()
 ]);
+const chatSnap = await db.collection("adminchat").where("at", ">", Date.now() - 3 * 864e5).get().catch(() => ({ docs: [] }));
 const pingSnap = await db.collection("pings").where("sent", "==", false).get();
 const yday = new Date(Date.parse(today + "T00:00:00Z") - 864e5).toISOString().slice(0, 10);
 const woSnap = await db.collection("workorders").where("date", ">=", yday).get();
@@ -118,6 +119,22 @@ for (const d of woSnap.docs) {
   }
 }
 
+// Avisos entre administradores: el mensaje le llega al otro administrador; el "Revisado", a quien lo escribió.
+const ADMINS = ["kevin", "david"];
+for (const d of chatSnap.docs) {
+  const m = d.data();
+  const k = `ac:${d.id}`; keep.add(k);
+  for (const to of ADMINS.filter(u => u !== m.by))
+    if (!seen[k]) changes.push({ key: k, tag: `ac:${d.id}`, to, title: `Aviso de ${uname(m.by)}`, body: (m.text || "").slice(0, 200) || "📷 Te envió una foto" });
+  for (const [u] of Object.entries(m.ok || {})) {
+    if (u === m.by) continue;
+    const kr = `acok:${d.id}:${u}`; keep.add(kr);
+    if (!seen[kr]) changes.push({ key: kr, tag: kr, to: m.by, title: `${uname(u)} revisó tu aviso`, body: (m.text || "Foto").slice(0, 200) });
+  }
+}
+
+// Los insumos solo se recuerdan a las 21:00 y a las 7:00 (no a las 6:00).
+if (MODE === "recordatorio" && hourEC === 6) for (let i = pending.length - 1; i >= 0; i--) if (pending[i].tag.startsWith("s:")) pending.splice(i, 1);
 const pendTags = new Set(pending.map(a => a.tag));
 let toSend = MODE === "recordatorio" ? [...pending.map(a => ({ ...a, title: "Recordatorio · " + a.title })), ...changes.filter(c => !pendTags.has(c.tag))] : changes;
 if (first && MODE === "cambios") { console.log("Primera ejecución: se registran los avisos actuales sin enviarlos."); toSend = []; }
@@ -133,7 +150,7 @@ console.log(`Modo ${MODE}. Pendientes: ${pending.length}, cambios nuevos: ${chan
 
 // Al tocar el aviso, la app se abre en la sección de la que trata.
 const sectionFor = tag => { const k = String(tag || "").replace(/^p:/, "").split(":")[0];
-  return ["t", "td", "w", "wr"].includes(k) ? "tareas" : k === "o" ? "pedidos" : k === "s" ? "insumos" : "inicio"; };
+  return k === "ac" || k === "acok" ? "chat" : ["t", "td", "w", "wr"].includes(k) ? "tareas" : k === "o" ? "pedidos" : k === "s" ? "insumos" : "inicio"; };
 const dead = new Set();
 for (const a of toSend) {
   const list = a.toList && a.toList.length ? tokens.filter(t => a.toList.includes(tokUser[t])) : a.to ? tokens.filter(t => tokUser[t] === a.to) : a.staff ? tokens.filter(t => tokRole[t] === "bodeguero") : tokens;

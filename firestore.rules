@@ -41,6 +41,19 @@ service cloud.firestore {
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['recv'])
             && request.resource.data.recv.diff(resource.data.get('recv', {})).affectedKeys().hasOnly([email().split('@')[0]]));
     }
+    // Avisos entre administradores: solo ellos leen y escriben. El otro solo puede marcar "Revisado".
+    match /adminchat/{id} {
+      allow read: if isAdmin();
+      allow create: if isAdmin() && request.resource.data.by + '@carniceros.app' == email()
+        && request.resource.data.text is string && request.resource.data.text.size() <= 800;
+      allow update: if isAdmin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ok']);
+      allow delete: if false;
+    }
+    match /adminPhotos/{id} {
+      allow read: if isAdmin();
+      allow create: if isAdmin() && request.resource.data.img is string && request.resource.data.img.size() < 900000;
+      allow update, delete: if false;
+    }
     // Reenvío de notificaciones (botón 🔔 de los administradores).
     match /pings/{id} {
       allow read: if true;
