@@ -348,7 +348,7 @@ function notifCard(){
 }
 function orderRow(o,withActions){const d=daysTo(o.due);const cls=o.done?"":d<0?"late":d<=2?"soon":"";const tag=o.done?"Entregado":d<0?`Vencido hace ${-d} d`:d===0?"Hoy":d===1?"Mañana":`En ${d} días`;
   const dt=new Date(o.due+"T00:00:00");
-  return `<div class="orow ${cls}" ${canEdit()?`data-a="editorder" data-id="${esc(o.id)}" style="cursor:pointer"`:""}><div class="odate"><b>${dt.getDate()}</b><span>${dt.toLocaleDateString("es-EC",{month:"short"}).replace(".","")}</span></div>${o.photo?`<img class="thumb" data-thumb="${esc(o.photo)}" alt="">${(setTimeout(loadThumbs,0),"")}`:""}<div class="grow"><div class="${o.done?"done":""}" style="font-weight:600">${esc(o.title)}</div><div class="muted">${o.dest?"📍 "+esc(o.dest):"Sin lugar de destino"}${o.note?" · "+esc(o.note):""}</div>
+  return `<div class="orow ${cls}" ${canEdit()?`data-a="editorder" data-id="${esc(o.id)}" style="cursor:pointer"`:""}><div class="odate"><b>${dt.getDate()}</b><span>${dt.toLocaleDateString("es-EC",{month:"short"}).replace(".","")}</span></div>${o.donePhoto||o.photo?`<img class="thumb" data-thumb="${esc(o.donePhoto||o.photo)}" alt="">${(setTimeout(loadThumbs,0),"")}`:""}<div class="grow"><div class="${o.done?"done":""}" style="font-weight:600">${esc(o.title)}</div><div class="muted">${o.dest?"📍 "+esc(o.dest):"Sin lugar de destino"}${o.note?" · "+esc(o.note):""}</div>${o.done&&(o.doneBy||o.donePhoto)?`<div class="muted" style="font-size:13px">✓ Entregado${o.doneAt?" "+dtf(o.doneAt):""}${o.doneBy?" por "+esc(uname(o.doneBy)):""}${o.donePhoto?" · 📷 con foto":""}</div>`:""}
   ${withActions&&canEdit()&&!o.done?`<button class="btn sm ${d<=0?"":"ghost"}" style="margin-top:8px;white-space:nowrap;display:inline-block" data-a="deliver" data-id="${esc(o.id)}">✓ Marcar entregado</button>`:""}${withActions&&canEdit()&&o.done?`<button class="link" style="margin-top:6px;font-size:14px" data-a="undeliver" data-id="${esc(o.id)}">Deshacer</button>`:""}</div><span class="chip otag">${tag}</span></div>`}
 function homeOrders(){
   const os=S.data.orders.filter(o=>!o.done&&o.due).sort((a,b)=>a.due.localeCompare(b.due));
@@ -430,7 +430,7 @@ function viewOrders(){
   <h2>Próximos</h2>
   <div class="card list">${mine.map(o=>{const d=daysTo(o.due);const tag=o.done?"Listo":d<0?"Vencido":d===0?"Hoy":d===1?"Mañana":`En ${d} días`;
    return `<div>${canEdit()?`<button data-a="toggleorder" data-id="${esc(o.id)}" aria-label="Marcar" style="width:26px;height:26px;border-radius:50%;border:2px solid ${o.done?"var(--ok)":"var(--line)"};background:${o.done?"var(--ok)":"transparent"};color:#fff;font-size:14px;flex:none">${o.done?"✓":""}</button>`:""}
-   ${o.photo?`<img class="thumb" style="width:44px;height:44px" data-thumb="${esc(o.photo)}" alt="" ${canEdit()?`data-a="editorder" data-id="${esc(o.id)}"`:""}>${(setTimeout(loadThumbs,0),"")}`:""}   <div class="grow" ${canEdit()?`data-a="editorder" data-id="${esc(o.id)}" style="cursor:pointer"`:""}><div class="${o.done?"done":""}">${esc(o.title)}</div><div class="muted">${esc(fmtDate(o.due))}${o.note?" · "+esc(o.note):""}${o.dest?" · 📍 "+esc(o.dest):""}</div></div>
+   ${o.donePhoto||o.photo?`<img class="thumb" style="width:44px;height:44px" data-thumb="${esc(o.donePhoto||o.photo)}" alt="" ${canEdit()?`data-a="editorder" data-id="${esc(o.id)}"`:""}>${(setTimeout(loadThumbs,0),"")}`:""}   <div class="grow" ${canEdit()?`data-a="editorder" data-id="${esc(o.id)}" style="cursor:pointer"`:""}><div class="${o.done?"done":""}">${esc(o.title)}</div><div class="muted">${esc(fmtDate(o.due))}${o.note?" · "+esc(o.note):""}${o.dest?" · 📍 "+esc(o.dest):""}</div>${o.done&&(o.doneBy||o.donePhoto)?`<div class="muted" style="font-size:13px">✓ Entregado${o.doneAt?" "+dtf(o.doneAt):""}${o.doneBy?" por "+esc(uname(o.doneBy)):""}${o.donePhoto?" · 📷 con foto":""}</div>`:""}</div>
    <span class="chip" style="${!o.done&&d<=2?"background:color-mix(in srgb,var(--amber) 20%,transparent);color:var(--amber)":""}">${tag}</span>
    ${canEdit()?`<button data-a="delorder" data-id="${esc(o.id)}" class="muted" aria-label="Eliminar">✕</button>`:""}</div>`}).join("")||'<div class="empty">No hay pedidos programados.</div>'}</div>`;
 }
@@ -738,7 +738,7 @@ const Rec=(()=>{let hold=false,on=false,stream=null,mr=null,chunks=[],ta=null,cb
         if(!hold&&heard&&now-last>2200&&now-t0>1500)return stop();if(!hold&&!heard&&now-t0>10000)return stop();
         raf=requestAnimationFrame(loop)};loop()}catch(_){}
     maxT=setTimeout(()=>{if(on)stop()},60000)}
-  return {rec:true,setHold:v=>{hold=!!v},ok:()=>!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia&&window.MediaRecorder),get on(){return on},start,stop}})();
+  return {rec:true,setHold:v=>{hold=!!v},retarget:(t,c)=>{ta=t;cb=c},ok:()=>!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia&&window.MediaRecorder),get on(){return on},start,stop}})();
 const Dict=Rec.ok()?Rec:SpeechDict;
 /* Botón de micrófono para cualquier cuadro: tocar = empezar, tocar otra vez = detener. */
 function bindMic(btn,ta,note,onDone){btn.classList.add("mic");let mode="hold",pressing=false,t0=0,was=false;
@@ -1028,7 +1028,7 @@ function sheetAssist(actions,say,txt){
     al.onchange=e=>{const d=e.target.dataset.due;if(d!==undefined){A[+d].due=e.target.value;draw(fm)}}})}
 window.__sheetAssist=sheetAssist;
 /* Un toque en el micrófono: abre el cuadro de dictado y empieza a escuchar. */
-function sheetDictate(fromPress){
+function sheetDictate(fromPress,after){
   openSheet(`<h3>Dictar</h3>
   <button type="button" class="btn red micbig" id="dmic">🎤 Mantén presionado y habla</button><span class="muted" id="dnote" style="font-size:13px;min-height:18px;text-align:center"></span>
   <textarea id="vt" rows="3" placeholder="Aquí aparece lo que digas. Puedes corregirlo."></textarea>`,
@@ -1040,9 +1040,22 @@ function sheetDictate(fromPress){
     setTimeout(()=>handleVoiceText(t),60)},
   fm=>{fm.querySelector("[type=submit]").textContent="Continuar";const ta=fm.querySelector("#vt");
     if(!Dict.ok()){fm.querySelector("#dmic").remove();fm.querySelector("#dnote").textContent="Toca el cuadro y usa el 🎤 de tu teclado.";setTimeout(()=>ta.focus(),80);return}
-    const m=bindMic(fm.querySelector("#dmic"),ta,fm.querySelector("#dnote"));if(fromPress)m.press()})}
-/* Botón rojo: mantener presionado = abre "Dictar" y graba mientras lo tengas presionado; al soltar te quedas en la pantalla para seguir. Un toque corto = graba hasta que te quedes callado. */
-document.addEventListener("pointerdown",e=>{const f=e.target.closest&&e.target.closest("#fab");if(!f||S.readonly)return;e.preventDefault();sheetDictate(true)});
+    const m=bindMic(fm.querySelector("#dmic"),ta,fm.querySelector("#dnote"));if(fromPress)m.press();if(after)after({ta,set:m.set})})}
+/* Botón rojo: mientras lo mantienes presionado solo sale la animación de que te escucha.
+   Al soltar se abre "Dictar" con "Escribiendo…" y luego el texto que dijiste. Un toque corto abre "Dictar". */
+{let ov=null,tmp=null,t0=0,on=false;
+ const hide=()=>{if(ov){ov.remove();ov=null}const f=document.getElementById("fab");if(f)f.classList.remove("on")};
+ const cbo=(x,m)=>{if(!ov)return;const b=ov.querySelector("b"),p=ov.querySelector("p");if(x==="on")b.textContent="Te escucho… suelta al terminar";if(x==="wait")b.textContent="Abriendo micrófono…";if(x==="off"&&m){p.textContent=m;b.textContent="No se pudo grabar"}};
+ document.addEventListener("pointerdown",e=>{const f=e.target.closest&&e.target.closest("#fab");if(!f||S.readonly||on)return;e.preventDefault();
+   if(!Dict.rec){sheetDictate();return}
+   on=true;t0=Date.now();f.classList.add("on");
+   ov=document.createElement("div");ov.className="vov";ov.innerHTML=`<div class="vbox"><div class="vwave"><i></i><i></i><i></i><i></i><i></i></div><b>Abriendo micrófono…</b><p class="muted"></p></div>`;document.body.appendChild(ov);
+   tmp=document.createElement("textarea");tmp.hidden=true;document.body.appendChild(tmp);Dict.start(tmp,cbo,{hold:true})});
+ const up=()=>{if(!on)return;on=false;hide();const held=Date.now()-t0;
+   if(held<450){Dict.stop();setTimeout(()=>{if(tmp){tmp.remove();tmp=null}},2000);sheetDictate();return}
+   const t=tmp;tmp=null;sheetDictate(false,m=>{Dict.retarget(m.ta,m.set);m.set("busy");Dict.stop().finally(()=>t&&t.remove())})};
+ document.addEventListener("pointerup",up);document.addEventListener("pointercancel",up);document.addEventListener("touchend",e=>{if(!e.touches.length)up()});
+ document.addEventListener("visibilitychange",()=>{if(document.hidden)up()});}
 document.addEventListener("contextmenu",e=>{if(e.target.closest&&e.target.closest("#fab"))e.preventDefault()});
 document.addEventListener("click",e=>{if(e.target.closest&&e.target.closest("#fab")){e.preventDefault();if(e.detail===0&&!S.readonly)sheetDictate()}});
 function fabHtml(){if(!isStaff()||S.readonly||S.tab!=="inicio")return"";return `<button class="fab mic" id="fab" aria-label="Mantén presionado para dictar">${IC.mic}</button>`}
@@ -1289,12 +1302,21 @@ function sheetEditSupplies(){
   openSheet(`<h3>Cantidades en ${esc(bname(S.bodega))}</h3>${list.map(s=>`<label>${esc(s.name)} <span class="muted">(${esc(s.unit||"unidades")})</span><input type="number" inputmode="numeric" min="0" step="1" data-sid="${esc(s.id)}" value="${typeof s.qty==="number"?s.qty:""}" placeholder="Sin contar"></label>`).join("")}`,
   async fm=>{need();for(const i of fm.querySelectorAll("[data-sid]")){if(i.value==="")continue;const v=parseFloat(i.value);const s=list.find(x=>x.id===i.dataset.sid);if(v>=0&&s.qty!==v)await db.doc("supplies/"+s.id).update({qty:v,by:S.session.user,at:Date.now()})}toast("Cantidades guardadas")});
 }
+/* Marcar entregado, con foto de constancia opcional. Queda en el registro del pedido. */
+function sheetDeliver(o){let ph=null;
+  openSheet(`<h3>Entregar: ${esc(o.title)}</h3><p class="muted" style="margin:0">${esc(fmtDate(o.due))}${o.dest?" · 📍 "+esc(o.dest):""}</p>
+  ${photoField("Foto de constancia (opcional)")}`,
+  async fm=>{need();const now=Date.now(),data={done:true,doneAt:now,doneBy:S.session.user};
+    if(ph.img){const pid="e-"+now.toString(36)+Math.random().toString(36).slice(2,6);await db.doc("taskPhotos/"+pid).set({img:ph.img,by:S.session.user,at:now});photoCache[pid]=ph.img;data.donePhoto=pid}
+    await db.doc("orders/"+o.id).update(data);toast("Pedido entregado ✓")},
+  fm=>{fm.querySelector("[type=submit]").textContent="✓ Marcar entregado";ph=bindPhoto(fm)})}
 function sheetOrder(o,pre){const P0=o||pre||null;
   openSheet(`<h3>${o?"Editar pedido":"Nuevo pedido o recordatorio"}</h3>${pre&&pre.said?`<p class="muted" style="margin:0">“${esc(pre.said)}”</p>`:""}<label>Qué hay que pedir o recordar<input id="ot" required maxlength="80" placeholder="Ej. Pedido de 200 unidades de chuletero" value="${P0?esc(P0.title||""):""}"></label>
   <div class="row"><label>Fecha de entrega (obligatoria)<input id="od" type="date" required min="${o?"":todayISO()}" value="${P0&&P0.due?esc(P0.due):""}"></label></div>
   <label>Lugar de destino (opcional)<input id="ode" maxlength="80" list="dests" placeholder="Ej. El local, Mercado Amazonas" value="${P0?esc(P0.dest||""):""}"><datalist id="dests">${[...new Set(S.data.orders.map(x=>x.dest).filter(Boolean))].map(d=>`<option value="${esc(d)}">`).join("")}</datalist></label>
   <label>Nota (opcional)<input id="on" maxlength="120" placeholder="Proveedor, teléfono…" value="${P0?esc(P0.note||""):""}"></label>
   ${photoField("Foto (opcional)")}
+  ${o&&o.done&&(o.doneBy||o.donePhoto)?`<div class="card" style="padding:12px;display:grid;gap:8px"><b>Constancia de entrega</b><span class="muted">${o.doneAt?dtf(o.doneAt):""}${o.doneBy?" · por "+esc(uname(o.doneBy)):""}</span>${o.donePhoto?`<img class="photo-full" data-dph="${esc(o.donePhoto)}" alt="Foto de constancia">`:`<span class="muted">Sin foto</span>`}</div>`:""}
   ${o?`<label style="flex-direction:row;display:flex;align-items:center;gap:10px;color:var(--ink)"><input id="odn" type="checkbox" style="width:22px;height:22px" ${o.done?"checked":""}> Entregado</label>
   ${isAdmin()&&!o.done?`<button type="button" class="btn ghost" data-pingo="1">🔔 Reenviar notificación a todos</button>`:""}
   <button type="button" class="link" style="color:var(--red);justify-self:start" data-delo="1">Eliminar pedido</button>`:""}`,
@@ -1303,7 +1325,7 @@ function sheetOrder(o,pre){const P0=o||pre||null;
     if(fm._ph&&fm._ph.changed){if(fm._ph.img){const pid="o-"+Date.now().toString(36)+Math.random().toString(36).slice(2,6);await db.doc("taskPhotos/"+pid).set({img:fm._ph.img,by:S.session.user,at:Date.now()});photoCache[pid]=fm._ph.img;data.photo=pid}else data.photo=""}
     if(o){data.done=fm.querySelector("#odn").checked;await db.doc("orders/"+o.id).update(data);toast("Pedido actualizado")}
     else{await db.collection("orders").add({...data,done:false,by:S.session.user,at:Date.now()});toast("Pedido guardado")}},
-  fm=>{fm._ph=bindPhoto(fm,o&&o.photo);const pg=fm.querySelector("[data-pingo]");if(pg)pg.onclick=()=>sendPing("o",o.id);const d=fm.querySelector("[data-delo]");if(d)d.onclick=async()=>{if(d.dataset.sure){try{await db.doc("orders/"+o.id).delete();closeSheet();toast("Pedido eliminado")}catch(e){toast(errMsg(e))}}else{d.dataset.sure="1";d.textContent="Toca otra vez para confirmar"}}});
+  fm=>{fm._ph=bindPhoto(fm,o&&o.photo);const dp=fm.querySelector("[data-dph]");if(dp)getPhoto(dp.dataset.dph).then(v=>{if(v)dp.src=v}).catch(()=>{});const pg=fm.querySelector("[data-pingo]");if(pg)pg.onclick=()=>sendPing("o",o.id);const d=fm.querySelector("[data-delo]");if(d)d.onclick=async()=>{if(d.dataset.sure){try{await db.doc("orders/"+o.id).delete();closeSheet();toast("Pedido eliminado")}catch(e){toast(errMsg(e))}}else{d.dataset.sure="1";d.textContent="Toca otra vez para confirmar"}}});
 }
 
 /* ---------- actions ---------- */
@@ -1350,8 +1372,9 @@ document.addEventListener("click",async e=>{
   if(!db)return toast("Sin conexión a la base de datos");
   try{
     if(a==="sq"){if(sqBusy)return;const s=S.data.supplies.find(x=>x.id===id);const v=Math.max(0,(typeof s.qty==="number"?s.qty:0)+Number(el.dataset.d));sqBusy=true;await db.doc("supplies/"+id).update({qty:v,by:S.session.user,at:Date.now()})}
-    if(a==="deliver"||a==="undeliver"){await db.doc("orders/"+id).update({done:a==="deliver"});toast(a==="deliver"?"Pedido entregado":"Pedido pendiente otra vez")}
-    if(a==="toggleorder"){const o=S.data.orders.find(x=>x.id===id);await db.doc("orders/"+id).update({done:!o.done})}
+    if(a==="deliver"){const o=S.data.orders.find(x=>x.id===id);if(o)sheetDeliver(o);return}
+    if(a==="undeliver"){await db.doc("orders/"+id).update({done:false});toast("Pedido pendiente otra vez")}
+    if(a==="toggleorder"){const o=S.data.orders.find(x=>x.id===id);if(!o.done){sheetDeliver(o);return}await db.doc("orders/"+id).update({done:false})}
     if(a==="delorder"){await db.doc("orders/"+id).delete();toast("Pedido eliminado")}
   }catch(err){toast(errMsg(err))}finally{sqBusy=false}
 });
