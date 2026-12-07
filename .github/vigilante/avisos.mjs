@@ -155,7 +155,12 @@ for (const c of changes) seen[c.key] = Date.now();
 const pings = pingSnap.docs.filter(d => Date.now() - (d.data().at || 0) < 864e5);
 for (const d of pings) { const x = d.data(); toSend.push({ tag: `p:${x.kind}:${x.ref}`, to: x.to || "", title: x.title, body: x.body }); }
 
-const tokens = tokSnap.docs.map(d => d.id);
+// Un mismo teléfono puede quedar con varios tokens (al reinstalar o actualizar la app) y recibir el aviso repetido:
+// por persona y por teléfono (mismo navegador) se usa solo el token más reciente; los viejos se borran.
+const newest = {}, stale = [];
+for (const d of tokSnap.docs) { const x = d.data(), k = (x.user || x.role || "") + "|" + (x.ua || d.id);
+  if (!newest[k]) newest[k] = d; else if ((x.at || 0) > (newest[k].data().at || 0)) { stale.push(newest[k].id); newest[k] = d; } else stale.push(d.id); }
+const tokens = Object.values(newest).map(d => d.id);
 const tokUser = Object.fromEntries(tokSnap.docs.map(d => [d.id, d.data().user || ""]));
 const tokRole = Object.fromEntries(tokSnap.docs.map(d => [d.id, d.data().role || ""]));
 console.log(`Modo ${MODE}. Pendientes: ${pending.length}, cambios nuevos: ${changes.length}, a enviar: ${toSend.length}, teléfonos: ${tokens.length}`);
@@ -185,7 +190,7 @@ for (const a of toSend) {
   }
 }
 for (const d of pingSnap.docs) await d.ref.update({ sent: true, sentAt: Date.now() });
-for (const t of dead) await db.collection("tokens").doc(t).delete();
+for (const t of [...dead, ...stale]) await db.collection("tokens").doc(t).delete().catch(() => {});
 if (dead.size) console.log(`Teléfonos dados de baja: ${dead.size}`);
 
 // Olvidar lo resuelto, para que si vuelve a pasar se avise de nuevo
