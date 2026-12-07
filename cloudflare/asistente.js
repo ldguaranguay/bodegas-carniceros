@@ -2,6 +2,7 @@
 // Solo pasa la conversación al modelo; las instrucciones viven en la app (index.html, assistPrompt),
 // así se pueden mejorar publicando la app, sin tocar Cloudflare. No guarda nada.
 // Binding necesario: AI (Workers AI).
+// Si llega "audio" (base64 de la grabación del teléfono), lo transcribe con Whisper y devuelve {text}.
 const ORIGINS = ["https://ldguaranguay.github.io", "http://localhost:8765"];
 const MODELS = ["@cf/meta/llama-3.3-70b-instruct-fp8-fast", "@cf/openai/gpt-oss-120b", "@cf/openai/gpt-oss-20b", "@cf/qwen/qwen3-30b-a3b-fp8", "@cf/meta/llama-4-scout-17b-16e-instruct", "@cf/mistralai/mistral-small-3.1-24b-instruct"];
 const H = o => ({ "Access-Control-Allow-Origin": ORIGINS.includes(o) ? o : ORIGINS[0], "Access-Control-Allow-Methods": "POST, OPTIONS", "Access-Control-Allow-Headers": "Content-Type", "Content-Type": "application/json; charset=utf-8" });
@@ -22,6 +23,7 @@ export default {
     if (!ORIGINS.includes(o)) return J(o, { error: "origen" }, 403);
     try {
       const b = await req.json();
+      if (b.audio) { const a = String(b.audio); if (a.length > 4000000) return J(o, { error: "largo" }, 413); const w = await env.AI.run("@cf/openai/whisper-large-v3-turbo", { audio: a, task: "transcribe", language: "es", vad_filter: true, initial_prompt: String(b.prompt || "").slice(0, 600) }); return J(o, { text: (w && w.text || "").trim() }); }
       const model = MODELS.includes(b.model) ? b.model : MODELS[0];
       const sys = String(b.system || "").slice(0, 12000), text = String(b.text || "").slice(0, 1500);
       if (!text) return J(o, { error: "vacio" }, 400);
