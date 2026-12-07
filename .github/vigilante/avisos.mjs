@@ -121,9 +121,20 @@ for (const d of woSnap.docs) {
 
 // Chat del equipo: el mensaje le llega a quien va dirigido; la respuesta rápida (👍/👎/✓), a quien lo escribió.
 // Los mensajes automáticos de tareas y órdenes no se avisan aquí (ya tienen su propio aviso).
+const TEAM = ["geovanny", "leandro", "felipe", "mayte", "dorian", "kevin", "david"];
 const RXN = { ok: "👍 De acuerdo", no: "👎 No", done: "✓ Hecho" };
 for (const d of chatSnap.docs) {
   const m = d.data();
+  if (m.to === "grupo") {
+    const k = `ch:${d.id}`; keep.add(k);
+    if (!seen[k]) changes.push({ key: k, tag: "ch:grupo", toList: TEAM.filter(u => u !== m.from), title: `Grupo · ${uname(m.from)}`, body: (m.text || "").slice(0, 200) || "📷 Envió una foto" });
+    for (const [u, r] of Object.entries(m.rx || {})) {
+      if (!r || u === m.from) continue;
+      const kr = `chr:${d.id}:${u}:${r}`; keep.add(kr);
+      if (!seen[kr]) changes.push({ key: kr, tag: `chr:${d.id}`, to: m.from, title: `${uname(u)}: ${RXN[r] || r}`, body: (m.text || "Tu mensaje en el grupo").slice(0, 200) });
+    }
+    continue;
+  }
   if (m.kind === "msg" || !m.kind) {
     const k = `ch:${d.id}`; keep.add(k);
     if (!seen[k]) changes.push({ key: k, tag: `ch:${m.from}`, to: m.to, title: `Mensaje de ${uname(m.from)}`, body: (m.text || "").slice(0, 200) || "📷 Te envió una foto" });

@@ -44,16 +44,21 @@ service cloud.firestore {
     // Chat del equipo (uno a uno): cada uno ve solo sus conversaciones.
     // Quien recibe solo marca recibido/leído y la respuesta rápida.
     function me() { return email().split('@')[0]; }
+    // El grupo (to == 'grupo') lo ven todos; cada uno solo marca su "visto" y su respuesta rápida.
     match /chat/{id} {
-      allow read: if isBodeguero() && (resource.data.to == me() || resource.data.from == me());
+      allow read: if isBodeguero() && (resource.data.to == 'grupo' || resource.data.to == me() || resource.data.from == me());
       allow create: if isBodeguero() && request.resource.data.from == me()
         && request.resource.data.text is string && request.resource.data.text.size() <= 800;
       allow update: if isBodeguero() && resource.data.to == me()
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['delivered', 'read', 'react']);
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['delivered', 'read', 'react'])
+        || (isBodeguero() && resource.data.to == 'grupo'
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['seen', 'rx'])
+            && request.resource.data.get('seen', {}).diff(resource.data.get('seen', {})).affectedKeys().hasOnly([me()])
+            && request.resource.data.get('rx', {}).diff(resource.data.get('rx', {})).affectedKeys().hasOnly([me()]));
       allow delete: if false;
     }
     match /chatPhotos/{id} {
-      allow read: if isBodeguero() && (resource.data.to == me() || resource.data.from == me());
+      allow read: if isBodeguero() && (resource.data.to == 'grupo' || resource.data.to == me() || resource.data.from == me());
       allow create: if isBodeguero() && request.resource.data.from == me()
         && request.resource.data.img is string && request.resource.data.img.size() < 900000;
       allow update, delete: if false;

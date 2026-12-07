@@ -460,41 +460,47 @@ function taskRow(t){
 /* ---------- Chat del equipo: conversaciones uno a uno ----------
    chat/{id}: {from,to,text,photo,at,kind:"msg"|"task"|"wo",ref,title,delivered,read,react}. Fotos en chatPhotos/{id}. */
 const RX={ok:"👍 De acuerdo",no:"👎 No",done:"✓ Hecho"};
-const chatUnread=(w)=>isStaff()?S.data.chat.filter(m=>m.to===S.session.user&&!m.read&&(!w||m.from===w)).length:0;
+const isG=m=>m.to==="grupo";
+const chatUnread=(w)=>{if(!isStaff())return 0;const me=S.session.user;return S.data.chat.filter(m=>isG(m)?(m.from!==me&&!(m.seen&&m.seen[me])&&(!w||w==="grupo")):(m.to===me&&!m.read&&(!w||m.from===w))).length};
 const cPhotoCache={};
 async function getChatPhoto(id){if(cPhotoCache[id])return cPhotoCache[id];const d=await db.doc("chatPhotos/"+id).get();const v=d.exists?d.data().img:"";if(v)cPhotoCache[id]=v;return v}
 /* Mensaje automático en el chat cuando se asigna una tarea u orden de trabajo. */
 function chatNotice(b,to,kind,ref,title,body){if(!to||to===S.session.user)return;b.set(db.collection("chat").doc(),{from:S.session.user,to,text:body||"",photo:"",at:Date.now(),kind,ref,title:String(title||"").slice(0,120),delivered:0,read:0,react:""})}
 function chatMarks(){if(!isStaff()||S.readonly||!db)return;const me=S.session.user,now=Date.now();
-  const und=S.data.chat.filter(m=>m.to===me&&!m.delivered);const unr=S.tab==="chat"&&S.chatWith?S.data.chat.filter(m=>m.to===me&&m.from===S.chatWith&&!m.read):[];
-  const ids=new Set();if(!und.length&&!unr.length)return;const b=db.batch();
+  const und=S.data.chat.filter(m=>m.to===me&&!m.delivered);const unr=S.tab==="chat"&&S.chatWith&&S.chatWith!=="grupo"?S.data.chat.filter(m=>m.to===me&&m.from===S.chatWith&&!m.read):[];
+  const gs=S.tab==="chat"&&S.chatWith==="grupo"?S.data.chat.filter(m=>isG(m)&&m.from!==me&&!(m.seen&&m.seen[me])):[];
+  const ids=new Set();if(!und.length&&!unr.length&&!gs.length)return;const b=db.batch();
+  for(const m of gs){b.update(db.doc("chat/"+m.id),{["seen."+me]:now});m.seen={...(m.seen||{}),[me]:now}}
   for(const m of unr){ids.add(m.id);b.update(db.doc("chat/"+m.id),{read:now,delivered:m.delivered||now});m.read=now;m.delivered=m.delivered||now}
   for(const m of und)if(!ids.has(m.id)){b.update(db.doc("chat/"+m.id),{delivered:now});m.delivered=now}
   b.commit().catch(e=>console.warn("chat marks",e))}
 const tick=m=>m.read?'<b style="color:#1e88e5">✓✓</b> leído':m.delivered?"✓✓ recibido":"✓ enviado";
 function viewChat(){const me=S.session.user;
   if(!S.chatWith){const people=USERS.filter(u=>u!==me).map(u=>{const ms=S.data.chat.filter(m=>(m.from===u&&m.to===me)||(m.from===me&&m.to===u));const last=ms.reduce((a,m)=>!a||m.at>a.at?m:a,null);return {u,last,n:chatUnread(u)}}).sort((a,b)=>((b.last&&b.last.at)||0)-((a.last&&a.last.at)||0));
-    return `<h1>Chat</h1><p class="lead">Escribe a cualquiera del equipo. Las tareas y órdenes de trabajo también llegan aquí.</p>
-    <div class="card list">${people.map(x=>`<div data-a="chatwith" data-id="${esc(x.u)}" style="cursor:pointer"><div class="cav">${esc(uname(x.u).charAt(0))}</div><div class="grow"><b>${esc(uname(x.u))}</b>${ADMINS.includes(x.u)?' <span class="muted" style="font-size:12px">administrador</span>':""}<div class="muted" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${x.last?(x.last.from===me?"Tú: ":"")+esc(x.last.kind==="task"?"🗒 Tarea: "+x.last.title:x.last.kind==="wo"?"🛠 Orden: "+x.last.title:x.last.text||"📷 Foto"):"Sin mensajes"}</div></div>${x.n?`<span class="badge" style="position:static">${x.n}</span>`:x.last?`<span class="muted" style="font-size:12px">${esc(dtf(x.last.at).split(" ").slice(0,2).join(" "))}</span>`:""}</div>`).join("")}</div>`}
-  const w=S.chatWith,ms=S.data.chat.filter(m=>(m.from===w&&m.to===me)||(m.from===me&&m.to===w)).sort((a,b)=>(a.at||0)-(b.at||0));let lastDay="";
+    const gm=S.data.chat.filter(isG),gl=gm.reduce((a,m)=>!a||m.at>a.at?m:a,null),gn=chatUnread("grupo");
+    const grow=`<div data-a="chatwith" data-id="grupo" style="cursor:pointer"><div class="cav" style="background:var(--red);color:#fff">👥</div><div class="grow"><b>Grupo del equipo</b><div class="muted" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${gl?(gl.from===me?"Tú":esc(uname(gl.from)))+": "+esc(gl.text||"📷 Foto"):"Todos ven estos mensajes"}</div></div>${gn?`<span class="badge" style="position:static">${gn}</span>`:""}</div>`;
+    return `<h1>Chat</h1><p class="lead">Escribe al grupo o a cualquiera del equipo. Las tareas y órdenes de trabajo también llegan aquí.</p>
+    <div class="card list">${grow}${people.map(x=>`<div data-a="chatwith" data-id="${esc(x.u)}" style="cursor:pointer"><div class="cav">${esc(uname(x.u).charAt(0))}</div><div class="grow"><b>${esc(uname(x.u))}</b>${ADMINS.includes(x.u)?' <span class="muted" style="font-size:12px">administrador</span>':""}<div class="muted" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${x.last?(x.last.from===me?"Tú: ":"")+esc(x.last.kind==="task"?"🗒 Tarea: "+x.last.title:x.last.kind==="wo"?"🛠 Orden: "+x.last.title:x.last.text||"📷 Foto"):"Sin mensajes"}</div></div>${x.n?`<span class="badge" style="position:static">${x.n}</span>`:x.last?`<span class="muted" style="font-size:12px">${esc(dtf(x.last.at).split(" ").slice(0,2).join(" "))}</span>`:""}</div>`).join("")}</div>`}
+  const w=S.chatWith,GR=w==="grupo",ms=S.data.chat.filter(m=>GR?isG(m):(m.from===w&&m.to===me)||(m.from===me&&m.to===w)).sort((a,b)=>(a.at||0)-(b.at||0));let lastDay="";
   const day=t=>{const k=isoD(new Date(t));if(k===todayISO())return"Hoy";const y=new Date();y.setDate(y.getDate()-1);if(k===isoD(y))return"Ayer";const x=new Date(k+"T00:00:00").toLocaleDateString("es-EC",{weekday:"long",day:"numeric",month:"long"});return x.charAt(0).toUpperCase()+x.slice(1)};
   const rows=ms.map(m=>{const mine=m.from===me,k=isoD(new Date(m.at||0));let h="";if(k!==lastDay){lastDay=k;h=`<div class="cday">${esc(day(m.at||0))}</div>`}
     const card=m.kind==="task"||m.kind==="wo"?`<div class="ccard" data-a="chatref" data-kind="${m.kind}" data-id="${esc(m.ref||"")}"><b>${m.kind==="task"?"🗒 Tarea":"🛠 Orden de trabajo"}</b><div>${esc(m.title||"")}</div>${m.text?`<div class="muted" style="font-size:13px">${esc(m.text)}</div>`:""}<span class="link" style="font-size:13px">Toca para abrir ›</span></div>`:"";
-    return h+`<div class="cmsg ${mine?"me":""}"><div class="cb">${card}
+    const gseen=GR?Object.keys(m.seen||{}).filter(u=>u!==m.from):[];const grx=GR?Object.entries(m.rx||{}):[];
+    return h+`<div class="cmsg ${mine?"me":""}"><div class="cb">${GR&&!mine?`<div class="cwho">${esc(uname(m.from))}</div>`:""}${card}
       ${m.photo?`<img class="cimg" data-cphoto="${esc(m.photo)}" alt="Foto">`:""}${!card&&m.text?`<div class="ctx">${esc(m.text)}</div>`:""}
-      <div class="cmeta">${new Date(m.at||0).toLocaleTimeString("es-EC",{hour:"2-digit",minute:"2-digit"})}${mine?" · "+tick(m):""}</div>
-      ${m.react?`<div class="crx">${RX[m.react]||""}</div>`:""}
-      ${!mine&&!S.readonly?`<div class="crxb">${Object.entries(RX).map(([k,l])=>`<button type="button" data-a="chatrx" data-id="${esc(m.id)}" data-r="${k}" aria-pressed="${m.react===k}">${l}</button>`).join("")}</div>`:""}</div></div>`}).join("");
+      <div class="cmeta">${new Date(m.at||0).toLocaleTimeString("es-EC",{hour:"2-digit",minute:"2-digit"})}${mine?" · "+(GR?(gseen.length?`<b style="color:#1e88e5">✓✓</b> visto por ${esc(gseen.map(uname).join(", "))}`:"✓ enviado"):tick(m)):""}</div>
+      ${GR?(grx.length?`<div class="crx">${Object.keys(RX).map(k=>{const who=grx.filter(([,r])=>r===k).map(([u])=>uname(u));return who.length?`${RX[k].split(" ")[0]} ${esc(who.join(", "))}`:""}).filter(Boolean).join(" · ")}</div>`:""):(m.react?`<div class="crx">${RX[m.react]||""}</div>`:"")}
+      ${!mine&&!S.readonly?`<div class="crxb">${Object.entries(RX).map(([k,l])=>`<button type="button" data-a="chatrx" data-id="${esc(m.id)}" data-r="${k}" aria-pressed="${GR?(m.rx&&m.rx[me])===k:m.react===k}">${l}</button>`).join("")}</div>`:""}</div></div>`}).join("");
   setTimeout(()=>{document.querySelectorAll("img[data-cphoto]").forEach(async im=>{if(im.src)return;try{const v=await getChatPhoto(im.dataset.cphoto);if(v)im.src=v}catch(_){}});if(!S.chatScrolled){window.scrollTo(0,document.body.scrollHeight);S.chatScrolled=true}chatMarks()},0);
-  return `<p style="margin:6px 0 0"><button class="link" data-a="chatback">‹ Todos los chats</button></p><h1 style="margin-top:4px">${esc(uname(w))}</h1>
+  return `<p style="margin:6px 0 0"><button class="link" data-a="chatback">‹ Todos los chats</button></p><h1 style="margin-top:4px">${GR?"Grupo del equipo":esc(uname(w))}</h1>
   <div class="clist">${rows||'<div class="card"><div class="empty">Todavía no hay mensajes.</div></div>'}</div>
-  ${S.readonly?"":`<button class="btn" style="width:100%;margin-top:14px" data-a="chatnew">✏️ Escribir a ${esc(uname(w))}</button>`}`}
+  ${S.readonly?"":`<button class="btn" style="width:100%;margin-top:14px" data-a="chatnew">✏️ Escribir ${GR?"al grupo":"a "+esc(uname(w))}</button>`}`}
 function sheetChat(){let ph=null;const to=S.chatWith;
-  openSheet(`<h3>Mensaje para ${esc(uname(to))}</h3>
+  openSheet(`<h3>Mensaje ${to==="grupo"?"al grupo del equipo":"para "+esc(uname(to))}</h3>
   <textarea id="ctext" rows="3" maxlength="800" placeholder="Escribe tu mensaje"></textarea>
   ${photoField("Foto (opcional)")}`,
   async fm=>{need();const text=fm.querySelector("#ctext").value.trim(),img=ph.img;if(!text&&!img)throw new Error("Escribe el mensaje o pon una foto.");
-    const now=Date.now(),data={from:S.session.user,to,text,photo:"",at:now,kind:"msg",ref:"",title:"",delivered:0,read:0,react:""};
+    const now=Date.now(),data=to==="grupo"?{from:S.session.user,to,text,photo:"",at:now,kind:"msg",ref:"",title:"",seen:{},rx:{}}:{from:S.session.user,to,text,photo:"",at:now,kind:"msg",ref:"",title:"",delivered:0,read:0,react:""};
     if(img){const pid="c-"+now.toString(36)+Math.random().toString(36).slice(2,6);await db.doc("chatPhotos/"+pid).set({img,from:S.session.user,to,at:now});cPhotoCache[pid]=img;data.photo=pid}
     await db.collection("chat").add(data);S.chatScrolled=false;toast("Mensaje enviado")},
   fm=>{fm.querySelector("[type=submit]").textContent="Enviar";ph=bindPhoto(fm);setTimeout(()=>fm.querySelector("#ctext").focus(),120)})}
@@ -1416,11 +1422,13 @@ document.addEventListener("click",async e=>{
   if(a==="dismiss"){return dismissAlert(el.dataset.k)}
   if(a==="undismiss"){e.stopPropagation();dismissed.delete(el.dataset.k);store.set("cx_dismissed",[...dismissed]);if(sheetEl.innerHTML){closeSheet();return sheetNotifs()}return render()}
   if(a==="ordersopen"){S.ordersOpen=!S.ordersOpen;return render()}
-  if(a==="tab"){if(id==="chat"&&S.tab!=="chat")S.chatWith=null;S.tab=id;S.freezer=null;S.chatScrolled=false;window.scrollTo(0,0);return render()}
+  if(a==="tab"){if(id==="chat")S.chatWith=null;S.tab=id;S.freezer=null;S.chatScrolled=false;window.scrollTo(0,0);return render()}
   if(a==="chatnew"){if(isStaff()&&!S.readonly&&S.chatWith)sheetChat();return}
   if(a==="chatwith"){S.chatWith=id;S.chatScrolled=false;return render()}
   if(a==="chatback"){S.chatWith=null;window.scrollTo(0,0);return render()}
-  if(a==="chatrx"){if(!isStaff()||S.readonly)return;const m=S.data.chat.find(x=>x.id===id);if(!m)return;const r=m.react===el.dataset.r?"":el.dataset.r;try{await db.doc("chat/"+id).update({react:r,read:m.read||Date.now()})}catch(e){toast(errMsg(e))}return}
+  if(a==="chatrx"){if(!isStaff()||S.readonly)return;const m=S.data.chat.find(x=>x.id===id);if(!m)return;const me=S.session.user;
+    try{if(isG(m)){const cur=(m.rx||{})[me];await db.doc("chat/"+id).update({["rx."+me]:cur===el.dataset.r?"":el.dataset.r,["seen."+me]:(m.seen||{})[me]||Date.now()})}
+      else{const r=m.react===el.dataset.r?"":el.dataset.r;await db.doc("chat/"+id).update({react:r,read:m.read||Date.now()})}}catch(e){toast(errMsg(e))}return}
   if(a==="chatref"){S.tab="tareas";S.chatWith=null;S.freezer=null;window.scrollTo(0,0);render();if(el.dataset.kind==="task"){const t=S.data.tasks.find(x=>x.id===id);if(t)sheetTaskInfo(t);else toast("Esa tarea ya no está")}else{const w=(S.data.workorders||[]).find(x=>x.id===id);if(w&&typeof sheetWODetail==="function")sheetWODetail(w);else toast("Esa orden ya terminó")}return}
   if(a==="openfz"){S.freezer=id;window.scrollTo(0,0);return render()}
   if(a==="back"){S.freezer=null;return render()}
@@ -1510,10 +1518,11 @@ render();
     unsubT=db.collection("tasks").onSnapshot(snap=>{S.data.tasks=snap.docs.map(d=>({id:d.id,...d.data()}));if(sheetEl.innerHTML)return;sched()},err=>console.warn("tasks",err));
     const minD=isoD(new Date(Date.now()-864e5));
     const u2=db.collection("workorders").where("date",">=",minD).onSnapshot(snap=>{S.data.workorders=snap.docs.map(d=>({id:d.id,...d.data()}));if(sheetEl.innerHTML)return;sched()},err=>console.warn("workorders",err));
-    const me=S.session.user,cA={},cB={};const mergeChat=()=>{S.data.chat=Object.values({...cB,...cA});chatMarks();if(sheetEl.innerHTML)return;sched()};
+    const me=S.session.user,cA={},cB={},cG={};const mergeChat=()=>{S.data.chat=Object.values({...cG,...cB,...cA});chatMarks();if(sheetEl.innerHTML)return;sched()};
     const cs1=db.collection("chat").where("to","==",me).onSnapshot(snap=>{for(const k in cA)delete cA[k];snap.docs.forEach(d=>cA[d.id]={id:d.id,...d.data()});mergeChat()},err=>console.warn("chat",err));
     const cs2=db.collection("chat").where("from","==",me).onSnapshot(snap=>{for(const k in cB)delete cB[k];snap.docs.forEach(d=>cB[d.id]={id:d.id,...d.data()});mergeChat()},err=>console.warn("chat",err));
-    const u3=()=>{cs1();cs2()};
+    const cs3=db.collection("chat").where("to","==","grupo").onSnapshot(snap=>{for(const k in cG)delete cG[k];snap.docs.forEach(d=>cG[d.id]={id:d.id,...d.data()});mergeChat()},err=>console.warn("chat grupo",err));
+    const u3=()=>{cs1();cs2();cs3()};
     const u1=unsubT;unsubT=()=>{u1();u2();u3();S.data.workorders=[];S.data.chat=[]};
   }
   const pingStart=Date.now(),pingSeen=new Set();
