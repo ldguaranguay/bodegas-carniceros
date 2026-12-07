@@ -982,7 +982,8 @@ Acciones posibles (cantidades en unidades enteras; usa "" cuando no se dijo algo
 4. Pedido (pedido, hay que pedir, encargar): {"type":"pedido","title":"Pedido de ...","due":"YYYY-MM-DD o \"\" si no dijo fecha","dest":"","note":""}
 ${c.admin?`5. Orden de trabajo (orden, que alguien haga algo hoy/mañana): {"type":"workorder","title":"verbo en infinitivo + qué","date":"YYYY-MM-DD","time":"HH:MM o \"\"","code":"solo dígitos o \"\"","dest":"","assignees":["nombre"]}
 6. Tarea (tarea, asigna, pendiente para alguien): {"type":"task","title":"","assignee":"nombre","due":"YYYY-MM-DD o \"\"","detail":""}`:`(Esta persona NO puede crear órdenes de trabajo ni tareas. Si las pide, dilo en "say" y no las pongas.)`}
-7. Duda: {"type":"question","text":"pregunta corta"} solo si falta algo imprescindible.
+7. Duda: {"type":"question","text":"pregunta corta"} solo si no se entiende qué quiere hacer.
+Si falta un dato (para quién, fecha, cantidad, producto), NO lo inventes ni preguntes: pon la acción con ese campo vacío ("" o []) y la app se lo pedirá a la persona.
 
 Reglas:
 - Una acción por producto. Puede haber varias acciones en una frase.
@@ -1022,22 +1023,34 @@ function sheetAssist(actions,say,txt){
       const fz=S.data.freezers.filter(x=>x.bodega===bod);a.fz=(a.freezer&&fz.find(x=>nrm(x.name)===nrm(a.freezer)))||fz.sort((x,y)=>(x.createdAt||0)-(y.createdAt||0))[0]||null;
       a.desc=`<b>Ingreso</b> · ${U(+a.qty||0)} de ${esc(a.pname)}${p?"":" <span class=\"chip r\" style=\"font-size:11px;padding:2px 8px\">nuevo</span>"} · ${esc(B)}${a.fz?" · "+esc(a.fz.name):""}`;
       if(!a.fz)a.err="No hay congelador en "+B;else if(!(+a.qty>0))a.err="Falta la cantidad";else if(!a.st)a.err="Elige si está fresco o congelado"}
-    else if(a.type==="out"||a.type==="left"){const p=findProd(a.product);a.pid=p?p.id:null;a.pname=p?p.name:String(a.product||"");a.bod=bod;a.st=st;
-      if(!p){a.desc=`<b>${a.type==="out"?"Salida":"Lo que queda"}</b> · ${esc(a.pname)}`;a.err="Ese producto no existe en la app";return}
+    else if(a.type==="out"||a.type==="left"){const p=a.pickPid?prodById(a.pickPid):findProd(a.product);a.pid=p?p.id:null;a.pname=p?p.name:String(a.product||"");a.bod=bod;a.st=st;
+      if(!p){a.desc=`<b>${a.type==="out"?"Salida":"Lo que queda"}</b> · ${esc(a.pname)}`;a.err="Elige qué producto es";a.needProd=1;return}a.needProd=0;
       if(a.type==="out"){const pl=takePlan(bod,p.id,+a.qty||0,st);a.plan=pl;a.desc=`<b>Salida</b> · ${U(+a.qty||0)} de ${esc(p.name)}${st?" ("+SNAME[st]+")":""} · ${esc(B)}`;if(!(+a.qty>0))a.err="Falta la cantidad";else if(pl.missing>0)a.err=`Solo hay ${U(pl.had)}${st?" "+SNAME[st]:""} en ${B}`}
       else{const left=Math.max(0,+a.qty||0);const had=availIn(bod,p.id).filter(x=>!st||x.st===st).reduce((s,x)=>s+x.n,0);const pl=takePlan(bod,p.id,Math.max(0,had-left),st);a.plan=pl;
         a.desc=`<b>Quedan</b> ${U(left)} de ${esc(p.name)}${st?" ("+SNAME[st]+")":""} en ${esc(B)} · había ${U(had)} → ${had>left?`<b style="color:var(--red)">salen ${U(had-left)}</b>`:"sin cambios"}`;if(had<=left)a.on=false}}
     else if(a.type==="pedido"){a.desc=`<b>Pedido</b> · ${esc(a.title||"")}${a.due?" · para el "+esc(fmtDate(a.due)):""}${a.dest?" · 📍 "+esc(a.dest):""}`;if(!a.title)a.err="Falta qué pedir";else if(!/^\d{4}-\d{2}-\d{2}$/.test(a.due||""))a.err="Pon la fecha para cuándo es el pedido"}
-    else if(a.type==="workorder"){a.who=(a.assignees||[]).map(findUser).filter(Boolean);a.desc=`<b>Orden de trabajo</b> · ${esc(a.title||"")} · ${esc(fmtDate(a.date||todayISO()))}${a.time?" "+esc(a.time):""}${a.code?" · Código "+esc(a.code):""} · para ${a.who.length?a.who.map(uname).join(", "):"?"}`;
+    else if(a.type==="workorder"){a.who=a.pickWho||(a.assignees||[]).map(findUser).filter(Boolean);a.desc=`<b>Orden de trabajo</b> · ${esc(a.title||"")} · ${esc(fmtDate(a.date||todayISO()))}${a.time?" "+esc(a.time):""}${a.code?" · Código "+esc(a.code):""} · para ${a.who.length?a.who.map(uname).join(", "):"?"}`;
       if(!isAdmin())a.err="Solo un administrador puede crear órdenes";else if(!a.title)a.err="Falta qué hacer";else if(!a.who.length)a.err="Falta para quién"}
-    else if(a.type==="task"){a.who1=findUser(a.assignee);a.desc=`<b>Tarea</b> · ${esc(a.title||"")} · para ${a.who1?uname(a.who1):"?"}${a.due?" · "+esc(fmtDate(a.due)):""}`;
+    else if(a.type==="task"){a.who1=a.pickWho1||findUser(a.assignee);a.desc=`<b>Tarea</b> · ${esc(a.title||"")} · para ${a.who1?uname(a.who1):"?"}${a.due?" · "+esc(fmtDate(a.due)):""}`;
       if(!isAdmin())a.err="Solo un administrador puede asignar tareas";else if(!a.title)a.err="Falta la tarea";else if(!a.who1)a.err="Falta a quién"}
-    else if(a.type==="question"){a.desc="💬 "+esc(a.text||"");a.on=false;a.info=true}
+    else if(a.type==="question"){a.desc="💬 <b>"+esc(a.text||"")+"</b>";a.on=false;a.info=true}
     else{a.desc=esc(JSON.stringify(a));a.err="No sé hacer esto";a.on=false}};
+  /* Lo que falta se pide aquí mismo: persona, producto, cantidad, fecha o qué hacer. */
+  const sel=(attr,i,opts,val,ph)=>`<select ${attr}="${i}"><option value="">${ph}</option>${opts.map(([v,l])=>`<option value="${esc(v)}" ${v===val?"selected":""}>${esc(l)}</option>`).join("")}</select>`;
+  const askFields=(a,i)=>{const f=[];const U2=USERS.map(u=>[u,uname(u)]);
+    if((a.type==="pedido"||a.type==="workorder"||a.type==="task")&&!a.title)f.push(`<label style="margin:0">${a.type==="pedido"?"Qué hay que pedir":"Qué hay que hacer"}<input data-ftitle="${i}" maxlength="80" placeholder="Escríbelo aquí"></label>`);
+    if((a.type==="in"||a.type==="out")&&!(+a.qty>0))f.push(`<label style="margin:0">Cantidad<input type="number" inputmode="numeric" min="1" data-fqty="${i}" placeholder="¿Cuántas unidades?"></label>`);
+    if(a.needProd)f.push(`<label style="margin:0">Producto${sel("data-fprod",i,S.data.products.map(p=>[p.id,p.name]),a.pickPid||"","Elige el producto")}</label>`);
+    if(a.type==="task"&&!a.who1&&isAdmin())f.push(`<label style="margin:0">Para quién${sel("data-ftwho",i,U2,"","Elige a quién")}</label>`);
+    if(a.type==="workorder"&&isAdmin()){f.push(`<div style="display:grid;gap:6px"><span class="muted" style="font-size:14px">Para quién${a.who.length?"":" (elige al menos uno)"}</span><div class="pills" style="flex-wrap:wrap" data-fwwho="${i}">${USERS.map(u=>`<button type="button" data-u="${u}" aria-pressed="${a.who.includes(u)}">${esc(uname(u))}</button>`).join("")}</div></div>`);
+      f.push(`<div class="row"><label style="margin:0">Día<input type="date" data-fwdate="${i}" value="${esc(/^\d{4}-\d{2}-\d{2}$/.test(a.date||"")?a.date:todayISO())}"></label><label style="margin:0">Hora (opcional)<input type="time" data-fwtime="${i}" value="${esc(a.time||"")}"></label></div>`)}
+    return f.join("")};
   const row=(a,i)=>`<div class="card" style="padding:12px 14px;display:grid;gap:8px;${a.on||a.info?"":"opacity:.55"}" data-i="${i}">
     <div style="display:flex;gap:10px;align-items:flex-start">${a.info?"":`<input type="checkbox" data-on="${i}" ${a.on?"checked":""} style="width:22px;height:22px;flex:none;margin-top:2px">`}<div class="grow" style="line-height:1.4">${a.desc}</div></div>
     ${a.type==="in"&&a.on?`<div class="pills" data-st="${i}">${["congelado","fresco"].map(k=>`<button type="button" data-s="${k}" aria-pressed="${a.st===k}">${k==="congelado"?"❄ Congelado":"Fresco"}</button>`).join("")}</div>`:""}
+    ${a.on?askFields(a,i):""}
     ${a.type==="pedido"&&a.on?`<label style="margin:0">Fecha del pedido<input type="date" data-due="${i}" min="${todayISO()}" value="${esc(a.due||"")}"></label>`:""}
+    ${a.type==="question"?`<div style="display:flex;gap:8px"><input data-fans="${i}" placeholder="Responde aquí" style="flex:1"><button type="button" class="btn" data-fansgo="${i}">Responder</button></div>`:""}
     ${a.err&&a.on?`<span class="err" style="margin:0">${esc(a.err)}</span>`:""}</div>`;
   const draw=fm=>{A.forEach(a=>{const was=a.on;prep(a);if(a.manual!==undefined)a.on=a.manual&&!a.info});fm.querySelector("#al").innerHTML=A.map(row).join("")||'<div class="empty">No entendí ningún cambio.</div>'};
   openSheet(`<h3>Esto entendí</h3><p class="muted" style="margin:0">“${esc(txt)}”</p>${say?`<p style="margin:0">${esc(say)}</p>`:""}
@@ -1056,8 +1069,19 @@ function sheetAssist(actions,say,txt){
   fm=>{fm.querySelector("[type=submit]").textContent="Confirmar y guardar";draw(fm);
     const al=fm.querySelector("#al");
     al.onclick=e=>{const c=e.target.closest("[data-on]");if(c){A[+c.dataset.on].manual=c.checked;draw(fm);return}
-      const bt=e.target.closest("[data-s]");if(bt){const g=bt.closest("[data-st]");A[+g.dataset.st].state=bt.dataset.s;draw(fm)}};
-    al.onchange=e=>{const d=e.target.dataset.due;if(d!==undefined){A[+d].due=e.target.value;draw(fm)}}})}
+      const bt=e.target.closest("[data-s]");if(bt){const g=bt.closest("[data-st]");A[+g.dataset.st].state=bt.dataset.s;draw(fm);return}
+      const ub=e.target.closest("[data-u]");if(ub){const g=ub.closest("[data-fwwho]");const a=A[+g.dataset.fwwho];const w=new Set(a.who);w.has(ub.dataset.u)?w.delete(ub.dataset.u):w.add(ub.dataset.u);a.pickWho=[...w];draw(fm);return}
+      const ag=e.target.closest("[data-fansgo]");if(ag){const inp=al.querySelector(`[data-fans="${ag.dataset.fansgo}"]`);const ans=inp&&inp.value.trim();if(!ans){toast("Escribe tu respuesta");return}
+        ag.disabled=true;ag.textContent="Entendiendo…";const full=txt+". "+ans;askAssistant(full).then(r=>{if(r&&r.actions&&r.actions.length){closeSheet();setTimeout(()=>sheetAssist(r.actions,r.say,full),60)}else{ag.disabled=false;ag.textContent="Responder";toast("No entendí. Intenta decirlo de otra forma.")}})}};
+    al.onchange=e=>{const t=e.target,ds=t.dataset;const pick=k=>A[+ds[k]];
+      if(ds.due!==undefined)pick("due").due=t.value;
+      else if(ds.ftitle!==undefined)pick("ftitle").title=t.value.trim().replace(/^./,c=>c.toUpperCase());
+      else if(ds.fqty!==undefined)pick("fqty").qty=+t.value||0;
+      else if(ds.fprod!==undefined)pick("fprod").pickPid=t.value;
+      else if(ds.ftwho!==undefined)pick("ftwho").pickWho1=t.value;
+      else if(ds.fwdate!==undefined)pick("fwdate").date=t.value;
+      else if(ds.fwtime!==undefined)pick("fwtime").time=t.value;
+      else return;draw(fm)}})}
 window.__sheetAssist=sheetAssist;
 /* Un toque en el micrófono: abre el cuadro de dictado y empieza a escuchar. */
 function sheetDictate(fromPress,after){
