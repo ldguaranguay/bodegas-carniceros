@@ -278,6 +278,7 @@ function render(){
   ${S.tab==="inicio"||S.tab==="tareas"||S.tab==="pedidos"||S.tab==="chat"?"":`<div class="seg" role="group" aria-label="Bodega">${BODEGAS.map(b=>`<button data-a="bodega" data-id="${b.id}" aria-pressed="${S.bodega===b.id}">${b.name}</button>`).join("")}</div>`}</div></header>
   <main><div class="wrap">${S.loaded?view():'<p class="empty">Conectando con la bodega…</p>'}${S.offline?`<p class="muted" style="text-align:center">${window.FIREBASE_CONFIG&&window.FIREBASE_CONFIG.apiKey?"Sin conexión. Mostrando los últimos datos guardados en este teléfono.":"La app aún no está conectada al servidor."}</p>`:''}</div></main>
   ${fabHtml()}<nav class="tabs"><div class="wrap">${tabs.map(([k,l])=>`<button data-a="tab" data-id="${k}" aria-current="${S.tab===k}">${IC[k]}${badge[k]?`<span class="badge">${badge[k]}</span>`:""}${l}</button>`).join("")}</div></nav>`;
+  appBadge();
   const inchat=S.tab==="chat"&&!!S.chatWith&&!S.readonly;document.body.classList.toggle("inchat",inchat);
   if(inchat){const cb=app.querySelector("main .cbar");if(cb)app.appendChild(cb);chatFit();const nm=app.querySelector("main");if(nm&&keep)nm.scrollTop=keep.end?nm.scrollHeight:keep.top}
   if(hadFocus){const c=document.getElementById("cin");if(c){c.focus();const n=c.value.length;try{c.setSelectionRange(n,n)}catch(_){}}}
@@ -298,6 +299,9 @@ function hiddenItems(){
   const hl=lowSupplies().filter(x=>dismissed.has(alertKey.s(x))),hd=dueOrders().filter(x=>dismissed.has(alertKey.o(x)));
   const mt=isStaff()?myTasks():[];const ht=mt.length&&dismissed.has(alertKey.t(mt))?mt:[];
   return {hl,hd,ht,n:hl.length+hd.length+ht.length}}
+function appBadge(){try{const n=chatUnread()+notifCount()+(isStaff()&&!isAdmin()?myTasks().length+myWOPending().length:0);
+  if(appBadge.last===n)return;appBadge.last=n;if(navigator.setAppBadge)(n?navigator.setAppBadge(n):navigator.clearAppBadge()).catch(()=>{});
+  if(window.caches)caches.open("badge").then(c=>c.put("./__badge",new Response(String(n)))).catch(()=>{})}catch(_){}}
 function notifCount(){const h=hiddenItems();return h.n+(isAdmin()?openTasks().filter(t=>t.assignee!==S.session.user).length:0)}
 function sheetNotifs(){
   const {hl,hd,ht,n}=hiddenItems();const team=isAdmin()?openTasks().filter(t=>t.assignee!==S.session.user):[];

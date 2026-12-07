@@ -1,6 +1,6 @@
 // Service worker: siempre intenta la versión más nueva de la red y usa la copia guardada solo sin conexión.
 // Cambia VERSION en cada publicación para que todos los teléfonos se actualicen solos.
-const VERSION = "2026-12-03-55";
+const VERSION = "2026-12-03-56";
 const CACHE = "bodegas-" + VERSION;
 
 // Notificaciones push de Firebase Cloud Messaging (llegan con la app cerrada).
@@ -10,6 +10,15 @@ try {
   firebase.initializeApp(self.FIREBASE_CONFIG);
   firebase.messaging();
 } catch (e) {}
+// Numerito en el ícono de la app (como WhatsApp): sube con cada aviso que llega con la app cerrada;
+// al abrir la app se pone el número real de pendientes.
+const BADGE_URL = "./__badge";
+const badgeGet = () => caches.open("badge").then(c => c.match(BADGE_URL)).then(r => r ? r.text() : "0").then(t => parseInt(t, 10) || 0).catch(() => 0);
+const badgeSet = n => caches.open("badge").then(c => c.put(BADGE_URL, new Response(String(n)))).catch(() => {});
+self.addEventListener("push", e => {
+  if (!self.navigator || !self.navigator.setAppBadge) return;
+  e.waitUntil(badgeGet().then(n => { n = n + 1; return badgeSet(n).then(() => self.navigator.setAppBadge(n)); }).catch(() => {}));
+});
 const CORE = ["./", "index.html", "config.js", "manifest.webmanifest",
   "vendor/firebase-app-compat.js", "vendor/firebase-auth-compat.js", "vendor/firebase-firestore-compat.js", "vendor/firebase-messaging-compat.js",
   "icons/icon-192.png", "icons/icon-512.png", "icons/apple-touch-icon.png", "icons/logo.png"];
@@ -18,7 +27,7 @@ self.addEventListener("install", e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE)).then(() => self.skipWaiting()));
 });
 self.addEventListener("activate", e => {
-  e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k))))
+  e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k !== CACHE && k !== "badge").map(k => caches.delete(k))))
     .then(() => self.clients.claim()));
 });
 self.addEventListener("fetch", e => {
