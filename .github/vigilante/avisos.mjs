@@ -1,6 +1,7 @@
 // Vigilante de avisos: revisa insumos y pedidos y envía notificaciones push a todos los teléfonos suscritos.
 // Modos:
-//   cambios      -> solo lo nuevo: un insumo que bajó a 2 o menos, un pedido nuevo, o un pedido que entró a 2 días.
+//   cambios      -> solo lo nuevo: un pedido nuevo o que entró a 2 días. Los insumos NO se avisan solos: el administrador
+//                   toca "Enviar avisos de insumos" en la app (llega como reenvío).
 //   recordatorio -> todos los avisos pendientes otra vez (21:00, 6:00 y 7:00 hora de Ecuador).
 // Lo ya resuelto (insumo repuesto, pedido marcado listo o borrado) no se vuelve a enviar.
 import { initializeApp, cert } from "firebase-admin/app";
@@ -9,7 +10,7 @@ import { getMessaging } from "firebase-admin/messaging";
 
 const APP_URL = "https://ldguaranguay.github.io/bodegas-carniceros/";
 const TZ = "America/Guayaquil";
-const LOW = 2;
+const LOW = 1;
 const BODEGAS = { natabuela: "Natabuela", ibarra: "Ibarra" };
 let MODE = process.env.MODE === "recordatorio" ? "recordatorio" : "cambios";
 
@@ -57,8 +58,7 @@ for (const d of supSnap.docs) {
   if (typeof s.qty !== "number" || s.qty > LOW) continue;
   const a = { tag: `s:${d.id}`, title: `Reponer ${s.name}`, body: `${BODEGAS[s.bodega] || s.bodega}: quedan ${s.qty}. Hay que reponer.` };
   pending.push(a);
-  const k = `s:${d.id}:${s.qty}`; keep.add(k);
-  if (!seen[k]) changes.push({ ...a, key: k });
+
 }
 const orders = ordSnap.docs.map(d => ({ id: d.id, ...d.data() })).filter(o => !o.done && o.due).sort((a, b) => a.due.localeCompare(b.due));
 for (const o of orders) {

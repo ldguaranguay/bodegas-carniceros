@@ -194,7 +194,7 @@ const normU=v=>String(v||"").trim().toLowerCase().normalize("NFD").replace(/[\u0
 const DOMAIN="carniceros.app";
 const BODEGAS=[{id:"natabuela",name:"Natabuela"},{id:"ibarra",name:"Ibarra"}];
 const COLORS=["#d7263d","#f08a24","#e9b500","#8e44ad","#2a9d8f","#3a86ff","#ef476f","#6a994e","#9c6644","#5e60ce"];
-const LOW=2;
+const LOW=1;
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const fmt=n=>(Math.round(n*10)/10).toLocaleString("es-EC");
 const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
@@ -413,13 +413,15 @@ function viewFreezer(){
 }
 function viewSupplies(){
   const list=S.data.supplies.filter(s=>s.bodega===S.bodega).sort((a,b)=>(a.order||0)-(b.order||0)||a.name.localeCompare(b.name));
-  return `<h1>Insumos</h1><p class="lead">Material de empaque y limpieza de ${esc(bname(S.bodega))}. Aviso cuando quedan ${LOW} o menos.</p>
-  ${alertsHtml(false).includes("alert r")?`<div class="alerts">${lowSupplies().filter(s=>s.bodega===S.bodega).map(s=>`<div class="alert r"><i>!</i><div class="grow"><b>Reponer ${esc(s.name)}</b><span class="muted">quedan ${fmt(s.qty)}</span></div>${isAdmin()&&!S.readonly?`<button class="btn sm ghost" style="white-space:nowrap" data-a="ping" data-kind="s" data-id="${esc(s.id)}">🔔 Reenviar</button>`:""}</div>`).join("")}</div>`:""}
+  const ad=isAdmin()&&!S.readonly;
+  return `<h1>Insumos</h1><p class="lead">Material de empaque y limpieza de ${esc(bname(S.bodega))}. Se marca para reponer cuando queda ${LOW} o menos.</p>
+  ${ad?`<p style="margin-top:14px"><button class="btn" data-a="supnotify">🔔 Enviar avisos de insumos</button></p><p class="muted" style="font-size:13px;margin:-4px 2px 0">Cuando termines de actualizar las cantidades, tócalo: avisa a todos solo lo que tiene ${LOW} o menos (de las dos bodegas).</p>`:""}
+  ${alertsHtml(false).includes("alert r")?`<div class="alerts">${lowSupplies().filter(s=>s.bodega===S.bodega).map(s=>`<div class="alert r"><i>!</i><div class="grow"><b>Reponer ${esc(s.name)}</b><span class="muted">quedan ${fmt(s.qty)}</span></div></div>`).join("")}</div>`:""}
   <h2>Existencias</h2>
   <div class="card list">${list.map(s=>{const low=typeof s.qty==="number"&&s.qty<=LOW;const q=typeof s.qty==="number"?fmt(s.qty):"—";
     return `<div><div class="grow"><div class="${low?"lowq":""}" style="font-weight:${low?700:400}">${esc(s.name)}</div><div class="muted">${typeof s.qty!=="number"?"Sin contar":low?"Bajo, hay que reponer":esc(s.unit||"unidades")}</div></div>
-    ${canEdit()?`<div class="step"><button data-a="sq" data-id="${esc(s.id)}" data-d="-1" aria-label="Menos">−</button><span class="num ${low?"lowq":""}">${q}</span><button data-a="sq" data-id="${esc(s.id)}" data-d="1" aria-label="Más">+</button></div>`:`<span class="num ${low?"lowq":""}">${q}</span>`}</div>`}).join("")||'<div class="empty">Sin insumos registrados.</div>'}</div>
-  ${canEdit()?`<p style="display:flex;gap:16px;justify-content:center;margin-top:18px"><button class="link" data-a="newsup">＋ Agregar insumo</button><button class="link" data-a="editsup">Editar cantidades</button></p>`:""}`;
+    ${ad?`<div class="step"><button data-a="sq" data-id="${esc(s.id)}" data-d="-1" aria-label="Menos">−</button><span class="num ${low?"lowq":""}">${q}</span><button data-a="sq" data-id="${esc(s.id)}" data-d="1" aria-label="Más">+</button></div>`:`<span class="num ${low?"lowq":""}">${q}</span>`}</div>`}).join("")||'<div class="empty">Sin insumos registrados.</div>'}</div>
+  ${ad?`<p style="display:flex;gap:16px;justify-content:center;margin-top:18px"><button class="link" data-a="newsup">＋ Agregar insumo</button><button class="link" data-a="editsup">Editar cantidades</button></p>`:""}`;
 }
 function viewOrders(){
   const os=S.data.orders.slice().sort((a,b)=>(a.done-b.done)||String(a.due).localeCompare(String(b.due)));
@@ -1364,14 +1366,19 @@ document.addEventListener("click",async e=>{
   if(a==="delfz")return sheetDelFreezer(fz);
   if(a==="mergefz")return sheetMergeFreezer(fz);
   if(a==="move")return sheetMove(el.dataset.t);
-  if(a==="newsup")return sheetSupply();
+  if(a==="supnotify"){if(!isAdmin()||S.readonly)return;const lows=lowSupplies();if(!lows.length){toast("Todo tiene existencia. No se envió ningún aviso.");return}
+    if(lastPing.sup&&Date.now()-lastPing.sup<15000){toast("Ya se enviaron hace un momento");return}
+    try{for(const x of lows)await db.collection("pings").add({kind:"s",ref:x.id,title:("Reponer "+x.name).slice(0,140),body:(bname(x.bodega)+": quedan "+fmt(x.qty)+". Hay que reponer.").slice(0,280),to:"",by:S.session.user,at:Date.now(),sent:false});
+      lastPing.sup=Date.now();toast("Aviso enviado: "+lows.map(x=>x.name).join(", "))}catch(e){toast(errMsg(e))}return}
+  if(a==="newsup"){if(!isAdmin())return;return sheetSupply()}
+  if(a==="editsup"&&!isAdmin())return;
   if(a==="editsup")return sheetEditSupplies();
   if(a==="neworder")return sheetOrder();
   if(a==="editorder"){if(e.target.closest("[data-a=deliver],[data-a=undeliver]"))return;return sheetOrder(S.data.orders.find(x=>x.id===id))}
   if(a==="products")return sheetProducts();
   if(!db)return toast("Sin conexión a la base de datos");
   try{
-    if(a==="sq"){if(sqBusy)return;const s=S.data.supplies.find(x=>x.id===id);const v=Math.max(0,(typeof s.qty==="number"?s.qty:0)+Number(el.dataset.d));sqBusy=true;await db.doc("supplies/"+id).update({qty:v,by:S.session.user,at:Date.now()})}
+    if(a==="sq"){if(sqBusy||!isAdmin())return;const s=S.data.supplies.find(x=>x.id===id);const v=Math.max(0,(typeof s.qty==="number"?s.qty:0)+Number(el.dataset.d));sqBusy=true;await db.doc("supplies/"+id).update({qty:v,by:S.session.user,at:Date.now()})}
     if(a==="deliver"){const o=S.data.orders.find(x=>x.id===id);if(o)sheetDeliver(o);return}
     if(a==="undeliver"){await db.doc("orders/"+id).update({done:false});toast("Pedido pendiente otra vez")}
     if(a==="toggleorder"){const o=S.data.orders.find(x=>x.id===id);if(!o.done){sheetDeliver(o);return}await db.doc("orders/"+id).update({done:false})}
