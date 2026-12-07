@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover,interactive-widget=resizes-content">
 <title>Bodegas Carniceros</title>
 <meta name="theme-color" content="#CE0C00">
 <meta name="description" content="Gestión de bodegas de congeladores Carniceros: Natabuela e Ibarra.">
@@ -164,7 +164,8 @@ html,body{overscroll-behavior-y:contain}
 .task .grow b{font-weight:600}
 .task .who2{display:inline-block;font-size:12px;font-weight:600;padding:2px 8px;border-radius:99px;background:color-mix(in srgb,var(--ice) 14%,transparent);color:var(--ice);margin-right:6px}
 [hidden]{display:none!important}
-.clist{display:grid;gap:8px}.cday{text-align:center;font-size:13px;color:var(--sub);margin:10px 0 2px}.cmsg{display:flex}.cmsg.me{justify-content:flex-end}.cb{max-width:85%;background:var(--card);border-radius:16px;padding:10px 12px;box-shadow:0 1px 2px rgba(0,0,0,.06)}.cmsg.me .cb{background:color-mix(in srgb,var(--red) 10%,var(--card))}.cwho{font-size:13px;font-weight:700;color:var(--red)}.ctx{white-space:pre-wrap;word-break:break-word}.cimg{display:block;width:100%;max-height:320px;object-fit:contain;border-radius:10px;margin:4px 0;background:var(--fill)}.cimg:not([src]){min-height:120px}.cbar{position:fixed;left:0;right:0;bottom:calc(64px + env(safe-area-inset-bottom,0px));z-index:6;background:var(--bg);border-top:1px solid var(--line);padding:8px 0}.cbar .wrap{display:flex;gap:8px;align-items:flex-end}.cbar textarea{flex:1;resize:none;min-height:44px;max-height:120px;border-radius:22px;padding:11px 16px;font:inherit}.cplus,.csend{width:44px;height:44px;border-radius:50%;flex:none;display:grid;place-items:center;font-size:22px}.cplus{background:var(--fill);color:var(--ink)}.csend{background:var(--red);color:#fff;font-size:18px}.clist{padding-bottom:84px}
+.clist{display:grid;gap:8px}.cday{text-align:center;font-size:13px;color:var(--sub);margin:10px 0 2px}.cmsg{display:flex}.cmsg.me{justify-content:flex-end}.cb{max-width:85%;background:var(--card);border-radius:16px;padding:10px 12px;box-shadow:0 1px 2px rgba(0,0,0,.06)}.cmsg.me .cb{background:color-mix(in srgb,var(--red) 10%,var(--card))}.cwho{font-size:13px;font-weight:700;color:var(--red)}.ctx{white-space:pre-wrap;word-break:break-word}.cimg{display:block;width:100%;max-height:320px;object-fit:contain;border-radius:10px;margin:4px 0;background:var(--fill)}.cimg:not([src]){min-height:120px}body.inchat{overflow-x:hidden}body.inchat nav.tabs{display:none}body.inchat main{padding-bottom:0}body.inchat .cbar{bottom:var(--kb,0px);padding-bottom:calc(8px + env(safe-area-inset-bottom,0px))}body.inchat.kbopen .cbar{padding-bottom:8px}
+.cbar{position:fixed;left:0;right:0;bottom:calc(64px + env(safe-area-inset-bottom,0px));z-index:6;background:var(--bg);border-top:1px solid var(--line);padding:8px 0}.cbar .wrap{display:flex;gap:8px;align-items:flex-end}.cbar textarea{flex:1;resize:none;min-height:44px;max-height:120px;border-radius:22px;padding:11px 16px;font:inherit}.cplus,.csend{width:44px;height:44px;border-radius:50%;flex:none;display:grid;place-items:center;font-size:22px}.cplus{background:var(--fill);color:var(--ink)}.csend{background:var(--red);color:#fff;font-size:18px}.clist{padding-bottom:84px}
 .cmeta{font-size:12px;color:var(--sub);margin-top:4px}.cav{width:40px;height:40px;border-radius:50%;background:color-mix(in srgb,var(--red) 14%,var(--card));color:var(--red);display:grid;place-items:center;font-weight:700;flex:none}.ccard{display:grid;gap:2px;border-left:3px solid var(--red);padding:4px 0 4px 10px;cursor:pointer}.crx{margin-top:4px;font-size:13px;font-weight:600}.crxb{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}.crxb button{font-size:12px;padding:4px 9px;border-radius:99px;background:var(--fill);color:var(--ink)}.crxb button[aria-pressed=true]{background:var(--red);color:#fff}img.thumb:not([src]){visibility:hidden}.mic{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}.btn.micbig{min-height:64px;font-size:18px;border-radius:16px}
 .pf{display:grid;gap:8px}.pf img{width:100%;max-height:280px;object-fit:contain;border-radius:12px;background:var(--fill)}.pf .btn{text-align:center}
 .thumb{width:56px;height:56px;border-radius:12px;object-fit:cover;flex:none;background:var(--fill)}
@@ -276,6 +277,7 @@ function render(){
   ${S.tab==="inicio"||S.tab==="tareas"||S.tab==="pedidos"||S.tab==="chat"?"":`<div class="seg" role="group" aria-label="Bodega">${BODEGAS.map(b=>`<button data-a="bodega" data-id="${b.id}" aria-pressed="${S.bodega===b.id}">${b.name}</button>`).join("")}</div>`}</div></header>
   <main><div class="wrap">${S.loaded?view():'<p class="empty">Conectando con la bodega…</p>'}${S.offline?`<p class="muted" style="text-align:center">${window.FIREBASE_CONFIG&&window.FIREBASE_CONFIG.apiKey?"Sin conexión. Mostrando los últimos datos guardados en este teléfono.":"La app aún no está conectada al servidor."}</p>`:''}</div></main>
   ${fabHtml()}<nav class="tabs"><div class="wrap">${tabs.map(([k,l])=>`<button data-a="tab" data-id="${k}" aria-current="${S.tab===k}">${IC[k]}${badge[k]?`<span class="badge">${badge[k]}</span>`:""}${l}</button>`).join("")}</div></nav>`;
+  document.body.classList.toggle("inchat",S.tab==="chat"&&!!S.chatWith&&!S.readonly);
   if(hadFocus){const c=document.getElementById("cin");if(c){c.focus();const n=c.value.length;try{c.setSelectionRange(n,n)}catch(_){}}}
 }
 function view(){
@@ -513,6 +515,14 @@ function sheetChat(){let ph=null;const to=S.chatWith;
 async function chatSend(){const ta=document.getElementById("cin");const text=(ta&&ta.value||"").trim();if(!text||!S.chatWith||S.readonly)return;
   const to=S.chatWith,now=Date.now(),data=to==="grupo"?{from:S.session.user,to,text,photo:"",at:now,kind:"msg",ref:"",title:"",seen:{},rx:{}}:{from:S.session.user,to,text,photo:"",at:now,kind:"msg",ref:"",title:"",delivered:0,read:0,react:""};
   S.chatDraft="";ta.value="";ta.style.height="";ta.focus();try{await db.collection("chat").add(data);S.chatScrolled=false}catch(e){S.chatDraft=text;ta.value=text;toast(errMsg(e))}}
+/* Teclado: la caja queda pegada encima del teclado y los mensajes siguen a la vista (como WhatsApp). */
+{const vv=window.visualViewport;const fit=()=>{if(!document.body.classList.contains("inchat")){document.body.style.removeProperty("--kb");return}
+   const kb=vv?Math.max(0,window.innerHeight-vv.height-vv.offsetTop):0;document.body.style.setProperty("--kb",kb+"px");
+   const open=kb>80||(document.activeElement&&document.activeElement.id==="cin"&&vv&&vv.height<window.screen.height*0.6);document.body.classList.toggle("kbopen",!!open);
+   if(document.activeElement&&document.activeElement.id==="cin")window.scrollTo(0,document.body.scrollHeight)};
+ if(vv){vv.addEventListener("resize",fit);vv.addEventListener("scroll",fit)}window.addEventListener("resize",fit);
+ document.addEventListener("focusin",e=>{if(e.target.id==="cin")setTimeout(fit,60),setTimeout(fit,350)});
+ document.addEventListener("focusout",e=>{if(e.target.id==="cin")setTimeout(fit,100)});}
 document.addEventListener("input",e=>{if(e.target.id==="cin"){S.chatDraft=e.target.value;e.target.style.height="auto";e.target.style.height=Math.min(120,e.target.scrollHeight)+"px"}});
 document.addEventListener("keydown",e=>{if(e.target.id==="cin"&&e.key==="Enter"&&!e.shiftKey&&!/android|iphone|ipad/i.test(navigator.userAgent)){e.preventDefault();chatSend()}});
 function viewTasks(){
