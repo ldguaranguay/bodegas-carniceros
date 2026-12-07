@@ -524,6 +524,9 @@ window.addEventListener("popstate",()=>{if(S.tab==="chat"&&S.chatWith){S.chatWit
 {let sx=null,sy=0;document.addEventListener("touchstart",e=>{if(!document.body.classList.contains("inchat")||e.touches.length>1){sx=null;return}const t=e.touches[0];sx=t.clientX<40?t.clientX:null;sy=t.clientY},{passive:true});
  document.addEventListener("touchend",e=>{if(sx===null)return;const t=e.changedTouches[0];if(t.clientX-sx>80&&Math.abs(t.clientY-sy)<60)chatLeave();sx=null},{passive:true});}
 /* Teclado: la caja queda pegada encima del teclado y los mensajes siguen a la vista (como WhatsApp). */
+/* Al deslizar los mensajes con el dedo se esconde el teclado (como WhatsApp). */
+{let y0=null;document.addEventListener("touchstart",e=>{y0=document.body.classList.contains("inchat")&&e.target.closest("main")?e.touches[0].clientY:null},{passive:true});
+ document.addEventListener("touchmove",e=>{if(y0===null)return;if(Math.abs(e.touches[0].clientY-y0)>12){const c=document.activeElement;if(c&&c.id==="cin")c.blur();y0=null}},{passive:true});}
 function chatBottom(){const m=document.querySelector("body.inchat main");if(m)m.scrollTop=m.scrollHeight}
 function chatFit(){const b=document.body,vv=window.visualViewport;if(!b.classList.contains("inchat")){b.style.removeProperty("--vvh");b.style.removeProperty("--vvt");b.classList.remove("kbopen");return}
   const h=vv?vv.height:window.innerHeight,t=vv?vv.offsetTop:0;b.style.setProperty("--vvh",h+"px");b.style.setProperty("--vvt",t+"px");
