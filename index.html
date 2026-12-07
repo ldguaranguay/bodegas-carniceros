@@ -165,7 +165,7 @@ html,body{overscroll-behavior-y:contain}
 .task .who2{display:inline-block;font-size:12px;font-weight:600;padding:2px 8px;border-radius:99px;background:color-mix(in srgb,var(--ice) 14%,transparent);color:var(--ice);margin-right:6px}
 [hidden]{display:none!important}
 .clist{display:grid;gap:8px}.cday{text-align:center;font-size:13px;color:var(--sub);margin:10px 0 2px}.cmsg{display:flex}.cmsg.me{justify-content:flex-end}.cb{max-width:85%;background:var(--card);border-radius:16px;padding:10px 12px;box-shadow:0 1px 2px rgba(0,0,0,.06)}.cmsg.me .cb{background:color-mix(in srgb,var(--red) 10%,var(--card))}.cwho{font-size:13px;font-weight:700;color:var(--red)}.ctx{white-space:pre-wrap;word-break:break-word}.cimg{display:block;width:100%;max-height:320px;object-fit:contain;border-radius:10px;margin:4px 0;background:var(--fill)}.cimg:not([src]){min-height:120px}body.inchat{overflow-x:hidden}body.inchat nav.tabs{display:none}body.inchat{overflow:hidden}body.inchat #app{position:fixed;left:0;right:0;top:var(--vvt,0px);height:var(--vvh,100dvh);display:flex;flex-direction:column;overflow:hidden}body.inchat header{position:relative;flex:none}body.inchat main{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding-bottom:12px}body.inchat .cbar{position:static;flex:none;padding-bottom:calc(8px + env(safe-area-inset-bottom,0px))}body.inchat.kbopen .cbar{padding-bottom:8px}body.inchat .clist{padding-bottom:0}
-.cbar{position:fixed;left:0;right:0;bottom:calc(64px + env(safe-area-inset-bottom,0px));z-index:6;background:var(--bg);border-top:1px solid var(--line);padding:8px 0}.cbar .wrap{display:flex;gap:8px;align-items:flex-end}.cbar textarea{flex:1;resize:none;min-height:44px;max-height:120px;border-radius:22px;padding:11px 16px;font:inherit}.cplus,.csend{width:44px;height:44px;border-radius:50%;flex:none;display:grid;place-items:center;font-size:22px}.cplus{background:var(--fill);color:var(--ink)}.csend{background:var(--red);color:#fff;font-size:18px}.clist{padding-bottom:84px}
+.cbar{position:fixed;left:0;right:0;bottom:calc(64px + env(safe-area-inset-bottom,0px));z-index:6;background:var(--bg);border-top:1px solid var(--line);padding:8px 0}.cbar .wrap{display:flex;gap:8px;align-items:flex-end}.cbar textarea{flex:1;resize:none;min-height:44px;max-height:120px;border-radius:22px;padding:11px 16px;font:inherit}.cplus,.csend{width:44px;height:44px;border-radius:50%;flex:none;display:grid;place-items:center;font-size:22px}.cplus{background:var(--fill);color:var(--ink)}.cmic{width:44px;height:44px;border-radius:50%;flex:none;display:grid;place-items:center;background:var(--fill);color:var(--red);touch-action:none;-webkit-user-select:none;user-select:none}.cmic svg{width:22px;height:22px}.cmic.on{background:var(--red);color:#fff}.csend{background:var(--red);color:#fff;font-size:18px}.clist{padding-bottom:84px}
 .cmeta{font-size:12px;color:var(--sub);margin-top:4px}.cav{width:40px;height:40px;border-radius:50%;background:color-mix(in srgb,var(--red) 14%,var(--card));color:var(--red);display:grid;place-items:center;font-weight:700;flex:none}.ccard{display:grid;gap:2px;border-left:3px solid var(--red);padding:4px 0 4px 10px;cursor:pointer}.crx{margin-top:4px;font-size:13px;font-weight:600}.crxb{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}.crxb button{font-size:12px;padding:4px 9px;border-radius:99px;background:var(--fill);color:var(--ink)}.crxb button[aria-pressed=true]{background:var(--red);color:#fff}img.thumb:not([src]){visibility:hidden}.mic{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}.btn.micbig{min-height:64px;font-size:18px;border-radius:16px}
 .pf{display:grid;gap:8px}.pf img{width:100%;max-height:280px;object-fit:contain;border-radius:12px;background:var(--fill)}.pf .btn{text-align:center}
 .thumb{width:56px;height:56px;border-radius:12px;object-fit:cover;flex:none;background:var(--fill)}
@@ -505,16 +505,18 @@ function viewChat(){const me=S.session.user;
   setTimeout(()=>{document.querySelectorAll("img[data-cphoto]").forEach(async im=>{if(im.src)return;try{const v=await getChatPhoto(im.dataset.cphoto);if(v)im.src=v}catch(_){}});if(!S.chatScrolled){chatBottom();S.chatScrolled=true}chatMarks()},0);
   return `<p style="margin:6px 0 0"><button class="link" data-a="chatback">‹ Todos los chats</button></p><h1 style="margin-top:4px">${GR?"Grupo del equipo":esc(uname(w))}</h1>
   <div class="clist">${rows||'<div class="card"><div class="empty">Todavía no hay mensajes.</div></div>'}</div>
-  ${S.readonly?"":`<div class="cbar"><div class="wrap"><button type="button" class="cplus" data-a="chatnew" aria-label="Foto o archivo">＋</button><textarea id="cin" rows="1" maxlength="800" placeholder="Escribe ${GR?"al grupo":"a "+esc(uname(w))}…">${esc(S.chatDraft||"")}</textarea><button type="button" class="csend" data-a="chatsend" aria-label="Enviar">➤</button></div></div>`}`}
+  ${S.readonly?"":`<div class="cbar"><div class="wrap"><button type="button" class="cplus" data-a="chatnew" aria-label="Foto o archivo">＋</button><textarea id="cin" rows="1" maxlength="800" placeholder="Escribe ${GR?"al grupo":"a "+esc(uname(w))}…">${esc(S.chatDraft||"")}</textarea>${isAdmin()?`<button type="button" class="cmic" id="cmic" aria-label="Mantén presionado para dictar">${IC.mic}</button>`:""}<button type="button" class="csend" data-a="chatsend" aria-label="Enviar">➤</button></div></div>`}`}
 function sheetChat(){let ph=null;const to=S.chatWith;
-  openSheet(`<h3>Mensaje ${to==="grupo"?"al grupo del equipo":"para "+esc(uname(to))}</h3>
+  const one=to!=="grupo"&&USERS.includes(to);
+  openSheet(`${isAdmin()?`<div class="row" style="margin-bottom:4px"><button type="button" class="btn ghost" data-cnew="task">🗒 Asignar tarea</button><button type="button" class="btn ghost" data-cnew="wo">🛠 Orden de trabajo</button></div>`:""}<h3>Mensaje ${to==="grupo"?"al grupo del equipo":"para "+esc(uname(to))}</h3>
   <textarea id="ctext" rows="2" maxlength="800" placeholder="Texto (opcional)">${esc(S.chatDraft||"")}</textarea>
   ${photoField("Foto (opcional)")}`,
   async fm=>{need();const text=fm.querySelector("#ctext").value.trim(),img=ph.img;if(!text&&!img)throw new Error("Escribe el mensaje o pon una foto.");
     const now=Date.now(),data=to==="grupo"?{from:S.session.user,to,text,photo:"",at:now,kind:"msg",ref:"",title:"",seen:{},rx:{}}:{from:S.session.user,to,text,photo:"",at:now,kind:"msg",ref:"",title:"",delivered:0,read:0,react:""};
     if(img){const pid="c-"+now.toString(36)+Math.random().toString(36).slice(2,6);await db.doc("chatPhotos/"+pid).set({img,from:S.session.user,to,at:now});cPhotoCache[pid]=img;data.photo=pid}
     await db.collection("chat").add(data);S.chatDraft="";S.chatScrolled=false;toast("Mensaje enviado")},
-  fm=>{fm.querySelector("[type=submit]").textContent="Enviar";ph=bindPhoto(fm)})}
+  fm=>{fm.querySelector("[type=submit]").textContent="Enviar";ph=bindPhoto(fm);
+    fm.querySelectorAll("[data-cnew]").forEach(b=>b.onclick=()=>{closeSheet();setTimeout(()=>b.dataset.cnew==="task"?sheetTask(null,one?{assignee:to}:null):sheetWorkOrder(one?{title:"",date:todayISO(),time:"",code:"",dest:"",assignees:[to]}:null),60)})})}
 async function chatSend(){const ta=document.getElementById("cin");const text=(ta&&ta.value||"").trim();if(!text||!S.chatWith||S.readonly)return;
   const to=S.chatWith,now=Date.now(),data=to==="grupo"?{from:S.session.user,to,text,photo:"",at:now,kind:"msg",ref:"",title:"",seen:{},rx:{}}:{from:S.session.user,to,text,photo:"",at:now,kind:"msg",ref:"",title:"",delivered:0,read:0,react:""};
   S.chatDraft="";ta.value="";ta.style.height="";ta.focus();try{await db.collection("chat").add(data);S.chatScrolled=false}catch(e){S.chatDraft=text;ta.value=text;toast(errMsg(e))}}
@@ -1155,9 +1157,9 @@ function sheetDictate(fromPress,after){
 /* Botón rojo: mientras lo mantienes presionado solo sale la animación de que te escucha.
    Al soltar se abre "Dictar" con "Escribiendo…" y luego el texto que dijiste. Un toque corto abre "Dictar". */
 {let ov=null,tmp=null,t0=0,on=false;
- const hide=()=>{if(ov){ov.remove();ov=null}const f=document.getElementById("fab");if(f)f.classList.remove("on")};
+ const hide=()=>{if(ov){ov.remove();ov=null}document.querySelectorAll("#fab,#cmic").forEach(f=>f.classList.remove("on"))};
  const cbo=(x,m)=>{if(!ov)return;const b=ov.querySelector("b"),p=ov.querySelector("p");if(x==="on")b.textContent="Te escucho… suelta al terminar";if(x==="wait")b.textContent="Abriendo micrófono…";if(x==="off"&&m){p.textContent=m;b.textContent="No se pudo grabar"}};
- document.addEventListener("pointerdown",e=>{const f=e.target.closest&&e.target.closest("#fab");if(!f||S.readonly||on)return;e.preventDefault();
+ document.addEventListener("pointerdown",e=>{const f=e.target.closest&&e.target.closest("#fab,#cmic");if(!f||S.readonly||on)return;e.preventDefault();{const c=document.getElementById("cin");if(c)c.blur()}
    if(!Dict.rec){sheetDictate();return}
    on=true;t0=Date.now();f.classList.add("on");
    ov=document.createElement("div");ov.className="vov";ov.innerHTML=`<div class="vbox"><div class="vwave"><i></i><i></i><i></i><i></i><i></i></div><b>Abriendo micrófono…</b><p class="muted"></p></div>`;document.body.appendChild(ov);
@@ -1167,8 +1169,8 @@ function sheetDictate(fromPress,after){
    const t=tmp;tmp=null;sheetDictate(false,m=>{Dict.retarget(m.ta,m.set);m.set("busy");Dict.stop().finally(()=>t&&t.remove())})};
  document.addEventListener("pointerup",up);document.addEventListener("pointercancel",up);document.addEventListener("touchend",e=>{if(!e.touches.length)up()});
  document.addEventListener("visibilitychange",()=>{if(document.hidden)up()});}
-document.addEventListener("contextmenu",e=>{if(e.target.closest&&e.target.closest("#fab"))e.preventDefault()});
-document.addEventListener("click",e=>{if(e.target.closest&&e.target.closest("#fab")){e.preventDefault();if(e.detail===0&&!S.readonly)sheetDictate()}});
+document.addEventListener("contextmenu",e=>{if(e.target.closest&&e.target.closest("#fab,#cmic"))e.preventDefault()});
+document.addEventListener("click",e=>{if(e.target.closest&&e.target.closest("#fab,#cmic")){e.preventDefault();if(e.detail===0&&!S.readonly)sheetDictate()}});
 function fabHtml(){if(!isStaff()||S.readonly||S.tab!=="inicio")return"";return `<button class="fab mic" id="fab" aria-label="Mantén presionado para dictar">${IC.mic}</button>`}
 /* Dictado siempre en español (si el teléfono no tiene español de Ecuador, usa otro español). */
 const VLANGS=["es-EC","es-US","es-MX","es-ES"];let vli=Math.min(+store.get("cx_vlang")||0,VLANGS.length-1);
