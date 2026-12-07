@@ -310,9 +310,6 @@ function sheetNotifs(){
     ${hd.map(o=>`<div class="alert a" data-a="goalert" data-kind="o" data-id="${esc(o.id)}" data-b="" style="cursor:pointer"><i>⏰</i><div class="grow"><b>${esc(o.title)}</b><span class="muted">Pedido ${whenTxt(o)}${o.dest?" · 📍 "+esc(o.dest):""}</span></div>${back(alertKey.o(o))}</div>`).join("")}
     ${ht.length?`<div class="alert" data-a="goalert" data-kind="t" style="cursor:pointer;background:color-mix(in srgb,var(--ice) 13%,var(--card))"><i style="background:var(--ice)">✓</i><div class="grow"><b>Tienes ${ht.length} tarea${ht.length===1?"":"s"} asignada${ht.length===1?"":"s"}</b><span class="muted">${ht.map(t=>esc(t.title)).join(" · ")}</span></div>${back(alertKey.t(ht))}</div>`:""}
   </div>`:'<div class="card"><div class="empty">No hay avisos pendientes quitados.</div></div>'}
-  <div class="card" style="padding:12px 14px;display:grid;gap:8px;margin-top:6px"><b>🐷 Sonido de puerquito</b>
-    <span class="muted" style="font-size:14px">Con la app abierta, los avisos ya suenan como puerquito y vibran. Para que suene igual con la app cerrada (solo Android): descarga el sonido y elígelo en Ajustes del teléfono › Apps › Chrome › Notificaciones › ldguaranguay.github.io › Sonido.</span>
-    <div class="row"><button type="button" class="btn ghost" data-a="oinktest">▶ Escuchar</button><a class="btn ghost" style="text-align:center" href="icons/puerquito.mp3" download="puerquito.mp3">⬇ Descargar</a></div></div>
   ${isAdmin()?`<h2 style="margin:10px 0 0">Tareas sin terminar <small>${team.length||""}</small></h2>
   <div class="card list olist">${team.map(taskRow).join("")||'<div class="empty">Todo el equipo está al día.</div>'}</div>`:""}`,
   async()=>{},fm=>{fm.querySelector("[type=submit]").textContent="Listo";const c=fm.querySelector(".btn.ghost[data-a=closesheet]");if(c)c.remove()});
@@ -1583,9 +1580,8 @@ render();
 
 setInterval(()=>{if(S.session&&S.loaded&&!sheetEl.innerHTML)render()},60000);
 
-/* Sonido de puerquito y vibración cuando llega un aviso con la app abierta. */
-let oinkA=null,oinkT=0;function oink(){if(Date.now()-oinkT<1500)return;oinkT=Date.now();try{if(navigator.vibrate)navigator.vibrate([200,100,200,100,400])}catch(_){}
-  try{if(!oinkA)oinkA=new Audio("icons/puerquito.mp3");oinkA.currentTime=0;oinkA.play().catch(()=>{})}catch(_){}}
+/* Vibración cuando llega un aviso con la app abierta. */
+let oinkT=0;function oink(){if(Date.now()-oinkT<1500)return;oinkT=Date.now();try{if(navigator.vibrate)navigator.vibrate([200,100,200,100,400])}catch(_){}}
 function showLocal(t,b,tag){oink();
   if(!("Notification" in window)||Notification.permission!=="granted"){toast(t);return}
   (navigator.serviceWorker?navigator.serviceWorker.ready.then(r=>r.showNotification(t,{body:b,icon:"icons/icon-192.png",badge:"icons/icon-192.png",tag,renotify:true,vibrate:[200,100,200,100,400]})):Promise.reject()).catch(()=>{try{new Notification(t,{body:b})}catch(e){}})}
