@@ -515,6 +515,11 @@ function sheetChat(){let ph=null;const to=S.chatWith;
 async function chatSend(){const ta=document.getElementById("cin");const text=(ta&&ta.value||"").trim();if(!text||!S.chatWith||S.readonly)return;
   const to=S.chatWith,now=Date.now(),data=to==="grupo"?{from:S.session.user,to,text,photo:"",at:now,kind:"msg",ref:"",title:"",seen:{},rx:{}}:{from:S.session.user,to,text,photo:"",at:now,kind:"msg",ref:"",title:"",delivered:0,read:0,react:""};
   S.chatDraft="";ta.value="";ta.style.height="";ta.focus();try{await db.collection("chat").add(data);S.chatScrolled=false}catch(e){S.chatDraft=text;ta.value=text;toast(errMsg(e))}}
+/* Atrás del teléfono (botón o gesto) y deslizar desde el borde izquierdo: vuelve a la lista de chats. */
+function chatLeave(){if(history.state&&history.state.chat){history.back();return}S.chatWith=null;window.scrollTo(0,0);render()}
+window.addEventListener("popstate",()=>{if(S.tab==="chat"&&S.chatWith){S.chatWith=null;if(sheetEl&&sheetEl.innerHTML){sheetEl.innerHTML="";try{unlockBody()}catch(_){}}window.scrollTo(0,0);render()}});
+{let sx=null,sy=0;document.addEventListener("touchstart",e=>{if(!document.body.classList.contains("inchat")||e.touches.length>1){sx=null;return}const t=e.touches[0];sx=t.clientX<40?t.clientX:null;sy=t.clientY},{passive:true});
+ document.addEventListener("touchend",e=>{if(sx===null)return;const t=e.changedTouches[0];if(t.clientX-sx>80&&Math.abs(t.clientY-sy)<60)chatLeave();sx=null},{passive:true});}
 /* Teclado: la caja queda pegada encima del teclado y los mensajes siguen a la vista (como WhatsApp). */
 {const vv=window.visualViewport;const fit=()=>{if(!document.body.classList.contains("inchat")){document.body.style.removeProperty("--kb");return}
    const kb=vv?Math.max(0,window.innerHeight-vv.height-vv.offsetTop):0;document.body.style.setProperty("--kb",kb+"px");
@@ -1443,12 +1448,12 @@ document.addEventListener("click",async e=>{
   if(a==="dismiss"){return dismissAlert(el.dataset.k)}
   if(a==="undismiss"){e.stopPropagation();dismissed.delete(el.dataset.k);store.set("cx_dismissed",[...dismissed]);if(sheetEl.innerHTML){closeSheet();return sheetNotifs()}return render()}
   if(a==="ordersopen"){S.ordersOpen=!S.ordersOpen;return render()}
-  if(a==="tab"){if(id==="chat")S.chatWith=null;S.tab=id;S.freezer=null;S.chatScrolled=false;window.scrollTo(0,0);return render()}
+  if(a==="tab"){if(S.chatWith&&history.state&&history.state.chat){chatLeave();if(id==="chat")return}if(id==="chat")S.chatWith=null;S.tab=id;S.freezer=null;S.chatScrolled=false;window.scrollTo(0,0);return render()}
   if(a==="oinktest"){oinkT=0;oink();return}
   if(a==="chatnew"){if(isStaff()&&!S.readonly&&S.chatWith)sheetChat();return}
-  if(a==="chatwith"){S.chatWith=id;S.chatScrolled=false;S.chatDraft="";render();const c=document.getElementById("cin");if(c)c.focus();return}
+  if(a==="chatwith"){S.chatWith=id;S.chatScrolled=false;S.chatDraft="";try{history.pushState({chat:id},"")}catch(_){}render();const c=document.getElementById("cin");if(c)c.focus();return}
   if(a==="chatsend"){return chatSend()}
-  if(a==="chatback"){S.chatWith=null;window.scrollTo(0,0);return render()}
+  if(a==="chatback"){return chatLeave()}
   if(a==="chatrx"){if(!isStaff()||S.readonly)return;const m=S.data.chat.find(x=>x.id===id);if(!m)return;const me=S.session.user;
     try{if(isG(m)){const cur=(m.rx||{})[me];await db.doc("chat/"+id).update({["rx."+me]:cur===el.dataset.r?"":el.dataset.r,["seen."+me]:(m.seen||{})[me]||Date.now()})}
       else{const r=m.react===el.dataset.r?"":el.dataset.r;await db.doc("chat/"+id).update({react:r,read:m.read||Date.now()})}}catch(e){toast(errMsg(e))}return}
