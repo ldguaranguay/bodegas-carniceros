@@ -404,9 +404,13 @@ function viewHome(){
 function moveRow(m,withB){const p=prodById(m.product)||{name:"Producto",color:"#999"};const f=S.data.freezers.find(x=>x.id===m.freezer);const d=new Date(m.at||0);
   return `<div><i class="dot" style="background:${esc(prodColor(p))}"></i><div class="grow">${esc(p.name)} <span class="chip ${m.state==="fresco"?"st-fr":m.state==="semi"?"st-se":"st-fz"}" style="font-size:11px;padding:2px 8px">${m.state==="fresco"?"fresco":m.state==="semi"?"semicongelado":"❄ congelado"}</span><div class="muted">${withB?esc(bname(m.bodega))+" · ":""}${esc(f?f.name:"")} · ${esc(m.by||"")} · ${d.toLocaleDateString("es-EC",{day:"numeric",month:"short"})} ${d.toLocaleTimeString("es-EC",{hour:"2-digit",minute:"2-digit"})}</div></div><span class="num" style="color:${m.type==="out"?"var(--sub)":"var(--ok)"}">${m.type==="out"?"−":"+"}${U(m.qty)}</span></div>`}
 /* Deshacer movimientos: no se borran, quedan tachados en el historial ("deshecho por …") y dejan de contar. */
+/* Arreglo 2026-12-08: Chuletero quedó unido dentro de "Espinazos". Debe llamarse Chuletero (David). Lo hace la app de un administrador, una vez. */
+let chFix=false;function fixChuletero(){try{if(chFix||!db||!S.session||!isAdmin()||S.readonly)return;const ps=S.data.products;if(ps.some(p=>/chulet/i.test(p.name)))return;const e=ps.find(p=>/espinaz/i.test(p.name));if(!e)return;
+  chFix=true;db.doc("products/"+e.id).update({name:"Chuletero",color:"#d7263d",order:1}).catch(()=>{chFix=false})}catch(_){}}
 function splitMoves(){const a=S.data.moves||[];S.data.undone=a.filter(m=>m.undone);S.data.moves=a.filter(m=>!m.undone)}
 const canUndo=m=>!m.undone&&canEdit()&&(isAdmin()||m.by===S.session.user)&&Date.now()-(m.at||0)<7*864e5;
-function undoRow(m){const h=moveRow(m);if(m.undone)return h.replace("<div>",`<div class="mundone">`).replace('</div></div><span',` · <b>deshecho por ${esc(uname(m.undoneBy||""))}</b></div></div><span`);
+const canRedo=m=>m.undone&&canEdit()&&(isAdmin()||m.undoneBy===S.session.user);
+function undoRow(m){const h=moveRow(m);if(m.undone)return h.replace("<div>",`<div class="mundone"${canRedo(m)?` data-redo="${esc(m.id)}" style="cursor:pointer"`:""}>`).replace('</div></div><span',` · <b>deshecho por ${esc(uname(m.undoneBy||""))}</b></div></div><span`);
   return canUndo(m)?`<div class="uwrap"><div class="ubg">↶ Deshacer</div>${h.replace("<div>",`<div class="urow" data-undo="${esc(m.id)}">`)}</div>`:h}
 function sheetUndo(id){const m=S.data.moves.find(x=>x.id===id);if(!m||!canUndo(m))return;const p=prodById(m.product),f=S.data.freezers.find(x=>x.id===m.freezer);
   openSheet(`<h3>¿Deshacer este movimiento?</h3><div class="card list">${moveRow(m)}</div>
@@ -414,6 +418,11 @@ function sheetUndo(id){const m=S.data.moves.find(x=>x.id===id);if(!m||!canUndo(m
   async()=>{need();if(m.type!=="out"){const left=(stockOf(m.freezer)[m.product]||0)-(m.qty||0);if(left<0)throw new Error("Ya se sacaron unidades de este ingreso. Primero deshaz la salida.")}
     await db.doc("moves/"+m.id).update({undone:true,undoneBy:S.session.user,undoneAt:Date.now()});toast("Movimiento deshecho")},
   fm=>{const b=fm.querySelector("[type=submit]");b.textContent="↶ Deshacer";b.classList.add("red")})}
+function sheetRedo(id){const m=(S.data.undone||[]).find(x=>x.id===id);if(!m||!canRedo(m))return;
+  openSheet(`<h3>¿Volver a poner este movimiento?</h3><div class="card list">${moveRow(m)}</div><p class="muted" style="margin:0">Se quita el «deshecho» y vuelve a contar en el inventario.</p>`,
+  async()=>{need();if(m.type==="out"){const left=(stockOf(m.freezer)[m.product]||0)-(m.qty||0);if(left<0)throw new Error("No hay suficientes unidades para volver a sacar esto.")}
+    await db.doc("moves/"+m.id).update({undone:false,redoneBy:S.session.user,redoneAt:Date.now()});toast("Movimiento restaurado")},fm=>{fm.querySelector("[type=submit]").textContent="↷ Volver a poner"})}
+document.addEventListener("click",e=>{const el=e.target.closest&&e.target.closest("[data-redo]");if(el)sheetRedo(el.dataset.redo)});
 {let st=null;
  document.addEventListener("pointerdown",e=>{const el=e.target.closest("[data-undo]");if(!el)return;st={el,x:e.clientX,y:e.clientY,dx:0,moved:false}});
  document.addEventListener("pointermove",e=>{if(!st)return;const dx=e.clientX-st.x,dy=e.clientY-st.y;if(!st.moved&&Math.abs(dy)>Math.abs(dx)&&Math.abs(dy)>8){st=null;return}
@@ -441,7 +450,7 @@ function viewFreezer(){
   <h2>Contenido</h2>
   <div class="card list">${S.data.products.map(p=>`<div><i class="dot" style="background:${esc(prodColor(p))}"></i><div class="grow">${esc(p.name)}${stateLine(dd[p.id])}</div><span class="num">${U(Math.max(0,s[p.id]||0))}</span></div>`).join("")}</div>
   <h2>Historial <small>${moves.length||""}</small></h2>
-  ${moves.some(canUndo)?`<p class="muted" style="font-size:13px;margin:-4px 2px 8px">Desliza un movimiento hacia la izquierda (o tócalo) para deshacerlo.</p>`:""}
+  ${moves.some(canUndo)?`<p class="muted" style="font-size:13px;margin:-4px 2px 8px">Desliza un movimiento hacia la izquierda (o tócalo) para deshacerlo. Toca uno tachado para volver a ponerlo.</p>`:""}
   ${daysHtml(moves,m=>m.at||0,undoRow,"movimiento","movimientos")||'<div class="card"><div class="empty">Sin movimientos en los últimos 7 días.</div></div>'}
   <p class="muted" style="font-size:13px;margin:10px 2px">Aquí se ven los últimos 7 días. Para lo anterior, descarga el informe eligiendo las fechas.</p>
   ${all.length?`<button class="btn ghost" data-a="fzpdf">⬇ Informe en PDF</button>`:""}
@@ -1442,7 +1451,7 @@ function woSection(){const ws=activeWO();if(!ws.length&&!isAdmin())return"";
   <div class="card list olist">${ws.map(woRow).join("")||'<div class="empty">No hay órdenes para hoy ni para los próximos días.</div>'}</div>`}
 function sheetProducts(){
   const all={};for(const b of BODEGAS){const t=bodegaStock(b.id);for(const k in t)all[k]=(all[k]||0)+Math.max(0,t[k])}
-  openSheet(`<h3>Tipos de producto</h3><div class="card list">${S.data.products.map(p=>`<div><i class="dot" style="background:${esc(prodColor(p))}"></i><div class="grow">${esc(p.name)}<div class="muted">${all[p.id]?U(all[p.id])+" en bodegas":"Sin unidades"}</div></div><button type="button" class="link" style="color:var(--red)" data-delp="${esc(p.id)}">Borrar</button>${isAdmin()&&S.data.products.length>1?`<button type="button" class="link" data-mergep="${esc(p.id)}">Unir</button>`:""}</div>`).join("")||'<div class="empty">Sin productos</div>'}</div>
+  openSheet(`<h3>Tipos de producto</h3><div class="card list">${S.data.products.map(p=>`<div><i class="dot" style="background:${esc(prodColor(p))}"></i><div class="grow">${esc(p.name)}<div class="muted">${all[p.id]?U(all[p.id])+" en bodegas":"Sin unidades"}</div></div><button type="button" class="link" style="color:var(--red)" data-delp="${esc(p.id)}">Borrar</button>${isAdmin()&&S.data.products.length>1&&!/chulet/i.test(p.name)?`<button type="button" class="link" data-mergep="${esc(p.id)}">Unir</button>`:""}</div>`).join("")||'<div class="empty">Sin productos</div>'}</div>
   <button type="button" class="link" data-newp2="1" style="justify-self:start">＋ Agregar tipo de producto</button>`,async()=>{},
   fm=>{fm.querySelector("[type=submit]").textContent="Listo";fm.onclick=async e=>{const b=e.target.closest("[data-delp],[data-newp2],[data-mergep]");if(!b)return;
     if(b.dataset.mergep){const p=S.data.products.find(x=>x.id===b.dataset.mergep);closeSheet();if(p)setTimeout(()=>sheetMergeProduct(p),60);return}
@@ -1660,7 +1669,7 @@ render();
   for(const n of names){
     db.collection(n).onSnapshot({includeMetadataChanges:true},snap=>{
       S.data[n]=snap.docs.map(d=>({id:d.id,...d.data()}));if(n==="moves")splitMoves();
-      if(n==="products")S.data.products.sort((a,b)=>(a.order||0)-(b.order||0));
+      if(n==="products"){S.data.products.sort((a,b)=>(a.order||0)-(b.order||0));fixChuletero()}
       if(!snap.metadata.fromCache)got.add(n);
       if(got.size===names.length){clearTimeout(timer);S.offline=false}
       S.loaded=S.loaded||got.size===names.length||snap.docs.length>0;
