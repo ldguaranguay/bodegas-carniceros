@@ -789,8 +789,10 @@ const nrm=t=>String(t||"").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"")
 const sing=w=>w.length>4&&/es$/.test(w)&&!/(ces|ses)$/.test(w)?w.slice(0,-2):w.length>3&&/s$/.test(w)?w.slice(0,-1):w;
 function lev(a,b){const m=a.length,n=b.length;if(!m)return n;if(!n)return m;let p=[...Array(n+1).keys()];for(let i=1;i<=m;i++){const c=[i];for(let j=1;j<=n;j++)c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));p=c}return p[n]}
 const FILL=new Set("de del el la los las y e en con bodega estoy estamos voy vamos unidad unidades u piezas pieza ingresa ingresar ingreso agrega agregar pon poner meter mete al a para tambien mas luego despues son estan esta hay que kilos kilo libras cajas caja saca sacar saco sacamos sacan salida retira retirar retiro quita quitar quito eh este esto bueno oye mira por favor porfa ok okay hola ver pues ya ahora llegaron llego recibi recibimos recibo meti metimos metemos guarde guardo guardamos puse pusimos entra entran entraron vendi vendimos vendo vende llevo llevaron llevamos use usamos uso tome tomamos tomo baje bajamos salio salieron fueron registra registrar anota anotar apunta favor necesito quiero".split(" "));
+/* Nombres distintos para el mismo producto (David: espinazo = chuletero). */
+const PSYN={espinazo:"chuletero",espinazos:"chuletero"};const psyn=w=>PSYN[w]||PSYN[sing(w)]||w;
 function matchProduct(words){
-  const w=words.map(sing).filter(x=>x&&!FILL.has(x));if(!w.length)return null;
+  const w=words.map(psyn).map(sing).filter(x=>x&&!FILL.has(x));if(!w.length)return null;
   let best=null,bs=0;
   for(const p of S.data.products){const pw=nrm(p.name).split(/[^a-z0-9ñ]+/).filter(Boolean).map(sing).filter(x=>!FILL.has(x));let sc=0;
     for(const a of w)for(const b of pw){if(a===b)sc+=2;else if(Math.min(a.length,b.length)>=4&&(a.startsWith(b)||b.startsWith(a)))sc+=1.5;else if(Math.min(a.length,b.length)>=5&&(lev(a,b)<=2||a.slice(0,5)===b.slice(0,5)))sc+=1}
@@ -1098,6 +1100,7 @@ Hoy es ${c.today} (${c.weekday}). Calendario: ${c.cal}. Habla: ${c.user} (${c.ad
 Bodegas: natabuela, ibarra.
 Congeladores: ${c.freezers.map(f=>f.bodega+" / "+f.name).join("; ")}.
 Productos registrados: ${c.products.join(", ")}.
+Sinónimos: "espinazo" o "espinazos" es el mismo producto que "chuletero" (usa el nombre registrado del chuletero).
 Inventario actual (unidades): ${c.stock}
 Personas: ${c.users.join(", ")}.
 
@@ -1133,7 +1136,7 @@ async function askAssistant(text){try{const ac=new AbortController();const tm=se
   const t=String(j.text||"");const a=t.indexOf("{"),b=t.lastIndexOf("}");if(a<0||b<a)return null;const o=JSON.parse(t.slice(a,b+1));
   return {actions:Array.isArray(o.actions)?o.actions.slice(0,20):[],say:String(o.say||"")}}catch(_){return null}}
 window.__assist={assistPrompt,assistContext,askAssistant};
-function findProd(name){const n=sing(nrm(name||"").trim());if(!n)return null;const ps=S.data.products;
+function findProd(name){const n=sing(nrm(name||"").trim().split(/\s+/).map(psyn).join(" "));if(!n)return null;const ps=S.data.products;
   return ps.find(p=>sing(nrm(p.name))===n)||ps.find(p=>{const q=sing(nrm(p.name));return q.includes(n)||n.includes(q)})||ps.find(p=>lev(sing(nrm(p.name)),n)<=2)||null}
 const normBod=b=>{b=nrm(b||"");return /ibarra/.test(b)?"ibarra":/natabuela/.test(b)?"natabuela":S.bodega};
 const findUser=n=>{n=nrm(n||"");return USERS.find(u=>u===n)||USERS.find(u=>n.length>=4&&lev(n,u)<=2)||""};
