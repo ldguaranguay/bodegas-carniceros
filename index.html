@@ -1442,14 +1442,24 @@ function woSection(){const ws=activeWO();if(!ws.length&&!isAdmin())return"";
   <div class="card list olist">${ws.map(woRow).join("")||'<div class="empty">No hay órdenes para hoy ni para los próximos días.</div>'}</div>`}
 function sheetProducts(){
   const all={};for(const b of BODEGAS){const t=bodegaStock(b.id);for(const k in t)all[k]=(all[k]||0)+Math.max(0,t[k])}
-  openSheet(`<h3>Tipos de producto</h3><div class="card list">${S.data.products.map(p=>`<div><i class="dot" style="background:${esc(prodColor(p))}"></i><div class="grow">${esc(p.name)}<div class="muted">${all[p.id]?U(all[p.id])+" en bodegas":"Sin unidades"}</div></div><button type="button" class="link" style="color:var(--red)" data-delp="${esc(p.id)}">Borrar</button></div>`).join("")||'<div class="empty">Sin productos</div>'}</div>
+  openSheet(`<h3>Tipos de producto</h3><div class="card list">${S.data.products.map(p=>`<div><i class="dot" style="background:${esc(prodColor(p))}"></i><div class="grow">${esc(p.name)}<div class="muted">${all[p.id]?U(all[p.id])+" en bodegas":"Sin unidades"}</div></div><button type="button" class="link" style="color:var(--red)" data-delp="${esc(p.id)}">Borrar</button>${isAdmin()&&S.data.products.length>1?`<button type="button" class="link" data-mergep="${esc(p.id)}">Unir</button>`:""}</div>`).join("")||'<div class="empty">Sin productos</div>'}</div>
   <button type="button" class="link" data-newp2="1" style="justify-self:start">＋ Agregar tipo de producto</button>`,async()=>{},
-  fm=>{fm.querySelector("[type=submit]").textContent="Listo";fm.onclick=async e=>{const b=e.target.closest("[data-delp],[data-newp2]");if(!b)return;
+  fm=>{fm.querySelector("[type=submit]").textContent="Listo";fm.onclick=async e=>{const b=e.target.closest("[data-delp],[data-newp2],[data-mergep]");if(!b)return;
+    if(b.dataset.mergep){const p=S.data.products.find(x=>x.id===b.dataset.mergep);closeSheet();if(p)setTimeout(()=>sheetMergeProduct(p),60);return}
     if(b.dataset.newp2){closeSheet();sheetProduct(sheetProducts);return}
     const id=b.dataset.delp;if(all[id]){toast("Ese producto todavía tiene unidades. Sácalas primero.");return}
     if(!b.dataset.sure){b.dataset.sure="1";b.textContent="¿Seguro?";return}
     try{await db.doc("products/"+id).delete();closeSheet();toast("Producto borrado");setTimeout(sheetProducts,60)}catch(err){toast(errMsg(err))}}});
 }
+/* Unir productos: los movimientos (y el inventario) de uno pasan al otro, y el primero se quita. Ej.: Espinazos → Chuletero. */
+function sheetMergeProduct(p){const others=S.data.products.filter(x=>x.id!==p.id);const all=S.data.moves.concat(S.data.undone||[]).filter(m=>m.product===p.id);
+  const def=others.find(x=>/chulet/i.test(x.name))||others[0];
+  openSheet(`<h3>Unir ${esc(p.name)} con otro producto</h3><p class="muted" style="margin:0">Todo el inventario y el historial de ${esc(p.name)} (${all.length} movimiento${all.length===1?"":"s"}) pasan al producto que elijas. Luego ${esc(p.name)} desaparece. No se pierde ningún dato.</p>
+  <label>Pasar todo a<select id="mp">${others.map(x=>`<option value="${esc(x.id)}" ${x===def?"selected":""}>${esc(x.name)}</option>`).join("")}</select></label>`,
+  async fm=>{need();if(!isAdmin())throw new Error("Solo un administrador puede unir productos.");const to=S.data.products.find(x=>x.id===fm.querySelector("#mp").value);if(!to)throw new Error("Elige el producto.");
+    for(let i=0;i<all.length;i+=400){const b=db.batch();all.slice(i,i+400).forEach(m=>b.update(db.doc("moves/"+m.id),{product:to.id,fromProduct:p.id}));await b.commit()}
+    await db.doc("products/"+p.id).delete();toast(`Listo: todo quedó en ${to.name}`)},
+  fm=>{fm.querySelector("[type=submit]").textContent="Unir productos"})}
 function sheetProduct(then){
   openSheet(`<h3>Nuevo tipo de producto</h3><label>Nombre<input id="pn" required maxlength="40" placeholder="Ej. Lomo, Panceta, Tocino"></label>`,
   async fm=>{need();const n=fm.querySelector("#pn").value.trim();if(!n)throw new Error("Escribe un nombre.");
