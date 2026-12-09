@@ -738,9 +738,13 @@ const vHM=ms=>new Date(ms).toLocaleTimeString("es-EC",{hour:"2-digit",minute:"2-
 function vWaLine(v){if(!v)return"";const st=v.waEstado,pa=(v.waPedido&&v.waPedido.at)||0,rv=v.waRevisado||0;let t="",c="var(--sub)";
   if(st==="leyendo"){t="⏳ Leyendo WhatsApp…";c="var(--ice)"}
   else if(st==="bloqueada"){t="⚠ La Mac está bloqueada o apagada. Se intenta otra vez en la próxima lectura.";c="var(--amber)"}
-  else if(pa&&pa>rv){t="🕐 Pedido "+vHM(pa)+" · se revisa en la próxima lectura (cada hora de 6:47 a 12:47)";c="var(--amber)"}
+  else if(pa&&pa>rv){t="🕐 Pedido "+vHM(pa)+" · próxima lectura: "+vNextRead();c="var(--amber)"}
   else if(rv){const m=Math.max(0,Math.round((Date.now()-rv)/60000));t="✓ "+(v.corte?"Corte "+v.corte+" · ":"")+"revisado "+(m<1?"hace un momento":m<60?"hace "+m+" min":"a las "+vHM(rv))}
   return t?`<p style="margin:6px 2px 0;font-size:13px;font-weight:600;color:${c}">${esc(t)}</p>`:""}
+/* Lecturas programadas: cada hora a los :47, de 6:47 a 16:47, lunes a sábado. */
+function vNextRead(){const d=new Date(),h=d.getHours(),m=d.getMinutes(),dw=d.getDay();
+  if(dw!==0){let nh=m<47?h:h+1;if(nh<6)nh=6;if(nh<=16)return nh+":47"}
+  return (dw===6?"lunes":"mañana")+" 6:47"}
 async function vPedirCorte(){need();if(!isAdmin())throw new Error("Solo administradores.");const day=vToday(),now=Date.now(),ex=vDoc(day);
   const d={date:day,waPedido:{at:now,by:S.session.user},waEstado:"pedido"};if(!ex||!Array.isArray(ex.clients))d.clients=[];
   await db.doc("ventas/"+day).set(d,{merge:true});toast("Listo. Se revisa WhatsApp en la próxima lectura.")}
