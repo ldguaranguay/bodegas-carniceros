@@ -203,7 +203,7 @@ const fmt=n=>(Math.round(n*10)/10).toLocaleString("es-EC");
 const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 
 const S={session:store.get("cx_session"),bodega:store.get("cx_bodega")||"natabuela",tab:"inicio",freezer:null,
-  data:{freezers:[],products:[],supplies:[],orders:[],moves:[],tasks:[],workorders:[],chat:[],shifts:[]},loaded:false,offline:false,readonly:false};
+  data:{freezers:[],products:[],supplies:[],orders:[],moves:[],tasks:[],workorders:[],chat:[],shifts:[],ventas:[],ventasPrecios:{}},loaded:false,offline:false,readonly:false};
 let db=null;
 const canEdit=()=>S.session&&S.session.role==="bodeguero"&&!S.readonly;
 const isStaff=()=>S.session&&S.session.role==="bodeguero";
@@ -256,6 +256,7 @@ const IC={
  congeladores:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><rect x="3" y="7" width="18" height="13" rx="2.5"/><path d="M3 11h18M8 4.5h8"/><path d="M12 14v3M10.5 15.5h3"/></svg>',
  insumos:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6v4l2 3v10a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V10l2-3z"/><path d="M9 7h6M7 13h10"/></svg>',
  mic:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg>',
+ pesos:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="9" width="17" height="11.5" rx="2.5"/><rect x="7" y="12" width="10" height="4" rx="1"/><path d="M6 9V6.5h12V9M12 3.5v3"/></svg>',
  chat:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9.5h8M8 12.5h5"/></svg>',
  bell:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></svg>',
  tareas:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3.5" width="16" height="17" rx="2.5"/><path d="m8 9 1.5 1.5L12.5 7.5M8 15.5h8"/></svg>',
@@ -271,11 +272,12 @@ function render(){
   const tabs=[["inicio","Inicio"],["congeladores","Congeladores"],["insumos","Insumos"],["pedidos","Pedidos"],...(isStaff()?[["tareas","Tareas"]]:[])];
   if(S.tab==="tareas"&&!isStaff())S.tab="inicio";
   if(S.tab==="chat"&&!isStaff())S.tab="inicio";
+  if(S.tab==="pesos"&&!isAdmin())S.tab="inicio";
   const who=S.session.role==="bodeguero"?`<span class="chip r">${esc(uname(S.session.user))}</span>`:`<span class="chip">Invitado · solo ver</span>`;
   const hadFocus=document.activeElement&&document.activeElement.id==="cin";
   const om=document.querySelector("body.inchat main"),keep=om&&S.chatScrolled?{top:om.scrollTop,end:om.scrollHeight-om.scrollTop-om.clientHeight<80}:null;
-  app.innerHTML=`<header><div class="wrap"><div class="hrow"><img class="hlogo" src="icons/logo.png" alt="Carniceros"><div class="who" style="margin-left:auto;margin-right:12px">${who}${S.readonly&&S.session.role==="bodeguero"?'<span class="chip">sin permiso de escritura</span>':''}</div>${isStaff()?(()=>{const n=chatUnread();return `<button class="bell" data-a="tab" data-id="chat" aria-label="Chat" style="${S.tab==="chat"?"color:var(--red)":""}">${IC.chat}${n?`<span class="badge">${n}</span>`:""}</button>`})():""}${(()=>{const n=notifCount();return `<button class="bell" data-a="notifs" aria-label="Notificaciones">${IC.bell}${n?`<span class="badge">${n}</span>`:""}</button>`})()}<button class="link" data-a="logout">Salir</button></div>
-  ${S.tab==="inicio"||S.tab==="tareas"||S.tab==="pedidos"||S.tab==="chat"?"":`<div class="seg" role="group" aria-label="Bodega">${BODEGAS.map(b=>`<button data-a="bodega" data-id="${b.id}" aria-pressed="${S.bodega===b.id}">${b.name}</button>`).join("")}</div>`}</div></header>
+  app.innerHTML=`<header><div class="wrap"><div class="hrow"><img class="hlogo" src="icons/logo.png" alt="Carniceros"><div class="who" style="margin-left:auto;margin-right:12px">${who}${S.readonly&&S.session.role==="bodeguero"?'<span class="chip">sin permiso de escritura</span>':''}</div>${isAdmin()?`<button class="bell" data-a="tab" data-id="pesos" aria-label="Pesos del día" title="Pesos del día" style="${S.tab==="pesos"?"color:var(--red)":""}">${IC.pesos}</button>`:""}${isStaff()?(()=>{const n=chatUnread();return `<button class="bell" data-a="tab" data-id="chat" aria-label="Chat" style="${S.tab==="chat"?"color:var(--red)":""}">${IC.chat}${n?`<span class="badge">${n}</span>`:""}</button>`})():""}${(()=>{const n=notifCount();return `<button class="bell" data-a="notifs" aria-label="Notificaciones">${IC.bell}${n?`<span class="badge">${n}</span>`:""}</button>`})()}<button class="link" data-a="logout">Salir</button></div>
+  ${S.tab==="inicio"||S.tab==="tareas"||S.tab==="pedidos"||S.tab==="chat"||S.tab==="pesos"?"":`<div class="seg" role="group" aria-label="Bodega">${BODEGAS.map(b=>`<button data-a="bodega" data-id="${b.id}" aria-pressed="${S.bodega===b.id}">${b.name}</button>`).join("")}</div>`}</div></header>
   <main><div class="wrap">${S.loaded?view():'<p class="empty">Conectando con la bodega…</p>'}${S.offline&&S.quota?`<p class="muted" style="text-align:center">El servidor gratuito llegó a su límite de lecturas de hoy. Se restablece solo a las 3:00 a. m. Mientras tanto ves los últimos datos guardados.</p>`:S.offline?`<p class="muted" style="text-align:center">${window.FIREBASE_CONFIG&&window.FIREBASE_CONFIG.apiKey?"Sin conexión. Mostrando los últimos datos guardados en este teléfono.":"La app aún no está conectada al servidor."}</p>`:''}</div></main>
   ${fabHtml()}<nav class="tabs"><div class="wrap">${tabs.map(([k,l])=>`<button data-a="tab" data-id="${k}" aria-current="${S.tab===k}">${IC[k]}${badge[k]?`<span class="badge">${badge[k]}</span>`:""}${l}</button>`).join("")}</div></nav>`;
   appBadge();
@@ -289,6 +291,7 @@ function view(){
   if(S.tab==="pedidos")return viewOrders();
   if(S.tab==="tareas")return viewTasks();
   if(S.tab==="chat")return viewChat();
+  if(S.tab==="pesos")return viewPesos();
   return viewHome();
 }
 const dismissed=new Set(store.get("cx_dismissed")||[]);
@@ -694,6 +697,127 @@ function sheetTasksPDF(){sheetRange("Informe de tareas","",async(from,to,a,b)=>{
   const ts=S.data.tasks.filter(t=>at(t)>=from&&at(t)<=to).sort((x,y)=>at(x)-at(y));if(!ts.length)throw new Error("No hay tareas en esas fechas.");
   const body=ts.map(t=>[fmtDT(t.createdAt).join(" "),t.title+(t.detail?"\n"+t.detail:""),uname(t.assignee),uname(t.createdBy||""),t.due||"",t.status==="hecha"?"Hecha":t.status==="eliminada"?"Eliminada":"Pendiente",t.doneAt||t.deletedAt?fmtDT(t.doneAt||t.deletedAt).join(" ")+" · "+uname(t.doneBy||t.deletedBy||""):"",(t.note||"")+(t.hasPhoto?(t.note?" · ":"")+"con foto":"")]);
   await makePDF("Informe de tareas","Del "+fmtD(a)+" al "+fmtD(b),["Asignada","Tarea","Para","Asignó","Para el","Estado","Terminada / eliminada","Observación"],body,"tareas-"+a+"-a-"+b+".pdf")})}
+/* ---------- Pesos del día (solo administradores) ----------
+   Un documento por día en "ventas/AAAA-MM-DD": clientes con sus registros de la balanza.
+   Cada registro: h (hora), p (producto), q (libras), d (libras a descontar, ej. gaveta), pr (precio por libra),
+   t (total escrito a mano cuando no hay precio por libra), o (detalle). Total = (q − d) × pr, o t si no hay precio.
+   La lista de precios vive en "ventasPrecios/lista" ({items:{producto:precio}}). */
+const VDAY=()=>S.ventasDay||todayISO();
+const vDoc=k=>(S.data.ventas||[]).find(v=>v.id===k);
+const vNum=v=>{if(v===""||v===null||v===undefined)return null;const n=parseFloat(String(v).replace(",","."));return isFinite(n)?n:null};
+const r2=n=>Math.round((n+Number.EPSILON)*100)/100;
+const money=n=>n===null||n===undefined?"—":"$"+r2(n).toLocaleString("es-EC",{minimumFractionDigits:2,maximumFractionDigits:2});
+const lbs=n=>n===null||n===undefined?"—":(+n).toLocaleString("es-EC",{minimumFractionDigits:2,maximumFractionDigits:3})+" lb";
+const vNet=r=>r.q===null||r.q===undefined?null:Math.round((r.q-(r.d||0))*1000)/1000;
+const vTot=r=>{const n=vNet(r);if(r.pr!==null&&r.pr!==undefined&&n!==null)return r2(n*r.pr);return r.t!==null&&r.t!==undefined?r2(r.t):null};
+const vClientTot=c=>r2((c.rows||[]).reduce((a,r)=>a+(vTot(r)||0),0));
+const vSinPrecio=c=>r2((c.rows||[]).reduce((a,r)=>a+(vTot(r)===null&&vNet(r)?vNet(r):0),0));
+const pKey=s=>normU(s).replace(/[^a-z]/g,"");
+function priceFor(p){const L=(S.data.ventasPrecios||{}).items||{};const k=pKey(p);if(L[k]!==undefined)return L[k];
+  for(const n in L)if(k.startsWith(n)||n.startsWith(k))return L[n];return null}
+async function vSave(day,patch){need();if(!isAdmin())throw new Error("Solo un administrador puede editar los pesos.");
+  await db.doc("ventas/"+day).set({...patch,date:day,updatedAt:Date.now(),updatedBy:S.session.user},{merge:true})}
+const vClients=day=>JSON.parse(JSON.stringify((vDoc(day)||{}).clients||[]));
+
+function viewPesos(){
+  const day=VDAY(),v=vDoc(day),cs=(v&&v.clients)||[],ed=!S.readonly;
+  const days=(S.data.ventas||[]).map(x=>x.id).sort().reverse();if(!days.includes(day))days.unshift(day);
+  const tot=r2(cs.reduce((a,c)=>a+vClientTot(c),0)),sp=r2(cs.reduce((a,c)=>a+vSinPrecio(c),0)),nreg=cs.reduce((a,c)=>a+(c.rows||[]).length,0);
+  const row=(c,ci,r,ri)=>{const n=vNet(r),t=vTot(r);
+    return `<div ${ed?`data-a="vrow" data-c="${ci}" data-r="${ri}" style="cursor:pointer"`:""}><span class="muted" style="width:38px;flex:none;font-size:13px">${esc(r.h||"")}</span>
+    <div class="grow"><div>${esc(r.p||"—")}</div><div class="muted" style="font-size:13px">${r.q!==null&&r.q!==undefined?lbs(r.q):""}${r.d?` − ${lbs(r.d)} = <b>${lbs(n)}</b>`:""}${r.pr!==null&&r.pr!==undefined?` × ${money(r.pr)}`:r.q?` · <span style="color:var(--amber)">sin precio</span>`:""}${r.o?(r.q?" · ":"")+esc(r.o):""}</div></div>
+    <span class="num">${money(t)}</span></div>`};
+  return `<h1>Pesos del día</h1><p class="lead">Ventas del grupo de WhatsApp por cliente. Solo los administradores ven y editan esto.</p>
+  <div class="row" style="align-items:end;margin-bottom:6px"><label>Día<select id="vday">${days.map(k=>`<option value="${k}" ${k===day?"selected":""}>${esc(dayName(k))}${dayName(k)==="Hoy"||dayName(k)==="Ayer"?" · "+k:""}</option>`).join("")}</select></label>
+  <label>Otra fecha<input type="date" id="vdate" value="${day}" max="${todayISO()}"></label></div>
+  <div class="card" style="padding:18px;margin-top:12px"><div class="big">${money(tot)}</div><div class="muted">${cs.length} cliente${cs.length===1?"":"s"} · ${nreg} registro${nreg===1?"":"s"}${sp?` · <span style="color:var(--amber)">${lbs(sp)} sin precio</span>`:""}${v&&v.corte?` · corte ${esc(v.corte)}`:""}</div>
+  ${v&&v.updatedAt?`<div class="muted" style="font-size:12px;margin-top:6px">Última edición: ${esc(dtf(v.updatedAt))} · ${esc(uname(v.updatedBy||""))}</div>`:""}</div>
+  ${ed?`<p style="display:flex;flex-wrap:wrap;gap:8px 16px;margin:14px 2px"><button class="link" data-a="vaddc">＋ Cliente</button><button class="link" data-a="vprices">Lista de precios</button>${cs.length?`<button class="link" data-a="vapply">Aplicar precios</button>`:""}<button class="link" data-a="vimport">Importar</button></p>`:""}
+  ${cs.map((c,ci)=>`<h2 style="margin-top:22px">${esc(c.name)} <small>${money(vClientTot(c))}</small></h2>
+   <div class="card list">${(c.rows||[]).map((r,ri)=>row(c,ci,r,ri)).join("")||'<div class="empty">Sin registros</div>'}
+   <div style="background:color-mix(in srgb,var(--red) 8%,var(--card))"><b class="grow">Total ${esc(c.name)}</b>${vSinPrecio(c)?`<span class="muted" style="font-size:13px">${lbs(vSinPrecio(c))} sin precio</span>`:""}<span class="num" style="color:var(--red)">${money(vClientTot(c))}</span></div></div>
+   ${ed?`<p style="display:flex;gap:16px;margin:8px 2px 0"><button class="link" data-a="vaddr" data-c="${ci}">＋ Registro</button><button class="link" data-a="veditc" data-c="${ci}">Renombrar o quitar</button></p>`:""}`).join("")||`<p class="empty">No hay pesos registrados este día.</p>`}
+  <h2 style="margin-top:26px">Pendientes</h2>
+  <div class="card" style="padding:14px 16px">${(v&&v.pending&&v.pending.length)?`<ul style="margin:0;padding-left:18px">${v.pending.map(p=>`<li>${esc(p)}</li>`).join("")}</ul>`:'<span class="muted">Nada pendiente.</span>'}</div>
+  ${ed?`<p style="margin:8px 2px"><button class="link" data-a="vpend">Editar pendientes</button></p>`:""}
+  ${cs.length?`<p style="margin-top:18px"><button class="btn" data-a="vpdf">⬇ Informe en PDF</button></p>`:""}`}
+
+function sheetVRow(ci,ri){const day=VDAY(),cs=vClients(day),c=cs[ci];if(!c)return;const r=ri===undefined?{h:new Date().toTimeString().slice(0,5).replace(/^0/,""),p:"",q:null}:c.rows[ri];
+  const f=x=>x===null||x===undefined?"":String(x);
+  openSheet(`<h3>${ri===undefined?"Nuevo registro":"Editar registro"} · ${esc(c.name)}</h3>
+  <div class="row"><label>Hora<input id="vh" value="${esc(f(r.h))}" maxlength="8" placeholder="8:15"></label><label style="flex:2">Producto<input id="vp" value="${esc(f(r.p))}" maxlength="60" required placeholder="Ej. Tocino" list="vplist"></label></div>
+  <datalist id="vplist">${Object.keys((S.data.ventasPrecios||{}).names||{}).map(k=>`<option value="${esc(S.data.ventasPrecios.names[k])}">`).join("")}</datalist>
+  <div class="row"><label>Peso (lb)<input id="vq" inputmode="decimal" value="${esc(f(r.q))}" placeholder="0.00"></label><label>Descontar (lb)<input id="vd" inputmode="decimal" value="${esc(f(r.d))}" placeholder="Ej. gaveta"></label></div>
+  <div class="row"><label>Precio por lb<input id="vpr" inputmode="decimal" value="${esc(f(r.pr))}" placeholder="Sin precio"></label><label>Total a mano<input id="vt" inputmode="decimal" value="${esc(f(r.pr!==null&&r.pr!==undefined?"":r.t))}" placeholder="Solo si no hay precio/lb"></label></div>
+  <p class="muted" id="vcalc" style="margin:0;font-size:14px"></p>
+  <label>Detalle<input id="vo" value="${esc(f(r.o))}" maxlength="160" placeholder="Ej. descontar menudo, pagado, abona $37"></label>
+  ${ri!==undefined?`<button type="button" class="link" style="color:var(--red);justify-self:start" data-vdel="1">Quitar este registro</button>`:""}`,
+  async fm=>{const g=id=>fm.querySelector(id).value.trim();const n={h:g("#vh"),p:g("#vp"),q:vNum(g("#vq")),d:vNum(g("#vd")),pr:vNum(g("#vpr")),t:vNum(g("#vt")),o:g("#vo")};
+    if(!n.p)throw new Error("Escribe el producto.");if(n.pr!==null)n.t=null;if(!n.d)n.d=null;
+    const cs2=vClients(day);const c2=cs2[ci];if(!c2)throw new Error("El cliente ya no existe.");c2.rows=c2.rows||[];if(ri===undefined)c2.rows.push(n);else c2.rows[ri]=n;
+    await vSave(day,{clients:cs2});toast("Guardado")},
+  fm=>{const upd=()=>{const q=vNum(fm.querySelector("#vq").value),d=vNum(fm.querySelector("#vd").value)||0,pr=vNum(fm.querySelector("#vpr").value),t=vNum(fm.querySelector("#vt").value);
+      const el=fm.querySelector("#vcalc");el.innerHTML=q!==null&&pr!==null?`Total: ${d?`(${lbs(q)} − ${lbs(d)}) `:lbs(q)+" "}× ${money(pr)} = <b>${money((q-d)*pr)}</b>`:t!==null?`Total: <b>${money(t)}</b>`:q!==null?"Sin precio todavía.":""};
+    fm.addEventListener("input",upd);upd();
+    fm.querySelector("#vp").addEventListener("change",()=>{const pr=fm.querySelector("#vpr");if(pr.value)return;const x=priceFor(fm.querySelector("#vp").value);if(x!==null){pr.value=x;upd()}});
+    const del=fm.querySelector("[data-vdel]");if(del)del.onclick=async()=>{if(!confirm("¿Quitar este registro?"))return;try{const cs2=vClients(day);cs2[ci].rows.splice(ri,1);await vSave(day,{clients:cs2});toast("Registro quitado");closeSheet()}catch(e){toast(errMsg(e))}}});
+}
+function sheetVClient(ci){const day=VDAY(),cs=vClients(day),c=ci===undefined?null:cs[ci];
+  openSheet(`<h3>${c?"Cliente":"Nuevo cliente"}</h3><label>Nombre<input id="vcn" required maxlength="60" value="${c?esc(c.name):""}" placeholder="Ej. Sra. Marisol"></label>
+  ${c?`<button type="button" class="link" style="color:var(--red);justify-self:start" data-vdelc="1">Quitar a ${esc(c.name)} y sus ${(c.rows||[]).length} registros</button>`:""}`,
+  async fm=>{const n=fm.querySelector("#vcn").value.trim();if(!n)throw new Error("Escribe el nombre.");const cs2=vClients(day);
+    if(c)cs2[ci].name=n;else cs2.push({name:n,rows:[]});await vSave(day,{clients:cs2});toast("Guardado")},
+  fm=>{const b=fm.querySelector("[data-vdelc]");if(b)b.onclick=async()=>{if(!confirm("¿Quitar este cliente y todos sus registros del día?"))return;try{const cs2=vClients(day);cs2.splice(ci,1);await vSave(day,{clients:cs2});toast("Cliente quitado");closeSheet()}catch(e){toast(errMsg(e))}}});
+}
+function sheetVPrices(){const L=S.data.ventasPrecios||{},items=L.items||{},names=L.names||{};
+  const ks=Object.keys(items).sort((a,b)=>(names[a]||a).localeCompare(names[b]||b));
+  openSheet(`<h3>Lista de precios</h3><p class="muted" style="margin:0">Precio por libra. Se usa al escribir un producto nuevo y con «Aplicar precios». Deja vacío para quitar.</p>
+  <div id="vpl" style="display:grid;gap:8px">${ks.map(k=>`<div class="row"><input data-pn value="${esc(names[k]||k)}" maxlength="40"><input data-pp inputmode="decimal" value="${items[k]}" style="max-width:110px"></div>`).join("")}</div>
+  <button type="button" class="link" style="justify-self:start" data-vaddp="1">＋ Producto</button>`,
+  async fm=>{need();if(!isAdmin())throw new Error("Solo administradores.");const it={},nm={};
+    fm.querySelectorAll("#vpl .row").forEach(r=>{const n=r.querySelector("[data-pn]").value.trim(),p=vNum(r.querySelector("[data-pp]").value);if(n&&p!==null){const k=pKey(n);if(k){it[k]=p;nm[k]=n}}});
+    await db.doc("ventasPrecios/lista").set({items:it,names:nm,updatedAt:Date.now(),updatedBy:S.session.user});toast("Precios guardados")},
+  fm=>{fm.querySelector("[data-vaddp]").onclick=()=>{const d=document.createElement("div");d.className="row";d.innerHTML=`<input data-pn maxlength="40" placeholder="Producto"><input data-pp inputmode="decimal" placeholder="0.00" style="max-width:110px">`;fm.querySelector("#vpl").appendChild(d);d.querySelector("input").focus()}});
+}
+async function vApplyPrices(){const day=VDAY(),cs=vClients(day);let n=0;
+  for(const c of cs)for(const r of c.rows||[]){if(r.pr!==null&&r.pr!==undefined)continue;if(r.q===null||r.q===undefined)continue;const x=priceFor(r.p);if(x!==null){r.pr=x;r.t=null;n++}}
+  if(!n)return toast("No hay registros sin precio que estén en la lista");await vSave(day,{clients:cs});toast(`Precio puesto en ${n} registro${n===1?"":"s"}`)}
+function sheetVPending(){const day=VDAY(),v=vDoc(day)||{};
+  openSheet(`<h3>Pendientes del día</h3><label>Uno por línea<textarea id="vpe" rows="6">${esc((v.pending||[]).join("\n"))}</textarea></label>`,
+  async fm=>{await vSave(day,{pending:fm.querySelector("#vpe").value.split("\n").map(s=>s.trim()).filter(Boolean)});toast("Guardado")})}
+function sheetVImport(){
+  openSheet(`<h3>Importar pesos</h3><p class="muted" style="margin:0">Pega el informe en formato JSON (lo prepara Claude a partir del grupo de WhatsApp). Reemplaza los clientes del día que indique.</p>
+  <textarea id="vjs" rows="10" placeholder='{"date":"2026-12-09","corte":"10:43","clients":[...]}' style="font-family:ui-monospace,monospace;font-size:13px"></textarea>`,
+  async fm=>{let j;try{j=JSON.parse(fm.querySelector("#vjs").value)}catch(e){throw new Error("El texto no es un JSON válido.")}
+    if(!j||!/^\d{4}-\d{2}-\d{2}$/.test(j.date||"")||!Array.isArray(j.clients))throw new Error("Falta «date» (AAAA-MM-DD) o «clients».");
+    const clean=j.clients.map(c=>({name:String(c.name||"Sin nombre").slice(0,60),rows:(c.rows||[]).map(r=>({h:String(r.h||"").slice(0,8),p:String(r.p||"").slice(0,60),q:vNum(r.q),d:vNum(r.d)||null,pr:vNum(r.pr),t:vNum(r.pr)!==null?null:vNum(r.t),o:String(r.o||"").slice(0,160)}))}));
+    await vSave(j.date,{clients:clean,corte:String(j.corte||"").slice(0,10),pending:(j.pending||[]).map(String),source:"whatsapp"});S.ventasDay=j.date;toast("Pesos importados")},
+  fm=>{fm.querySelector("[type=submit]").textContent="Importar"})}
+async function vPDF(){const day=VDAY(),v=vDoc(day);if(!v||!(v.clients||[]).length)return toast("No hay pesos este día");
+  const J=await loadPDF(),doc=new J({unit:"pt",format:"a4"}),W=doc.internal.pageSize.getWidth(),H=doc.internal.pageSize.getHeight();
+  const MAR=[31,4,0],RED=[227,20,27],GOLD=[249,154,18],lg=await getLogo();
+  const head=()=>{doc.setFillColor(...MAR);doc.rect(0,0,W,96,"F");doc.setFillColor(...GOLD);doc.rect(0,96,W,3,"F");if(lg)doc.addImage(lg.d,"PNG",36,30,150,150/lg.r);
+    doc.setTextColor(255);doc.setFont("helvetica","bold");doc.setFontSize(20);doc.text("INFORME DE VENTAS",W-36,44,{align:"right"});
+    doc.setTextColor(...GOLD);doc.setFontSize(10.5);doc.text((fmtD(day)+(v.corte?" · corte "+v.corte:"")).toUpperCase(),W-36,62,{align:"right"});
+    doc.setTextColor(225);doc.setFont("helvetica","normal");doc.setFontSize(8);doc.text("Grupo de WhatsApp «VENTAS CARNICEROS» · pesos en libras",W-36,77,{align:"right"});
+    doc.setFillColor(...MAR);doc.rect(0,H-24,W,24,"F");doc.setTextColor(255);doc.setFontSize(7.5);doc.text("Carniceros · Natabuela e Ibarra · Imbabura",36,H-9);doc.setTextColor(...GOLD);doc.text("Página "+doc.internal.getNumberOfPages(),W-36,H-9,{align:"right"})};
+  head();let y=122;const cs=v.clients;const tot=r2(cs.reduce((a,c)=>a+vClientTot(c),0));
+  doc.autoTable({startY:y,head:[["Cliente","Registros","Total con precio","Lb sin precio"]],body:cs.map(c=>[c.name,String((c.rows||[]).length),money(vClientTot(c)),vSinPrecio(c)?lbs(vSinPrecio(c)):"—"]),
+    foot:[["TOTAL GENERAL",String(cs.reduce((a,c)=>a+(c.rows||[]).length,0)),money(tot),lbs(cs.reduce((a,c)=>a+vSinPrecio(c),0))]],
+    styles:{fontSize:9,cellPadding:4},headStyles:{fillColor:MAR,textColor:255},footStyles:{fillColor:RED,textColor:255,fontStyle:"bold"},columnStyles:{1:{halign:"right"},2:{halign:"right"},3:{halign:"right"}},
+    margin:{left:36,right:36,top:122,bottom:40},didDrawPage:d=>{if(d.pageNumber>1)head()}});
+  for(const c of cs){y=doc.lastAutoTable.finalY+22;if(y>H-140){doc.addPage();head();y=122}
+    doc.setFillColor(...RED);doc.rect(36,y,W-72,22,"F");doc.setTextColor(255);doc.setFont("helvetica","bold");doc.setFontSize(12);doc.text(c.name.toUpperCase(),44,y+15);doc.setTextColor(...GOLD);doc.text(money(vClientTot(c)),W-44,y+15,{align:"right"});
+    doc.autoTable({startY:y+22,head:[["Hora","Producto","Cantidad","Precio/lb","Total","Detalle"]],
+      body:(c.rows||[]).map(r=>[r.h||"",r.p||"",r.q===null||r.q===undefined?"—":lbs(r.q)+(r.d?"\n− "+lbs(r.d)+" = "+lbs(vNet(r)):""),r.pr!==null&&r.pr!==undefined?money(r.pr):(r.q?"Sin precio":"—"),money(vTot(r)),r.o||""]),
+      foot:[["","TOTAL "+c.name.toUpperCase(),"","",money(vClientTot(c)),vSinPrecio(c)?lbs(vSinPrecio(c))+" sin precio":""]],
+      styles:{fontSize:8.5,cellPadding:3.5},headStyles:{fillColor:MAR,textColor:255},footStyles:{fillColor:GOLD,textColor:MAR,fontStyle:"bold"},alternateRowStyles:{fillColor:[246,242,239]},
+      columnStyles:{0:{cellWidth:36},2:{halign:"right",cellWidth:80},3:{halign:"right",cellWidth:58},4:{halign:"right",cellWidth:62},5:{textColor:[110,100,95],fontSize:7.5}},
+      margin:{left:36,right:36,top:122,bottom:40},didDrawPage:d=>{if(d.pageNumber>1)head()}})}
+  if((v.pending||[]).length){y=doc.lastAutoTable.finalY+24;if(y>H-120){doc.addPage();head();y=122}doc.setTextColor(...MAR);doc.setFont("helvetica","bold");doc.setFontSize(12);doc.text("PENDIENTES",36,y);
+    doc.setFont("helvetica","normal");doc.setFontSize(9);doc.setTextColor(40);let yy=y+16;for(const p of v.pending){const l=doc.splitTextToSize("• "+p,W-72);doc.text(l,36,yy);yy+=l.length*12}}
+  const blob=doc.output("blob"),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="ventas-"+day+".pdf";document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(url);a.remove()},4000);toast("Informe descargado")}
+document.addEventListener("change",e=>{if(e.target.id==="vday"||e.target.id==="vdate"){if(e.target.value){S.ventasDay=e.target.value;render()}}});
 const photoCache={};
 async function getPhoto(id){if(photoCache[id])return photoCache[id];const d=await db.doc("taskPhotos/"+id).get();const v=d.exists?d.data().img:"";if(v)photoCache[id]=v;return v}
 function loadThumbs(){document.querySelectorAll("img[data-thumb]").forEach(async im=>{if(im.src)return;try{const v=await getPhoto(im.dataset.thumb);if(v)im.src=v}catch(e){}})}
@@ -1604,6 +1728,13 @@ document.addEventListener("click",async e=>{
   if(a==="ordersopen"){S.ordersOpen=!S.ordersOpen;return render()}
   if(a==="tab"){if(S.chatWith&&history.state&&history.state.chat){chatLeave();if(id==="chat")return}if(id==="chat")S.chatWith=null;S.tab=id;S.freezer=null;S.chatScrolled=false;window.scrollTo(0,0);return render()}
   if(a==="oinktest"){oinkT=0;oink();return}
+  if(a&&a.charAt(0)==="v"&&["vrow","vaddr","vaddc","veditc","vprices","vapply","vimport","vpend","vpdf"].includes(a)){if(!isAdmin())return;
+    if(a==="vpdf"){try{await vPDF()}catch(err){toast(errMsg(err))}return}
+    if(S.readonly)return toast("Tu cuenta no tiene permiso para guardar cambios.");
+    const ci=el.dataset.c!==undefined?+el.dataset.c:undefined,ri=el.dataset.r!==undefined?+el.dataset.r:undefined;
+    if(a==="vrow")return sheetVRow(ci,ri);if(a==="vaddr")return sheetVRow(ci);if(a==="vaddc")return sheetVClient();if(a==="veditc")return sheetVClient(ci);
+    if(a==="vprices")return sheetVPrices();if(a==="vimport")return sheetVImport();if(a==="vpend")return sheetVPending();
+    if(a==="vapply"){try{await vApplyPrices()}catch(err){toast(errMsg(err))}return}}
   if(a==="chatnew"){if(isStaff()&&!S.readonly&&S.chatWith){if(isAdmin())chatMenu(el);else sheetChat()}return}
   if(a==="chatwith"){S.chatWith=id;S.chatScrolled=false;S.chatDraft="";try{history.pushState({chat:id},"")}catch(_){}render();const c=document.getElementById("cin");if(c)c.focus();return}
   if(a==="chatsend"){return chatSend()}
@@ -1721,7 +1852,11 @@ render();
       for(const ch of snap.docChanges()){if(ch.type!=="added")continue;const p=ch.doc.data();if(pingSeen.has(ch.doc.id))continue;pingSeen.add(ch.doc.id);
         if(p.at<pingStart||!S.session)continue;if(p.to&&p.to!==S.session.user)continue;if(p.by===S.session.user)continue;
         showLocal(p.title,p.body,"p:"+p.kind+":"+p.ref)}},()=>{});
-    const u1=unsubT;unsubT=()=>{u1();u2();u3();u4();S.data.workorders=[];S.data.chat=[]};
+    /* Pesos del día: solo administradores (las reglas también lo exigen) */
+    let u5=()=>{},u6=()=>{};
+    if(isAdmin()){u5=db.collection("ventas").orderBy("date","desc").limit(120).onSnapshot(snap=>{S.data.ventas=snap.docs.map(d=>({id:d.id,...d.data()}));if(sheetEl.innerHTML)return;sched()},err=>console.warn("ventas",err));
+      u6=db.doc("ventasPrecios/lista").onSnapshot(d=>{S.data.ventasPrecios=d.exists?d.data():{};if(sheetEl.innerHTML)return;sched()},err=>console.warn("precios",err))}
+    const u1=unsubT;unsubT=()=>{u1();u2();u3();u4();u5();u6();S.data.workorders=[];S.data.chat=[];S.data.ventas=[];S.data.ventasPrecios={}};
   }
   const names=["freezers","products","supplies","orders","moves"];const got=new Set();
   const timer=setTimeout(()=>{if(got.size<names.length){S.offline=true;S.loaded=true;render()}},10000);

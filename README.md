@@ -5,6 +5,7 @@ App web instalable (PWA) para gestionar las bodegas de congeladores de Carnicero
 - Congeladores independientes con inventario por corte (chuletero, brazos/piernas, nucas, costillas y los que se agreguen).
 - Insumos por bodega con aviso cuando quedan 2 o menos.
 - Pedidos y recordatorios con aviso 2 días antes.
+- **Pesos del día** (solo administradores, botón de balanza arriba junto al chat): ventas del grupo de WhatsApp por cliente, editables, con lista de precios, historial por día e informe en PDF. Colecciones `ventas/AAAA-MM-DD` y `ventasPrecios/lista`.
 - Roles: **Bodeguero** (usuario y contraseña, puede editar) e **Invitado** (solo ver).
 - Datos en tiempo real con Firebase Firestore; funciona sin conexión con la última copia.
 

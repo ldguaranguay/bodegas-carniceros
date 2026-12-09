@@ -96,6 +96,15 @@ service cloud.firestore {
         && ((request.resource.data.user == '' && request.resource.data.role == 'guest')
             || (isBodeguero() && request.resource.data.user == me() && request.resource.data.role == 'bodeguero'));
     }
+    // Pesos del día (ventas del grupo de WhatsApp) y lista de precios: solo los administradores ven y editan.
+    match /ventas/{day} {
+      allow read: if isAdmin();
+      allow create, update: if isAdmin() && request.resource.data.date == day && request.resource.data.clients is list && request.resource.data.clients.size() <= 200;
+      allow delete: if false;
+    }
+    match /ventasPrecios/{id} {
+      allow read, write: if isAdmin() && id == 'lista';
+    }
     // notif/* lo usa solo el vigilante (Admin SDK); sin acceso desde la app.
   }
 }
