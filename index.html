@@ -765,10 +765,10 @@ function vWaLine(v){if(!v)return"";const st=v.waEstado,pa=(v.waPedido&&v.waPedid
   else if(pa&&pa>rv){t="🕐 Pedido "+vHM(pa)+" · próxima lectura: "+vNextRead();c="var(--amber)"}
   else if(rv){const m=Math.max(0,Math.round((Date.now()-rv)/60000));c="var(--ok)";t="✓ "+(v.corte?"Corte "+v.corte+" · ":"")+"revisado "+(m<1?"hace un momento":m<60?"hace "+m+" min":"a las "+vHM(rv))}
   return t?`<div class="vst" style="color:${c}">${esc(t)}</div>`:""}
-/* Lecturas programadas: cada hora a los :47, de 6:47 a 16:47, lunes a sábado. */
+/* Lecturas programadas: cada hora a los :02, de 8:02 a 18:02, lunes a sábado (después de 13:02 solo si hay pedido). */
 function vNextRead(){const d=new Date(),h=d.getHours(),m=d.getMinutes(),dw=d.getDay();
-  if(dw!==0){let nh=m<47?h:h+1;if(nh<6)nh=6;if(nh<=16)return nh+":47"}
-  return (dw===6?"lunes":"mañana")+" 6:47"}
+  if(dw!==0){let nh=m<2?h:h+1;if(nh<8)nh=8;if(nh<=18)return nh+":02"}
+  return (dw===6?"lunes":"mañana")+" 8:02"}
 async function vPedirCorte(){need();if(!isAdmin())throw new Error("Solo administradores.");const day=vToday(),now=Date.now(),ex=vDoc(day);
   const d={date:day,waPedido:{at:now,by:S.session.user},waEstado:"pedido"};if(!ex||!Array.isArray(ex.clients))d.clients=[];
   await db.doc("ventas/"+day).set(d,{merge:true});toast("Listo. Se revisa WhatsApp en la próxima lectura.")}
