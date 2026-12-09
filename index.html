@@ -77,7 +77,7 @@ h2 small{font-size:14px;font-weight:500;color:var(--sub)}
 .num{font-variant-numeric:tabular-nums;font-weight:700;white-space:nowrap}
 .dot{width:12px;height:12px;border-radius:4px;flex:none}
 .alerts{display:grid;gap:8px;margin-top:14px}
-.list>.uwrap{position:relative;overflow:hidden;display:block;padding:0}.ubg{position:absolute;inset:0;background:var(--red);color:#fff;font-weight:700;display:flex;align-items:center;justify-content:flex-end;padding-right:18px;visibility:hidden}.uwrap.sw .ubg{visibility:visible}.urow{position:relative;display:flex;align-items:center;gap:12px;padding:13px 16px;background:var(--card);touch-action:pan-y;cursor:pointer;user-select:none}.mundone{opacity:.55}.mundone .grow>:first-child,.mundone .num{text-decoration:line-through}.alert[data-swipe]{touch-action:pan-y;cursor:pointer;user-select:none}
+.list>.uwrap{position:relative;overflow:hidden;display:block;padding:0}.ubg{position:absolute;inset:0;background:var(--red);color:#fff;font-weight:700;display:flex;align-items:center;justify-content:flex-end;padding-right:18px;visibility:hidden}.uwrap.sw .ubg{visibility:visible}.urow{position:relative;display:flex;align-items:center;gap:12px;padding:13px 16px;background:var(--card);touch-action:pan-y;cursor:pointer;user-select:none}.mundone{opacity:.55}.mundone .grow>:first-child,.mundone .num{text-decoration:line-through}.clockc{display:grid;gap:4px;margin-top:12px;padding:14px 16px}.ringbox{position:relative;width:170px;height:170px;margin:8px auto 0}.ring{width:100%;height:100%}.ringtx{position:absolute;inset:0;display:grid;place-content:center;text-align:center}.ringtx b{font-size:26px;line-height:1.1}.ringtx span{font-size:13px;color:var(--sub)}.clockc .btn{width:100%}.alert[data-swipe]{touch-action:pan-y;cursor:pointer;user-select:none}
 .ax{color:var(--sub);font-size:15px;padding:2px 4px;align-self:center}
 .hint{font-size:13px;margin:6px 2px 0}
 .alert{display:flex;gap:12px;align-items:flex-start;padding:12px 14px;border-radius:14px;font-size:15px}
@@ -203,7 +203,7 @@ const fmt=n=>(Math.round(n*10)/10).toLocaleString("es-EC");
 const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 
 const S={session:store.get("cx_session"),bodega:store.get("cx_bodega")||"natabuela",tab:"inicio",freezer:null,
-  data:{freezers:[],products:[],supplies:[],orders:[],moves:[],tasks:[],workorders:[],chat:[]},loaded:false,offline:false,readonly:false};
+  data:{freezers:[],products:[],supplies:[],orders:[],moves:[],tasks:[],workorders:[],chat:[],shifts:[]},loaded:false,offline:false,readonly:false};
 let db=null;
 const canEdit=()=>S.session&&S.session.role==="bodeguero"&&!S.readonly;
 const isStaff=()=>S.session&&S.session.role==="bodeguero";
@@ -383,6 +383,7 @@ function viewHome(){
   const recent=S.data.moves.slice().sort((a,b)=>(b.at||0)-(a.at||0)).slice(0,6);
   const cell=(x,p)=>{const d=x.dd[p]||{fresh:0,semi:0,frozen:0};const v=d.fresh+d.semi+d.frozen;return `<td class="num">${v?fmt(v):'<span class="muted">0</span>'}${d.semi?`<div class="tiny se">${fmt(d.semi)} semi.</div>`:""}${d.fresh?`<div class="tiny fr">${fmt(d.fresh)} fresc.</div>`:""}</td>`};
   return `<h1>Resumen</h1><p class="lead">${nAlerts?`${nAlerts} aviso${nAlerts===1?"":"s"} pendiente${nAlerts===1?"":"s"}`:"Todo en orden"} · ${fmt(tot)} unidades en las dos bodegas</p>
+  ${clockCard()}
   ${homeTasks()}
   ${alertsHtml(true,false,true)}
   ${notifCard()}
@@ -580,6 +581,57 @@ function chatFit(){const b=document.body,vv=window.visualViewport;if(!b.classLis
  document.addEventListener("focusout",e=>{if(e.target.id==="cin")setTimeout(fit,100)});}
 document.addEventListener("input",e=>{if(e.target.id==="cin"){S.chatDraft=e.target.value;e.target.style.height="auto";e.target.style.height=Math.min(120,e.target.scrollHeight)+"px"}});
 document.addEventListener("keydown",e=>{if(e.target.id==="cin"&&e.key==="Enter"&&!e.shiftKey&&!/android|iphone|ipad/i.test(navigator.userAgent)){e.preventDefault();chatSend()}});
+/* ===== Entrada y salida con foto (Felipe): 8 horas de lunes a viernes; si sale antes, las horas que faltan se devuelven el sábado. ===== */
+const CLOCK_USERS=["felipe"],SHIFT_H=8,HMS=36e5;
+const fmtHM=ms=>{ms=Math.max(0,Math.round(ms/6e4));const h=Math.floor(ms/60),m=ms%60;return h?`${h} h${m?" "+m+" min":""}`:`${m} min`};
+const isSat=k=>new Date(k+"T00:00:00").getDay()===6;
+function userShifts(u){return (S.data.shifts||[]).filter(x=>x.user===u).sort((a,b)=>(a.inAt||0)-(b.inAt||0))}
+/* Horas por devolver: lo que faltó para las 8 h en días de semana, menos lo trabajado los sábados. Una entrada sin salida de un día anterior cuenta como 8 h. */
+function dayWorked(u,k){let w=0,open=false;for(const x of userShifts(u))if(x.date===k){if(x.outAt)w+=x.outAt-x.inAt;else{open=true;w+=k===todayISO()?Date.now()-x.inAt:SHIFT_H*HMS}}return {w,open}}
+function clockDebt(u){let debt=0;const today=todayISO();for(const k of [...new Set(userShifts(u).map(x=>x.date))]){const d=dayWorked(u,k);if(k===today&&d.open)continue;
+  if(isSat(k))debt-=d.w;else debt+=Math.max(0,SHIFT_H*HMS-d.w)}return Math.max(0,debt)}
+function openShift(u){const t=todayISO();return userShifts(u).find(x=>x.date===t&&!x.outAt)}
+function ring(frac,color,inner){const R=54,C=2*Math.PI*R,f=Math.max(0,Math.min(1,frac));
+  return `<svg viewBox="0 0 128 128" class="ring"><circle cx="64" cy="64" r="${R}" fill="none" stroke="var(--fill)" stroke-width="12"/><circle cx="64" cy="64" r="${R}" fill="none" stroke="${color}" stroke-width="12" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C*(1-f)}" transform="rotate(-90 64 64)" style="transition:stroke-dashoffset .6s"/></svg><div class="ringtx">${inner}</div>`}
+function clockCard(){const u=S.session&&S.session.user;if(!u||!CLOCK_USERS.includes(u)||S.readonly)return"";
+  const t=todayISO(),sat=isSat(t),op=openShift(u),debt=clockDebt(u),done=userShifts(u).filter(x=>x.date===t&&x.outAt);
+  const before=done.reduce((a,x)=>a+x.outAt-x.inAt,0),goal=sat?debt+(op?Date.now()-op.inAt:0)+before:SHIFT_H*HMS;let body;
+  if(op){const w=Date.now()-op.inAt+before,left=goal-w;
+    body=`<div class="ringbox" data-clock="${esc(op.id)}">${ring(goal?1-w/goal:0,left>0?"#2e9d4f":"var(--ok)",left>0?`<b>${fmtHM(left)}</b><span>${sat?"por devolver":"te faltan"}</span>`:`<b>¡Listo!</b><span>${sat?"horas devueltas":"cumpliste 8 h"}</span>`)}</div>
+    <p class="muted" style="text-align:center;margin:6px 0 10px">Entraste a las ${new Date(op.inAt).toLocaleTimeString("es-EC",{hour:"2-digit",minute:"2-digit"})} · llevas ${fmtHM(w)}</p>
+    <button class="btn red" data-a="clockout">📷 Registrar salida</button>`}
+  else if(sat&&!debt)body=`<p class="muted" style="margin:4px 0">Hoy es sábado y no tienes horas por devolver. 🎉</p>`;
+  else if(done.length&&!sat)body=`<p class="muted" style="margin:4px 0">Hoy trabajaste ${fmtHM(done.reduce((a,x)=>a+x.outAt-x.inAt,0))}. Salida registrada a las ${new Date(done[done.length-1].outAt).toLocaleTimeString("es-EC",{hour:"2-digit",minute:"2-digit"})}</p><button class="btn ghost" data-a="clockin">📷 Registrar otra entrada</button>`;
+  else body=`<div class="ringbox">${ring(0,"#2e9d4f",`<b>${sat?fmtHM(debt):SHIFT_H+" h"}</b><span>${sat?"por devolver":"de trabajo"}</span>`)}</div><button class="btn" style="background:#2e9d4f" data-a="clockin">📷 Registrar entrada</button>`;
+  return `<div class="card clockc"><div class="bhead"><b>${sat?"Sábado: devolver horas":"Mi jornada"}</b><span class="muted">${esc(dayName(t))}</span></div>${body}
+  ${debt&&!sat?`<p class="muted" style="font-size:13px;margin:10px 0 0">Horas por devolver el sábado: <b style="color:var(--red)">${fmtHM(debt)}</b></p>`:""}</div>`}
+function sheetClock(kind){const u=S.session.user,op=openShift(u);let ph=null;if(kind==="out"&&!op)return;
+  const w=op?dayWorked(u,todayISO()).w:0,sat=isSat(todayISO()),short=kind==="out"&&!sat&&w<SHIFT_H*HMS;
+  openSheet(`<h3>${kind==="in"?"Registrar entrada":"Registrar salida"}</h3><p class="muted" style="margin:0">${new Date().toLocaleString("es-EC",{weekday:"long",day:"numeric",month:"long",hour:"2-digit",minute:"2-digit"})}</p>
+  ${short?`<p style="margin:0;color:var(--red)">Llevas ${fmtHM(w)}. Te faltan ${fmtHM(SHIFT_H*HMS-w)}, que se suman a tus horas por devolver el sábado.</p>`:""}
+  ${photoField("Foto (obligatoria)")}${kind==="out"?`<label>Observación (opcional)<input id="cn" maxlength="200" placeholder="Ej. Salí antes por cita médica"></label>`:""}`,
+  async fm=>{need();const img=ph.img;if(!img)throw new Error("Toma la foto para registrar la "+(kind==="in"?"entrada":"salida")+".");const now=Date.now(),pid="s-"+u+"-"+now.toString(36),b=db.batch();
+    b.set(db.doc("taskPhotos/"+pid),{img,by:u,at:now});photoCache[pid]=img;
+    if(kind==="in")b.set(db.collection("shifts").doc(u+"-"+now.toString(36)),{user:u,date:todayISO(),inAt:now,inPhoto:pid});
+    else b.update(db.doc("shifts/"+op.id),{outAt:now,outPhoto:pid,outNote:(fm.querySelector("#cn").value||"").trim()});
+    await b.commit();toast(kind==="in"?"Entrada registrada ✓":"Salida registrada ✓")},
+  fm=>{fm.querySelector("[type=submit]").textContent=kind==="in"?"✓ Registrar entrada":"✓ Registrar salida";const c=fm.querySelector("[data-pfcam]");if(c)c.setAttribute("capture","user");ph=bindPhoto(fm)})}
+/* Administradores: cómo va cada uno y su registro. */
+function clockAdmin(){return CLOCK_USERS.map(u=>{const op=openShift(u),debt=clockDebt(u),xs=userShifts(u).filter(x=>(x.inAt||0)>=Date.now()-14*864e5).reverse();
+  const row=x=>{const w=x.outAt?x.outAt-x.inAt:Date.now()-x.inAt;const hh=d=>new Date(d).toLocaleTimeString("es-EC",{hour:"2-digit",minute:"2-digit"});
+    return `<div><img class="thumb" data-thumb="${esc(x.inPhoto||"")}" alt="">${x.outPhoto?`<img class="thumb" data-thumb="${esc(x.outPhoto)}" alt="">`:""}<div class="grow"><b>${esc(dayName(x.date))}</b>${isSat(x.date)?' <span class="chip">sábado</span>':""}<div class="muted">Entrada ${hh(x.inAt)} · ${x.outAt?"salida "+hh(x.outAt):x.date===todayISO()?"trabajando":"sin salida"}${x.outNote?" · "+esc(x.outNote):""}</div></div><span class="num" style="color:${!x.outAt||isSat(x.date)||w>=SHIFT_H*HMS?"var(--ok)":"var(--red)"}">${fmtHM(w)}</span></div>`};
+  setTimeout(loadThumbs,0);
+  return `<h2>Asistencia de ${esc(uname(u))} <small>${op?"trabajando":""}</small></h2><p class="muted" style="margin:-4px 2px 8px">Horas por devolver el sábado: <b style="color:${debt?"var(--red)":"var(--ok)"}">${debt?fmtHM(debt):"ninguna"}</b></p>
+  <div class="card list">${xs.map(row).join("")||'<div class="empty">Todavía no registra entradas.</div>'}</div>
+  ${xs.length?`<button class="btn ghost" style="margin-top:8px" data-a="clockpdf" data-id="${esc(u)}">⬇ Informe de asistencia en PDF</button>`:""}`}).join("")}
+function sheetClockPDF(u){sheetRange("Asistencia de "+uname(u),"",async(from,to,a,b)=>{const xs=userShifts(u).filter(x=>x.inAt>=from&&x.inAt<=to);if(!xs.length)throw new Error("No hay registros en esas fechas.");
+  const hh=d=>d?new Date(d).toLocaleTimeString("es-EC",{hour:"2-digit",minute:"2-digit"}):"";let falt=0,dev=0;
+  const body=xs.map(x=>{const w=x.outAt?x.outAt-x.inAt:0,sat=isSat(x.date);if(x.outAt){if(sat)dev+=w;else falt+=Math.max(0,SHIFT_H*HMS-w)}
+    return [fmtD(x.date),hh(x.inAt),x.outAt?hh(x.outAt):"sin salida",x.outAt?fmtHM(w):"",sat?"Devolución":(x.outAt&&w<SHIFT_H*HMS?"Faltó "+fmtHM(SHIFT_H*HMS-w):"Completo"),x.outNote||""]});
+  await makePDF("Asistencia de "+uname(u),"Del "+fmtD(a)+" al "+fmtD(b),["Día","Entrada","Salida","Trabajado","Estado","Observación"],body,"asistencia-"+u+"-"+a+"-a-"+b+".pdf",
+    doc=>doc.autoTable({startY:doc.lastAutoTable.finalY+18,body:[["Horas que faltaron (lun–vie)",fmtHM(falt)],["Horas devueltas (sábados)",fmtHM(dev)],["Pendiente por devolver hoy",fmtHM(clockDebt(u))]],styles:{fontSize:10},columnStyles:{0:{fontStyle:"bold"}},margin:{left:40,right:40}}))})}
+/* El círculo avanza solo, sin redibujar toda la pantalla. */
+setInterval(()=>{if(document.querySelector("[data-clock]")&&!sheetEl.innerHTML)render()},30000);
 function viewTasks(){
   const all=S.data.tasks.slice();
   const mineA=isAdmin()?myTasks():[];
@@ -593,6 +645,7 @@ function viewTasks(){
   setTimeout(loadThumbs,0);
   return `<h1>Tareas</h1><p class="lead">${isAdmin()?"Asigna tareas a cada bodeguero. Al terminarlas pueden poner una foto. Tú también puedes marcarlas como hechas.":"Tus tareas asignadas. Al terminar una, toca ✓ Terminar (la foto es opcional)."}</p>
   ${isAdmin()?`<p style="margin-top:16px"><button class="btn" data-a="newtask">＋ Asignar tarea</button></p>`:""}
+  ${clockCard()}${isAdmin()?clockAdmin():""}
   ${woSection()}
   ${mineA.length?`<h2>Mis tareas <small>${mineA.length}</small></h2><div class="card list olist">${mineA.map(taskRow).join("")}</div>`:""}
   <h2>${isAdmin()?"Pendientes del equipo":"Mis tareas"} <small>${pend.length||""}</small></h2>
@@ -1564,6 +1617,9 @@ document.addEventListener("click",async e=>{
   if(a==="histall"){S.histAll=!S.histAll;return render()}
   if(a==="histcsv"){sheetTasksPDF();return}
   if(a==="fzpdf"){sheetFreezerPDF();return}
+  if(a==="clockin"){sheetClock("in");return}
+  if(a==="clockout"){sheetClock("out");return}
+  if(a==="clockpdf"){sheetClockPDF(id);return}
   if(a==="newwo"){if(isAdmin()&&!S.readonly)sheetWorkOrder();return}
   if(a==="wodetail"){if(e.target.closest("[data-a=worecv]"))return;const w=S.data.workorders.find(x=>x.id===id);if(w)sheetWODetail(w);return}
   if(a==="worecv"){e.stopPropagation();const w=S.data.workorders.find(x=>x.id===id);if(!w||S.readonly||!db)return;try{const b=db.batch();b.update(db.doc("workorders/"+id),{["recv."+S.session.user]:Date.now()});if(USERS.includes(w.createdBy))chatNotice(b,w.createdBy,"wodone",id,w.title,"");await b.commit();toast("Orden recibida ✓")}catch(err){toast(errMsg(err))}return}
@@ -1646,6 +1702,8 @@ render();
     if(unsubT){unsubT();unsubT=null}
     if(!isStaff()||!auth.currentUser){S.data.tasks=[];S.data.workorders=[];return}
     unsubT=db.collection("tasks").onSnapshot(snap=>{S.data.tasks=snap.docs.map(d=>({id:d.id,...d.data()}));if(sheetEl.innerHTML)return;sched()},err=>console.warn("tasks",err));
+    if(isAdmin()||CLOCK_USERS.includes(S.session.user)){const q=isAdmin()?db.collection("shifts"):db.collection("shifts").where("user","==",S.session.user);
+      q.onSnapshot(snap=>{S.data.shifts=snap.docs.map(d=>({id:d.id,...d.data()}));if(sheetEl.innerHTML)return;sched()},err=>console.warn("shifts",err))}
     const minD=isoD(new Date(Date.now()-864e5));
     const u2=db.collection("workorders").where("date",">=",minD).onSnapshot(snap=>{S.data.workorders=snap.docs.map(d=>({id:d.id,...d.data()}));if(sheetEl.innerHTML)return;sched()},err=>console.warn("workorders",err));
     const me=S.session.user,cA={},cB={},cG={};const t0c=Date.now(),seenC=new Set();const mergeChat=()=>{S.data.chat=Object.values({...cG,...cB,...cA});

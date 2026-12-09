@@ -63,6 +63,17 @@ service cloud.firestore {
         && request.resource.data.img is string && request.resource.data.img.size() < 900000;
       allow update, delete: if false;
     }
+    // Entrada y salida con foto (Felipe): cada uno ve y registra lo suyo; los administradores ven todo.
+    // La entrada no se cambia; la salida se pone una sola vez.
+    match /shifts/{id} {
+      allow read: if isAdmin() || (isBodeguero() && resource.data.user == me());
+      allow create: if isBodeguero() && request.resource.data.user == me()
+        && request.resource.data.keys().hasOnly(['user', 'date', 'inAt', 'inPhoto']);
+      allow update: if isAdmin()
+        || (isBodeguero() && resource.data.user == me() && !('outAt' in resource.data)
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['outAt', 'outPhoto', 'outNote']));
+      allow delete: if false;
+    }
     // Reenvío de notificaciones (botón 🔔 de los administradores).
     match /pings/{id} {
       allow read: if true;
