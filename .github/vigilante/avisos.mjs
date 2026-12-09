@@ -35,6 +35,7 @@ const pingSnap = await db.collection("pings").where("sent", "==", false).get();
 const yday = new Date(Date.parse(today + "T00:00:00Z") - 864e5).toISOString().slice(0, 10);
 const woSnap = await db.collection("workorders").where("date", ">=", yday).get();
 // La orden vive hasta el mediodía (hora de Ecuador) del día siguiente a su fecha.
+console.log(`Lecturas: supplies ${supSnap.size}, orders ${ordSnap.size}, tokens ${tokSnap.size}, tasks ${taskSnap.size}, chat ${chatSnap.docs.length}, pings ${pingSnap.size}, wo ${woSnap.size}`);
 const woAlive = w => Date.now() < Date.parse(w.date + "T12:00:00-05:00") + 864e5;
 const state = stateDoc.exists ? stateDoc.data() : {};
 const seen = state.seen || {};
