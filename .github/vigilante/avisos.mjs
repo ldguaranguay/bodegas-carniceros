@@ -183,7 +183,8 @@ const newest = {}, stale = [];
 for (const d of tokSnap.docs) { const x = d.data(), k = (x.user || x.role || "") + "|" + (x.ua || d.id);
   if (!newest[k]) newest[k] = d; else if ((x.at || 0) > (newest[k].data().at || 0)) { stale.push(newest[k].id); newest[k] = d; } else stale.push(d.id); }
 const tokens = Object.values(newest).map(d => d.id);
-const tokUser = Object.fromEntries(tokSnap.docs.map(d => [d.id, d.data().user || ""]));
+// Solo se acepta un nombre del equipo (un teléfono con otro nombre se trata como invitado).
+const tokUser = Object.fromEntries(tokSnap.docs.map(d => [d.id, TEAM.includes(d.data().user) ? d.data().user : ""]));
 const tokRole = Object.fromEntries(tokSnap.docs.map(d => [d.id, d.data().role || ""]));
 console.log(`Modo ${MODE}. Pendientes: ${pending.length}, cambios nuevos: ${changes.length}, a enviar: ${toSend.length}, teléfonos: ${tokens.length}`);
 
@@ -208,7 +209,8 @@ for (const a of toSend) {
       const code = r.error && r.error.code;
       if (code === "messaging/registration-token-not-registered" || code === "messaging/invalid-registration-token" || code === "messaging/invalid-argument") dead.add(batch[j]);
     });
-    console.log(`"${a.title}"${a.to ? " → " + a.to : ""}: ${res.successCount} enviados, ${res.failureCount} fallidos`);
+    // Los registros de GitHub de un repositorio público los puede ver cualquiera: no se escribe el texto del aviso ni a quién va.
+    console.log(`Aviso tipo ${String(a.tag).split(":")[0]}: ${res.successCount} enviados, ${res.failureCount} fallidos`);
   }
 }
 for (const d of pingSnap.docs) await d.ref.update({ sent: true, sentAt: Date.now() });

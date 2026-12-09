@@ -1696,6 +1696,7 @@ render();
     else if(S.session&&S.session.role==="bodeguero"){S.session=null;store.set("cx_session",null)}
     subTasks();
     render();
+    if(u)setTimeout(registerPush,1500);
   });
   let unsubT=null;
   function subTasks(){
@@ -1714,13 +1715,14 @@ render();
     const cs2=db.collection("chat").where("from","==",me).onSnapshot(snap=>{for(const k in cB)delete cB[k];snap.docs.forEach(d=>cB[d.id]={id:d.id,...d.data()});mergeChat()},err=>console.warn("chat",err));
     const cs3=db.collection("chat").where("to","==","grupo").onSnapshot(snap=>{for(const k in cG)delete cG[k];snap.docs.forEach(d=>cG[d.id]={id:d.id,...d.data()});mergeChat()},err=>console.warn("chat grupo",err));
     const u3=()=>{cs1();cs2();cs3()};
-    const u1=unsubT;unsubT=()=>{u1();u2();u3();S.data.workorders=[];S.data.chat=[]};
+    /* avisos reenviados por los administradores: solo el equipo con sesión los puede leer */
+    const pingStart=Date.now(),pingSeen=new Set();
+    const u4=db.collection("pings").where("at",">",pingStart-5000).onSnapshot(snap=>{
+      for(const ch of snap.docChanges()){if(ch.type!=="added")continue;const p=ch.doc.data();if(pingSeen.has(ch.doc.id))continue;pingSeen.add(ch.doc.id);
+        if(p.at<pingStart||!S.session)continue;if(p.to&&p.to!==S.session.user)continue;if(p.by===S.session.user)continue;
+        showLocal(p.title,p.body,"p:"+p.kind+":"+p.ref)}},()=>{});
+    const u1=unsubT;unsubT=()=>{u1();u2();u3();u4();S.data.workorders=[];S.data.chat=[]};
   }
-  const pingStart=Date.now(),pingSeen=new Set();
-  db.collection("pings").where("at",">",pingStart-5000).onSnapshot(snap=>{
-    for(const ch of snap.docChanges()){if(ch.type!=="added")continue;const p=ch.doc.data();if(pingSeen.has(ch.doc.id))continue;pingSeen.add(ch.doc.id);
-      if(p.at<pingStart||!S.session)continue;if(p.to&&p.to!==S.session.user)continue;if(p.by===S.session.user)continue;
-      showLocal(p.title,p.body,"p:"+p.kind+":"+p.ref)}},()=>{});
   const names=["freezers","products","supplies","orders","moves"];const got=new Set();
   const timer=setTimeout(()=>{if(got.size<names.length){S.offline=true;S.loaded=true;render()}},10000);
   let raf=0;const sched=()=>{if(raf)return;raf=requestAnimationFrame(()=>{raf=0;render();notifyCheck()})};
@@ -1772,6 +1774,7 @@ const standalone=window.matchMedia("(display-mode: standalone)").matches||naviga
 const pushOK=()=>"Notification" in window&&"serviceWorker" in navigator&&"PushManager" in window;
 async function registerPush(){
   if(!pushOK()||Notification.permission!=="granted"||!window.firebase||!firebase.messaging||!db)return false;
+  if(S.session&&S.session.role==="bodeguero"&&!(auth&&auth.currentUser))return false; // las reglas piden la sesión para avisos personales
   try{
     const reg=await navigator.serviceWorker.ready;
     const token=await firebase.messaging().getToken({vapidKey:self.VAPID_KEY,serviceWorkerRegistration:reg});

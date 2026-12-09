@@ -18,10 +18,17 @@ Página estática (sin compilación) publicada con GitHub Pages.
 | `config.js` | Configuración pública del proyecto de Firebase |
 | `sw.js` | Service worker: instala la app y la actualiza sola. **Sube `VERSION` en cada cambio.** |
 | `manifest.webmanifest`, `icons/` | Ícono y nombre al instalar en el teléfono |
-| `firestore.rules` | Reglas de seguridad (todos leen; solo bodegueros escriben) |
+| `firestore.rules` | Reglas de seguridad (se publican pegándolas en la consola de Firebase) |
+| `.github/vigilante/` | Avisos push y respaldo diario cifrado (`respaldo.mjs`, se abre con `abrir-respaldo.mjs` y la llave privada que NO está aquí) |
 | `vendor/` | SDK de Firebase 10.12.2 (compat) |
 
-Los bodegueros son cuentas de Firebase Authentication con correo `bodegueroN@carniceros.app`.
+Los usuarios son cuentas de Firebase Authentication con correo `nombre@carniceros.app`.
+
+## Seguridad
+
+- Este repositorio es público: **nunca** subir contraseñas, cédulas, llaves privadas ni la cuenta de servicio de Firebase.
+- La `apiKey` de `config.js` es pública por diseño; lo que protege los datos son las reglas de `firestore.rules`.
+- Los registros de GitHub Actions también son públicos: el vigilante no escribe textos de avisos ni nombres.
 
 ## Instalar en el teléfono
 
