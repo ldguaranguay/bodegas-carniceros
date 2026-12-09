@@ -27,10 +27,31 @@ const daysTo = d => Math.round((Date.parse(d + "T00:00:00Z") - Date.parse(today 
 const fmtDate = d => new Intl.DateTimeFormat("es-EC", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }).format(new Date(d + "T00:00:00Z"));
 const where = b => b ? " · " + (BODEGAS[b] || b) : "";
 
-const [supSnap, ordSnap, tokSnap, stateDoc, taskSnap] = await Promise.all([
-  db.collection("supplies").get(), db.collection("orders").get(), db.collection("tokens").get(), db.doc("notif/state").get(), db.collection("tasks").get()
+// AHORRO DE LECTURAS (el plan gratis de Firebase permite 50.000 lecturas al día; el 8-dic-2026 se acabaron a las 18:34).
+// Cada minuto solo se mira si hay algo nuevo (mensajes, tareas, órdenes o reenvíos desde la última revisión completa: ~6 lecturas).
+// La revisión completa (≈70 lecturas) se hace solo si hay algo nuevo, en los horarios de recordatorio o cada 10 minutos.
+const stateDoc = await db.doc("notif/state").get();
+{
+  const st = stateDoc.exists ? stateDoc.data() : {};
+  const since = (st.updatedAt || 0) - 90e3;
+  const hEC = +new Intl.DateTimeFormat("en-US", { timeZone: TZ, hour: "numeric", hourCycle: "h23" }).format(new Date());
+  const remDue = [21, 6, 7].includes(hEC) && new Date().getUTCMinutes() < 15 && st.remSlot !== `${today}:${hEC}`;
+  const stale = Date.now() - (st.updatedAt || 0) > 10 * 60e3;
+  if (!remDue && !stale && st.v2) {
+    const q = await Promise.all([
+      db.collection("chat").where("at", ">", since).limit(1).get(),
+      db.collection("pings").where("sent", "==", false).limit(1).get(),
+      db.collection("tasks").where("createdAt", ">", since).limit(1).get(),
+      db.collection("tasks").where("doneAt", ">", since).limit(1).get(),
+      db.collection("workorders").where("createdAt", ">", since).limit(1).get(),
+    ]);
+    if (q.every(x => x.empty)) { console.log("Sin novedades (revisión rápida)."); process.exit(0); }
+  }
+}
+const [supSnap, ordSnap, tokSnap, taskSnap] = await Promise.all([
+  db.collection("supplies").get(), db.collection("orders").get(), db.collection("tokens").get(), db.collection("tasks").get()
 ]);
-const chatSnap = await db.collection("chat").where("at", ">", Date.now() - 3 * 864e5).get().catch(() => ({ docs: [] }));
+const chatSnap = await db.collection("chat").where("at", ">", Date.now() - 2 * 864e5).get().catch(() => ({ docs: [] }));
 const pingSnap = await db.collection("pings").where("sent", "==", false).get();
 const yday = new Date(Date.parse(today + "T00:00:00Z") - 864e5).toISOString().slice(0, 10);
 const woSnap = await db.collection("workorders").where("date", ">=", yday).get();

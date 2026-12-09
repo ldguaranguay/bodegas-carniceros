@@ -276,7 +276,7 @@ function render(){
   const om=document.querySelector("body.inchat main"),keep=om&&S.chatScrolled?{top:om.scrollTop,end:om.scrollHeight-om.scrollTop-om.clientHeight<80}:null;
   app.innerHTML=`<header><div class="wrap"><div class="hrow"><img class="hlogo" src="icons/logo.png" alt="Carniceros"><div class="who" style="margin-left:auto;margin-right:12px">${who}${S.readonly&&S.session.role==="bodeguero"?'<span class="chip">sin permiso de escritura</span>':''}</div>${isStaff()?(()=>{const n=chatUnread();return `<button class="bell" data-a="tab" data-id="chat" aria-label="Chat" style="${S.tab==="chat"?"color:var(--red)":""}">${IC.chat}${n?`<span class="badge">${n}</span>`:""}</button>`})():""}${(()=>{const n=notifCount();return `<button class="bell" data-a="notifs" aria-label="Notificaciones">${IC.bell}${n?`<span class="badge">${n}</span>`:""}</button>`})()}<button class="link" data-a="logout">Salir</button></div>
   ${S.tab==="inicio"||S.tab==="tareas"||S.tab==="pedidos"||S.tab==="chat"?"":`<div class="seg" role="group" aria-label="Bodega">${BODEGAS.map(b=>`<button data-a="bodega" data-id="${b.id}" aria-pressed="${S.bodega===b.id}">${b.name}</button>`).join("")}</div>`}</div></header>
-  <main><div class="wrap">${S.loaded?view():'<p class="empty">Conectando con la bodega…</p>'}${S.offline?`<p class="muted" style="text-align:center">${window.FIREBASE_CONFIG&&window.FIREBASE_CONFIG.apiKey?"Sin conexión. Mostrando los últimos datos guardados en este teléfono.":"La app aún no está conectada al servidor."}</p>`:''}</div></main>
+  <main><div class="wrap">${S.loaded?view():'<p class="empty">Conectando con la bodega…</p>'}${S.offline&&S.quota?`<p class="muted" style="text-align:center">El servidor gratuito llegó a su límite de lecturas de hoy. Se restablece solo a las 3:00 a. m. Mientras tanto ves los últimos datos guardados.</p>`:S.offline?`<p class="muted" style="text-align:center">${window.FIREBASE_CONFIG&&window.FIREBASE_CONFIG.apiKey?"Sin conexión. Mostrando los últimos datos guardados en este teléfono.":"La app aún no está conectada al servidor."}</p>`:''}</div></main>
   ${fabHtml()}<nav class="tabs"><div class="wrap">${tabs.map(([k,l])=>`<button data-a="tab" data-id="${k}" aria-current="${S.tab===k}">${IC[k]}${badge[k]?`<span class="badge">${badge[k]}</span>`:""}${l}</button>`).join("")}</div></nav>`;
   appBadge();
   const inchat=S.tab==="chat"&&!!S.chatWith&&!S.readonly;document.body.classList.toggle("inchat",inchat);
@@ -1733,7 +1733,7 @@ render();
       S.loaded=S.loaded||got.size===names.length||snap.docs.length>0;
       if(sheetEl.innerHTML&&n!=="moves")return;
       sched();
-    },err=>{S.offline=true;S.loaded=true;sched()});
+    },err=>{S.offline=true;S.loaded=true;if(err&&/resource-exhausted|quota/i.test(String(err.code||err.message)))S.quota=true;sched()});
   }
 })();
 
