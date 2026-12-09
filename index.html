@@ -733,6 +733,17 @@ const vDayTot=v=>r2(((v&&v.clients)||[]).reduce((a,c)=>a+vClientTot(c),0));
 const vNReg=v=>((v&&v.clients)||[]).reduce((a,c)=>a+(c.rows||[]).length,0);
 const vDudas=v=>{const out=[];for(const c of (v&&v.clients)||[])for(const r of c.rows||[])if(r.x)out.push(c.name+" · "+(r.h?r.h+" · ":"")+(r.p||"")+": "+r.x);return ((v&&v.pending)||[]).concat(out)};
 const vDayLbl=k=>{const n=dayName(k);return n==="Hoy"||n==="Ayer"?n+" · "+fmtD(k):n};
+/* Estado de la lectura de WhatsApp (la hace Claude desde la Mac de David, una vez por hora en la mañana). */
+const vHM=ms=>new Date(ms).toLocaleTimeString("es-EC",{hour:"2-digit",minute:"2-digit"});
+function vWaLine(v){if(!v)return"";const st=v.waEstado,pa=(v.waPedido&&v.waPedido.at)||0,rv=v.waRevisado||0;let t="",c="var(--sub)";
+  if(st==="leyendo"){t="⏳ Leyendo WhatsApp…";c="var(--ice)"}
+  else if(st==="bloqueada"){t="⚠ La Mac está bloqueada o apagada. Se intenta otra vez en la próxima lectura.";c="var(--amber)"}
+  else if(pa&&pa>rv){t="🕐 Pedido "+vHM(pa)+" · se revisa en la próxima lectura (cada hora de 6:47 a 12:47)";c="var(--amber)"}
+  else if(rv){const m=Math.max(0,Math.round((Date.now()-rv)/60000));t="✓ "+(v.corte?"Corte "+v.corte+" · ":"")+"revisado "+(m<1?"hace un momento":m<60?"hace "+m+" min":"a las "+vHM(rv))}
+  return t?`<p style="margin:6px 2px 0;font-size:13px;font-weight:600;color:${c}">${esc(t)}</p>`:""}
+async function vPedirCorte(){need();if(!isAdmin())throw new Error("Solo administradores.");const day=vToday(),now=Date.now(),ex=vDoc(day);
+  const d={date:day,waPedido:{at:now,by:S.session.user},waEstado:"pedido"};if(!ex||!Array.isArray(ex.clients))d.clients=[];
+  await db.doc("ventas/"+day).set(d,{merge:true});toast("Listo. Se revisa WhatsApp en la próxima lectura.")}
 const vTo=()=>S.session.user==="kevin"?"david":"kevin";
 if(!S.vOpen)S.vOpen=new Set();
 
@@ -757,10 +768,11 @@ function viewPesos(){
       <div style="gap:18px;flex-wrap:wrap">${k!==day?`<button class="link" data-a="vgo" data-id="${k}">Abrir y editar</button>`:'<span class="muted" style="font-size:13px">Abierto arriba</span>'}<button class="link" data-a="vpdfd" data-id="${k}">⬇ PDF de este día</button></div></div>`:""}</details>`}).join("");
   return `<h1>Pesos del día</h1><p class="lead">Ventas del grupo de WhatsApp por cliente. Solo los administradores ven y editan esto.</p>
   <div class="row" style="align-items:end;margin-bottom:6px"><label>Día<input type="date" id="vdate" value="${day}" max="${today}"></label>
-  ${day!==today?`<button class="btn ghost" data-a="vgo" data-id="${today}" style="flex:none">Volver a hoy</button>`:""}</div>
+  ${day!==today?`<button class="btn ghost" data-a="vgo" data-id="${today}" style="flex:none">Volver a hoy</button>`:ed?`<button class="btn ghost" data-a="vcorte" style="flex:none">↻ Actualizar corte</button>`:""}</div>
+  ${day===today?vWaLine(v):""}
   <div class="card" style="padding:18px;margin-top:12px"><div class="muted" style="font-weight:700;margin-bottom:6px">${esc(dayName(day))}${dayName(day)==="Hoy"||dayName(day)==="Ayer"?" · "+esc(fmtD(day)):""}</div><div class="big">${money(tot)}</div>
   <div class="muted">${cs.length} cliente${cs.length===1?"":"s"} · ${nreg} registro${nreg===1?"":"s"}${sp?` · <span style="color:var(--amber)">${lbs(sp)} sin precio</span>`:""}${v&&v.corte?` · corte ${esc(v.corte)}`:""}</div>
-  ${v&&v.updatedAt?`<div class="muted" style="font-size:12px;margin-top:6px">Última actualización: ${esc(dtf(v.updatedAt))} · ${esc(v.updatedBy==="claude"?"Claude (WhatsApp)":uname(v.updatedBy||""))}${v.waHasta?` · WhatsApp leído hasta las ${esc(v.waHasta)}`:""}</div>`:""}</div>
+  ${v&&v.updatedAt?`<div class="muted" style="font-size:12px;margin-top:6px">Última actualización: ${esc(dtf(v.updatedAt))} · ${esc(v.updatedBy==="claude"?"Claude (WhatsApp)":uname(v.updatedBy||""))}${v.waHasta?` · WhatsApp leído hasta: ${esc(v.waHasta)}`:""}</div>`:""}</div>
   ${dud.length||ed?`<div class="card vdud${dud.length?" on":""}" style="padding:14px 16px;margin-top:12px"><b>${dud.length?`⚠ Dudas y observaciones (${dud.length})`:"Dudas y observaciones"}</b>
     ${dud.length?`<ul style="margin:8px 0 0;padding-left:18px">${dud.map(p=>`<li>${esc(p)}</li>`).join("")}</ul>`:'<div class="muted" style="font-size:14px;margin-top:4px">Nada por aclarar.</div>'}
     ${ed?`<p style="margin:8px 0 0"><button class="link" data-a="vpend">Editar observaciones del día</button></p>`:""}</div>`:""}
@@ -1820,7 +1832,8 @@ document.addEventListener("click",async e=>{
   if(a==="ordersopen"){S.ordersOpen=!S.ordersOpen;return render()}
   if(a==="tab"){if(S.chatWith&&history.state&&history.state.chat){chatLeave();if(id==="chat")return}if(id==="chat")S.chatWith=null;S.tab=id;S.freezer=null;S.chatScrolled=false;window.scrollTo(0,0);return render()}
   if(a==="oinktest"){oinkT=0;oink();return}
-  if(a&&a.charAt(0)==="v"&&["vrow","vaddr","vaddc","veditc","vprices","vapply","vimport","vpend","vpdf","vpdfd","vtog","vgo","vweek","vsend"].includes(a)){if(!isAdmin())return;
+  if(a&&a.charAt(0)==="v"&&["vrow","vaddr","vaddc","veditc","vprices","vapply","vimport","vpend","vpdf","vpdfd","vtog","vgo","vweek","vsend","vcorte"].includes(a)){if(!isAdmin())return;
+    if(a==="vcorte"){if(S.readonly)return toast("Tu cuenta no tiene permiso para guardar cambios.");try{await vPedirCorte()}catch(err){toast(errMsg(err))}return}
     if(a==="vtog"){const k=el.dataset.k;if(!S.vOpen.delete(k))S.vOpen.add(k);return render()}
     if(a==="vgo"){S.ventasDay=id;window.scrollTo(0,0);return render()}
     if(a==="vpdf"||a==="vpdfd"){try{await vPDF(a==="vpdfd"?id:undefined)}catch(err){toast(errMsg(err))}return}
