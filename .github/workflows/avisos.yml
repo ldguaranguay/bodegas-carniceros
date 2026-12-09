@@ -32,3 +32,21 @@ jobs:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
           MODE: ${{ (github.event.inputs.modo == 'recordatorio' || (github.event_name == 'schedule' && github.event.schedule != '*/5 * * * *')) && 'recordatorio' || 'cambios' }}
         run: node avisos.mjs
+      # Respaldo diario cifrado: solo entre 3:30 y 3:59 a. m. (Ecuador); el script revisa que no se haga dos veces el mismo día.
+      - name: Respaldo diario cifrado
+        id: respaldo
+        if: ${{ !cancelled() }}
+        working-directory: .github/vigilante
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          HM=$(TZ=America/Guayaquil date +%H%M)
+          if [ "$HM" -ge 0330 ] && [ "$HM" -le 0359 ]; then node respaldo.mjs; else echo "No es hora del respaldo ($HM)."; fi
+      - name: Guardar respaldo (90 días)
+        if: hashFiles('.github/vigilante/respaldo/*.enc') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: respaldo-${{ github.run_id }}
+          path: .github/vigilante/respaldo/*.enc
+          retention-days: 90
+          if-no-files-found: ignore

@@ -8,7 +8,9 @@ service cloud.firestore {
     // Datos de la bodega: todos leen, bodegueros y administrador escriben.
     match /{col}/{id} {
       allow read: if col in ['freezers', 'products', 'supplies', 'orders', 'moves'];
-      allow write: if isBodeguero() && col in ['freezers', 'products', 'supplies', 'orders', 'moves'];
+      allow create, update: if isBodeguero() && col in ['freezers', 'products', 'supplies', 'orders', 'moves'];
+      // Los movimientos nunca se borran (se "deshacen" y quedan tachados).
+      allow delete: if isBodeguero() && col in ['freezers', 'products', 'supplies', 'orders'];
     }
     // Tareas: el administrador asigna y elimina (queda marcada, nunca se borra).
     // El bodeguero asignado solo puede terminarla (la foto es opcional).
@@ -76,18 +78,23 @@ service cloud.firestore {
     }
     // Reenvío de notificaciones (botón 🔔 de los administradores).
     match /pings/{id} {
-      allow read: if true;
+      allow read: if isBodeguero();
       allow create: if isAdmin()
         && request.resource.data.keys().hasOnly(['kind', 'ref', 'title', 'body', 'to', 'by', 'at', 'sent'])
         && request.resource.data.sent == false
         && request.resource.data.title is string && request.resource.data.title.size() < 150
         && request.resource.data.body is string && request.resource.data.body.size() < 300;
     }
-    // Teléfonos suscritos a avisos: cualquiera registra el suyo, nadie los puede leer.
+    // Teléfonos suscritos a avisos: nadie los puede leer.
+    // Un invitado registra el suyo sin nombre (solo recibe avisos generales);
+    // para recibir avisos personales (chat, tareas) hay que haber entrado con ESA cuenta.
     match /tokens/{token} {
       allow create, update: if request.resource.data.keys().hasOnly(['token', 'role', 'user', 'at', 'ua'])
         && request.resource.data.token == token
-        && token.size() < 500;
+        && token.size() < 500
+        && request.resource.data.ua is string && request.resource.data.ua.size() <= 200
+        && ((request.resource.data.user == '' && request.resource.data.role == 'guest')
+            || (isBodeguero() && request.resource.data.user == me() && request.resource.data.role == 'bodeguero'));
     }
     // notif/* lo usa solo el vigilante (Admin SDK); sin acceso desde la app.
   }
