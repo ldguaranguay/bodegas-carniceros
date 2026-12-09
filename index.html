@@ -55,7 +55,7 @@ header{position:sticky;top:0;z-index:5;background:var(--bar);backdrop-filter:sat
 .orow.soon .otag{background:color-mix(in srgb,var(--amber) 25%,transparent);color:var(--amber)}
 .orow.late .otag{background:color-mix(in srgb,var(--red) 18%,transparent);color:var(--red)}
 .omore{width:100%;justify-content:center;color:var(--ice);font-weight:600;font-size:15px}
-.odone{margin-top:10px}.hday{font-size:15px;margin:12px 2px 8px}.hday small{color:var(--muted);font-weight:600}.hdet summary b{color:var(--ink)}.odone summary{cursor:pointer;padding:6px 2px}
+.odone{margin-top:10px}.vchev{display:inline-block;width:12px;color:var(--sub);font-weight:700;font-size:20px;transition:transform .15s}.vchev.on{transform:rotate(90deg);color:var(--red)}.list>.vin{display:block;padding:0;background:color-mix(in srgb,var(--fill) 55%,var(--card))}.vin>div{display:flex;align-items:center;gap:12px;padding:11px 16px 11px 30px;border-top:.5px solid var(--line)}.vdud.on{background:color-mix(in srgb,var(--amber) 13%,var(--card))}.vdud.on>b{color:var(--amber)}.hday{font-size:15px;margin:12px 2px 8px}.hday small{color:var(--muted);font-weight:600}.hdet summary b{color:var(--ink)}.odone summary{cursor:pointer;padding:6px 2px}
 .chip.st-fz{background:color-mix(in srgb,var(--ice) 15%,transparent);color:var(--ice)}
 .chip.st-fr{background:color-mix(in srgb,var(--ok) 15%,transparent);color:var(--ok)}
 .chip.st-se{background:color-mix(in srgb,#2bb3c0 18%,transparent);color:light-dark(#11808b,#5fd3dd)}
@@ -530,7 +530,7 @@ function viewChat(){const me=S.session.user;
   const w=S.chatWith,GR=w==="grupo",ms=S.data.chat.filter(m=>GR?isG(m):(m.from===w&&m.to===me)||(m.from===me&&m.to===w)).sort((a,b)=>(a.at||0)-(b.at||0));let lastDay="";
   const day=t=>{const k=isoD(new Date(t));if(k===todayISO())return"Hoy";const y=new Date();y.setDate(y.getDate()-1);if(k===isoD(y))return"Ayer";const x=new Date(k+"T00:00:00").toLocaleDateString("es-EC",{weekday:"long",day:"numeric",month:"long"});return x.charAt(0).toUpperCase()+x.slice(1)};
   const rows=ms.map(m=>{const mine=m.from===me,k=isoD(new Date(m.at||0));let h="";if(k!==lastDay){lastDay=k;h=`<div class="cday">${esc(day(m.at||0))}</div>`}
-    const card=CK[m.kind]?`<div class="ccard" data-a="chatref" data-kind="${m.kind==="taskdone"?"task":m.kind==="wodone"?"wo":m.kind}" data-id="${esc(m.ref||"")}"><b>${CK[m.kind]}</b><div>${esc(m.title||"")}</div>${m.text?`<div class="muted" style="font-size:13px">${esc(m.text)}</div>`:""}<span class="link" style="font-size:13px">Toca para abrir ›</span></div>`:"";
+    const card=m.file?`<div class="ccard" data-a="chatfile" data-id="${esc(m.file)}" data-n="${esc(m.fname||"informe.pdf")}"><b>📄 ${esc(m.fname||"Archivo PDF")}</b>${m.text?`<div class="muted" style="font-size:13px;white-space:pre-line">${esc(m.text.replace(/^📄 /,""))}</div>`:""}<span class="link" style="font-size:13px">⬇ Toca para descargar</span></div>`:CK[m.kind]?`<div class="ccard" data-a="chatref" data-kind="${m.kind==="taskdone"?"task":m.kind==="wodone"?"wo":m.kind}" data-id="${esc(m.ref||"")}"><b>${CK[m.kind]}</b><div>${esc(m.title||"")}</div>${m.text?`<div class="muted" style="font-size:13px">${esc(m.text)}</div>`:""}<span class="link" style="font-size:13px">Toca para abrir ›</span></div>`:"";
     const gseen=GR?Object.keys(m.seen||{}).filter(u=>u!==m.from):[];const grx=GR?Object.entries(m.rx||{}):[];
     return h+`<div class="cmsg ${mine?"me":""}"><div class="cb">${GR&&!mine?`<div class="cwho">${esc(uname(m.from))}</div>`:""}${card}
       ${m.photo?`<img class="cimg" data-cphoto="${esc(m.photo)}" alt="Foto">`:""}${!card&&m.text?`<div class="ctx">${esc(m.text)}</div>`:""}
@@ -703,7 +703,7 @@ function sheetTasksPDF(){sheetRange("Informe de tareas","",async(from,to,a,b)=>{
    t (total escrito a mano cuando no hay precio por libra), o (detalle). Total = (q − d) × pr, o t si no hay precio.
    La lista de precios vive en "ventasPrecios/lista" ({items:{producto:precio}}). */
 const VDAY=()=>S.ventasDay||todayISO();
-const vDoc=k=>(S.data.ventas||[]).find(v=>v.id===k);
+const vDoc=k=>(S.data.ventas||[]).find(v=>v.id===k)||vExtra[k];
 const vNum=v=>{if(v===""||v===null||v===undefined)return null;const n=parseFloat(String(v).replace(",","."));return isFinite(n)?n:null};
 const r2=n=>Math.round((n+Number.EPSILON)*100)/100;
 const money=n=>n===null||n===undefined?"—":"$"+r2(n).toLocaleString("es-EC",{minimumFractionDigits:2,maximumFractionDigits:2});
@@ -713,111 +713,203 @@ const vTot=r=>{const n=vNet(r);if(r.pr!==null&&r.pr!==undefined&&n!==null)return
 const vClientTot=c=>r2((c.rows||[]).reduce((a,r)=>a+(vTot(r)||0),0));
 const vSinPrecio=c=>r2((c.rows||[]).reduce((a,r)=>a+(vTot(r)===null&&vNet(r)?vNet(r):0),0));
 const pKey=s=>normU(s).replace(/[^a-z]/g,"");
-function priceFor(p){const L=(S.data.ventasPrecios||{}).items||{};const k=pKey(p);if(L[k]!==undefined)return L[k];
-  for(const n in L)if(k.startsWith(n)||n.startsWith(k))return L[n];return null}
+const pKeyFull=s=>{const i=String(s).indexOf(":");return i>0?pKey(s.slice(0,i))+"|"+pKey(s.slice(i+1)):pKey(s)};
+/* Precio por libra: primero el del cliente («Cliente: Producto»), después el general del producto. */
+function priceFor(p,client){const L=(S.data.ventasPrecios||{}).items||{};const k=pKey(p);if(!k)return null;
+  const look=pre=>{if(L[pre+k]!==undefined)return L[pre+k];for(const n in L){if(!n.startsWith(pre))continue;const m=n.slice(pre.length);if(m.includes("|"))continue;if(m&&(k.startsWith(m)||m.startsWith(k)))return L[n]}return null};
+  const c=client?pKey(client):"";if(c){const x=look(c+"|");if(x!==null)return x}return look("")}
 async function vSave(day,patch){need();if(!isAdmin())throw new Error("Solo un administrador puede editar los pesos.");
   await db.doc("ventas/"+day).set({...patch,date:day,updatedAt:Date.now(),updatedBy:S.session.user},{merge:true})}
 const vClients=day=>JSON.parse(JSON.stringify((vDoc(day)||{}).clients||[]));
 
+/* Los días viejos (fuera de los últimos 35 que se escuchan en vivo) se leen una sola vez cuando hacen falta. */
+const vExtra={};
+async function vGet(day){const v=vDoc(day);if(v)return v;if(day in vExtra)return vExtra[day];
+  const ld=S.data.ventas||[];if(ld.length<35||day>=ld[ld.length-1].id){return null}
+  try{const d=await db.doc("ventas/"+day).get();vExtra[day]=d.exists?{id:d.id,...d.data()}:null}catch(_){return null}return vExtra[day]}
+const vToday=()=>todayISO();
+const vShift=(k,n)=>{const d=new Date(k+"T00:00:00");d.setDate(d.getDate()+n);return isoD(d)};
+const vDayTot=v=>r2(((v&&v.clients)||[]).reduce((a,c)=>a+vClientTot(c),0));
+const vNReg=v=>((v&&v.clients)||[]).reduce((a,c)=>a+(c.rows||[]).length,0);
+const vDudas=v=>{const out=[];for(const c of (v&&v.clients)||[])for(const r of c.rows||[])if(r.x)out.push(c.name+" · "+(r.h?r.h+" · ":"")+(r.p||"")+": "+r.x);return ((v&&v.pending)||[]).concat(out)};
+const vDayLbl=k=>{const n=dayName(k);return n==="Hoy"||n==="Ayer"?n+" · "+fmtD(k):n};
+const vTo=()=>S.session.user==="kevin"?"david":"kevin";
+if(!S.vOpen)S.vOpen=new Set();
+
 function viewPesos(){
-  const day=VDAY(),v=vDoc(day),cs=(v&&v.clients)||[],ed=!S.readonly;
-  const days=(S.data.ventas||[]).map(x=>x.id).sort().reverse();if(!days.includes(day))days.unshift(day);
-  const tot=r2(cs.reduce((a,c)=>a+vClientTot(c),0)),sp=r2(cs.reduce((a,c)=>a+vSinPrecio(c),0)),nreg=cs.reduce((a,c)=>a+(c.rows||[]).length,0);
+  const day=VDAY(),today=vToday(),v=vDoc(day)||vExtra[day],cs=(v&&v.clients)||[],ed=!S.readonly;
+  if(!v&&!(day in vExtra))vGet(day).then(x=>{if(x)render()});
+  const tot=vDayTot(v),sp=r2(cs.reduce((a,c)=>a+vSinPrecio(c),0)),nreg=vNReg(v),dud=vDudas(v);
   const row=(c,ci,r,ri)=>{const n=vNet(r),t=vTot(r);
-    return `<div ${ed?`data-a="vrow" data-c="${ci}" data-r="${ri}" style="cursor:pointer"`:""}><span class="muted" style="width:38px;flex:none;font-size:13px">${esc(r.h||"")}</span>
-    <div class="grow"><div>${esc(r.p||"—")}</div><div class="muted" style="font-size:13px">${r.q!==null&&r.q!==undefined?lbs(r.q):""}${r.d?` − ${lbs(r.d)} = <b>${lbs(n)}</b>`:""}${r.pr!==null&&r.pr!==undefined?` × ${money(r.pr)}`:r.q?` · <span style="color:var(--amber)">sin precio</span>`:""}${r.o?(r.q?" · ":"")+esc(r.o):""}</div></div>
+    return `<div class="vrow" ${ed?`data-a="vrow" data-c="${ci}" data-r="${ri}" style="cursor:pointer"`:""}><span class="muted" style="width:38px;flex:none;font-size:13px">${esc(r.h||"")}</span>
+    <div class="grow"><div>${esc(r.p||"—")}</div><div class="muted" style="font-size:13px">${r.q!==null&&r.q!==undefined?lbs(r.q):""}${r.d?` − ${lbs(r.d)} = <b>${lbs(n)}</b>`:""}${r.pr!==null&&r.pr!==undefined?` × ${money(r.pr)}`:r.q?` · <span style="color:var(--amber)">sin precio</span>`:""}${r.o?(r.q?" · ":"")+esc(r.o):""}</div>
+    ${r.x?`<div style="color:var(--amber);font-size:13px;font-weight:600">⚠ ${esc(r.x)}</div>`:""}</div>
     <span class="num">${money(t)}</span></div>`};
+  const client=(c,ci)=>{const k=day+"|"+c.name,open=S.vOpen.has(k),nd=(c.rows||[]).filter(r=>r.x).length,n=(c.rows||[]).length,s=vSinPrecio(c);
+    return `<div data-a="vtog" data-k="${esc(k)}" style="cursor:pointer"><span class="vchev${open?" on":""}">›</span><div class="grow"><b>${esc(c.name)}</b><div class="muted" style="font-size:13px">${n} registro${n===1?"":"s"}${nd?` · <span style="color:var(--amber)">⚠ ${nd} duda${nd===1?"":"s"}</span>`:""}${s?` · <span style="color:var(--amber)">${lbs(s)} sin precio</span>`:""}</div></div><span class="num" style="font-size:17px">${money(vClientTot(c))}</span></div>
+    ${open?`<div class="vin">${(c.rows||[]).map((r,ri)=>row(c,ci,r,ri)).join("")||'<div class="empty">Sin registros</div>'}
+      ${ed?`<div style="gap:18px"><button class="link" data-a="vaddr" data-c="${ci}">＋ Registro</button><button class="link" data-a="veditc" data-c="${ci}">Renombrar o quitar</button></div>`:""}</div>`:""}`};
+  const week=[];for(let i=0;i<7;i++)week.push(vShift(today,-i));
+  const wtot=r2(week.reduce((a,k)=>a+vDayTot(vDoc(k)),0));
+  const hist=week.map(k=>{const w=vDoc(k),wc=(w&&w.clients)||[];
+    return `<details class="odone hdet"><summary class="muted"><b>${esc(dayName(k))}</b>${k!==today&&dayName(k)!=="Ayer"?"":" · "+esc(fmtD(k))} · ${wc.length?`<b style="color:var(--red)">${money(vDayTot(w))}</b> · ${wc.length} cliente${wc.length===1?"":"s"}`:"sin registros"}</summary>
+      ${wc.length?`<div class="card list" style="margin-top:8px">${wc.map(c=>`<div><span class="grow">${esc(c.name)}</span><span class="num">${money(vClientTot(c))}</span></div>`).join("")}
+      <div style="gap:18px;flex-wrap:wrap">${k!==day?`<button class="link" data-a="vgo" data-id="${k}">Abrir y editar</button>`:'<span class="muted" style="font-size:13px">Abierto arriba</span>'}<button class="link" data-a="vpdfd" data-id="${k}">⬇ PDF de este día</button></div></div>`:""}</details>`}).join("");
   return `<h1>Pesos del día</h1><p class="lead">Ventas del grupo de WhatsApp por cliente. Solo los administradores ven y editan esto.</p>
-  <div class="row" style="align-items:end;margin-bottom:6px"><label>Día<select id="vday">${days.map(k=>`<option value="${k}" ${k===day?"selected":""}>${esc(dayName(k))}${dayName(k)==="Hoy"||dayName(k)==="Ayer"?" · "+k:""}</option>`).join("")}</select></label>
-  <label>Otra fecha<input type="date" id="vdate" value="${day}" max="${todayISO()}"></label></div>
-  <div class="card" style="padding:18px;margin-top:12px"><div class="big">${money(tot)}</div><div class="muted">${cs.length} cliente${cs.length===1?"":"s"} · ${nreg} registro${nreg===1?"":"s"}${sp?` · <span style="color:var(--amber)">${lbs(sp)} sin precio</span>`:""}${v&&v.corte?` · corte ${esc(v.corte)}`:""}</div>
-  ${v&&v.updatedAt?`<div class="muted" style="font-size:12px;margin-top:6px">Última edición: ${esc(dtf(v.updatedAt))} · ${esc(uname(v.updatedBy||""))}</div>`:""}</div>
-  ${ed?`<p style="display:flex;flex-wrap:wrap;gap:8px 16px;margin:14px 2px"><button class="link" data-a="vaddc">＋ Cliente</button><button class="link" data-a="vprices">Lista de precios</button>${cs.length?`<button class="link" data-a="vapply">Aplicar precios</button>`:""}<button class="link" data-a="vimport">Importar</button></p>`:""}
-  ${cs.map((c,ci)=>`<h2 style="margin-top:22px">${esc(c.name)} <small>${money(vClientTot(c))}</small></h2>
-   <div class="card list">${(c.rows||[]).map((r,ri)=>row(c,ci,r,ri)).join("")||'<div class="empty">Sin registros</div>'}
-   <div style="background:color-mix(in srgb,var(--red) 8%,var(--card))"><b class="grow">Total ${esc(c.name)}</b>${vSinPrecio(c)?`<span class="muted" style="font-size:13px">${lbs(vSinPrecio(c))} sin precio</span>`:""}<span class="num" style="color:var(--red)">${money(vClientTot(c))}</span></div></div>
-   ${ed?`<p style="display:flex;gap:16px;margin:8px 2px 0"><button class="link" data-a="vaddr" data-c="${ci}">＋ Registro</button><button class="link" data-a="veditc" data-c="${ci}">Renombrar o quitar</button></p>`:""}`).join("")||`<p class="empty">No hay pesos registrados este día.</p>`}
-  <h2 style="margin-top:26px">Pendientes</h2>
-  <div class="card" style="padding:14px 16px">${(v&&v.pending&&v.pending.length)?`<ul style="margin:0;padding-left:18px">${v.pending.map(p=>`<li>${esc(p)}</li>`).join("")}</ul>`:'<span class="muted">Nada pendiente.</span>'}</div>
-  ${ed?`<p style="margin:8px 2px"><button class="link" data-a="vpend">Editar pendientes</button></p>`:""}
-  ${cs.length?`<p style="margin-top:18px"><button class="btn" data-a="vpdf">⬇ Informe en PDF</button></p>`:""}`}
+  <div class="row" style="align-items:end;margin-bottom:6px"><label>Día<input type="date" id="vdate" value="${day}" max="${today}"></label>
+  ${day!==today?`<button class="btn ghost" data-a="vgo" data-id="${today}" style="flex:none">Volver a hoy</button>`:""}</div>
+  <div class="card" style="padding:18px;margin-top:12px"><div class="muted" style="font-weight:700;margin-bottom:6px">${esc(dayName(day))}${dayName(day)==="Hoy"||dayName(day)==="Ayer"?" · "+esc(fmtD(day)):""}</div><div class="big">${money(tot)}</div>
+  <div class="muted">${cs.length} cliente${cs.length===1?"":"s"} · ${nreg} registro${nreg===1?"":"s"}${sp?` · <span style="color:var(--amber)">${lbs(sp)} sin precio</span>`:""}${v&&v.corte?` · corte ${esc(v.corte)}`:""}</div>
+  ${v&&v.updatedAt?`<div class="muted" style="font-size:12px;margin-top:6px">Última actualización: ${esc(dtf(v.updatedAt))} · ${esc(v.updatedBy==="claude"?"Claude (WhatsApp)":uname(v.updatedBy||""))}${v.waHasta?` · WhatsApp leído hasta las ${esc(v.waHasta)}`:""}</div>`:""}</div>
+  ${dud.length||ed?`<div class="card vdud${dud.length?" on":""}" style="padding:14px 16px;margin-top:12px"><b>${dud.length?`⚠ Dudas y observaciones (${dud.length})`:"Dudas y observaciones"}</b>
+    ${dud.length?`<ul style="margin:8px 0 0;padding-left:18px">${dud.map(p=>`<li>${esc(p)}</li>`).join("")}</ul>`:'<div class="muted" style="font-size:14px;margin-top:4px">Nada por aclarar.</div>'}
+    ${ed?`<p style="margin:8px 0 0"><button class="link" data-a="vpend">Editar observaciones del día</button></p>`:""}</div>`:""}
+  <h2 style="margin-top:22px">Clientes <small class="muted" style="font-size:13px;font-weight:600">toca uno para ver y editar</small></h2>
+  ${cs.length?`<div class="card list vcl">${cs.map(client).join("")}<div style="background:color-mix(in srgb,var(--red) 8%,var(--card))"><b class="grow">Total del día</b><span class="num" style="color:var(--red);font-size:17px">${money(tot)}</span></div></div>`:`<p class="empty">No hay pesos registrados este día.</p>`}
+  ${ed?`<p style="display:flex;flex-wrap:wrap;gap:8px 16px;margin:12px 2px"><button class="link" data-a="vaddc">＋ Cliente</button><button class="link" data-a="vprices">Lista de precios</button>${cs.length?`<button class="link" data-a="vapply">Aplicar precios</button>`:""}<button class="link" data-a="vimport">Importar</button></p>`:""}
+  <h2 style="margin-top:26px">Historial de la semana <small class="muted" style="font-size:13px;font-weight:600">${money(wtot)}</small></h2>
+  ${hist}
+  <div style="display:grid;gap:10px;margin-top:22px">
+    ${cs.length?`<button class="btn red" data-a="vpdf">⬇ Descargar informe ${day===today?"de hoy":"del "+esc(fmtD(day))}</button>`:""}
+    <button class="btn ghost" data-a="vweek">⬇ Descargar informe semanal</button>
+    ${ed?`<button class="btn" data-a="vsend">📤 Enviar a ${esc(uname(vTo()))} por el chat</button>`:""}
+  </div>`}
 
 function sheetVRow(ci,ri){const day=VDAY(),cs=vClients(day),c=cs[ci];if(!c)return;const r=ri===undefined?{h:new Date().toTimeString().slice(0,5).replace(/^0/,""),p:"",q:null}:c.rows[ri];
   const f=x=>x===null||x===undefined?"":String(x);
   openSheet(`<h3>${ri===undefined?"Nuevo registro":"Editar registro"} · ${esc(c.name)}</h3>
   <div class="row"><label>Hora<input id="vh" value="${esc(f(r.h))}" maxlength="8" placeholder="8:15"></label><label style="flex:2">Producto<input id="vp" value="${esc(f(r.p))}" maxlength="60" required placeholder="Ej. Tocino" list="vplist"></label></div>
-  <datalist id="vplist">${Object.keys((S.data.ventasPrecios||{}).names||{}).map(k=>`<option value="${esc(S.data.ventasPrecios.names[k])}">`).join("")}</datalist>
+  <datalist id="vplist">${[...new Set(Object.values((S.data.ventasPrecios||{}).names||{}).map(n=>n.includes(":")?n.split(":").slice(1).join(":").trim():n))].map(n=>`<option value="${esc(n)}">`).join("")}</datalist>
   <div class="row"><label>Peso (lb)<input id="vq" inputmode="decimal" value="${esc(f(r.q))}" placeholder="0.00"></label><label>Descontar (lb)<input id="vd" inputmode="decimal" value="${esc(f(r.d))}" placeholder="Ej. gaveta"></label></div>
   <div class="row"><label>Precio por lb<input id="vpr" inputmode="decimal" value="${esc(f(r.pr))}" placeholder="Sin precio"></label><label>Total a mano<input id="vt" inputmode="decimal" value="${esc(f(r.pr!==null&&r.pr!==undefined?"":r.t))}" placeholder="Solo si no hay precio/lb"></label></div>
   <p class="muted" id="vcalc" style="margin:0;font-size:14px"></p>
   <label>Detalle<input id="vo" value="${esc(f(r.o))}" maxlength="160" placeholder="Ej. descontar menudo, pagado, abona $37"></label>
+  <label>Duda o por confirmar<input id="vx" value="${esc(f(r.x))}" maxlength="160" placeholder="Vacío si todo está claro"></label>
   ${ri!==undefined?`<button type="button" class="link" style="color:var(--red);justify-self:start" data-vdel="1">Quitar este registro</button>`:""}`,
-  async fm=>{const g=id=>fm.querySelector(id).value.trim();const n={h:g("#vh"),p:g("#vp"),q:vNum(g("#vq")),d:vNum(g("#vd")),pr:vNum(g("#vpr")),t:vNum(g("#vt")),o:g("#vo")};
-    if(!n.p)throw new Error("Escribe el producto.");if(n.pr!==null)n.t=null;if(!n.d)n.d=null;
-    const cs2=vClients(day);const c2=cs2[ci];if(!c2)throw new Error("El cliente ya no existe.");c2.rows=c2.rows||[];if(ri===undefined)c2.rows.push(n);else c2.rows[ri]=n;
+  async fm=>{const g=id=>fm.querySelector(id).value.trim();const n={h:g("#vh"),p:g("#vp"),q:vNum(g("#vq")),d:vNum(g("#vd")),pr:vNum(g("#vpr")),t:vNum(g("#vt")),o:g("#vo"),x:g("#vx")};
+    if(!n.p)throw new Error("Escribe el producto.");if(n.pr!==null)n.t=null;if(!n.d)n.d=null;if(!n.x)delete n.x;
+    const cs2=vClients(day);const c2=cs2[ci];if(!c2)throw new Error("El cliente ya no existe.");c2.rows=c2.rows||[];if(ri===undefined)c2.rows.push(n);else c2.rows[ri]={...c2.rows[ri],...n,...(n.x?{}:{x:""})};
     await vSave(day,{clients:cs2});toast("Guardado")},
   fm=>{const upd=()=>{const q=vNum(fm.querySelector("#vq").value),d=vNum(fm.querySelector("#vd").value)||0,pr=vNum(fm.querySelector("#vpr").value),t=vNum(fm.querySelector("#vt").value);
       const el=fm.querySelector("#vcalc");el.innerHTML=q!==null&&pr!==null?`Total: ${d?`(${lbs(q)} − ${lbs(d)}) `:lbs(q)+" "}× ${money(pr)} = <b>${money((q-d)*pr)}</b>`:t!==null?`Total: <b>${money(t)}</b>`:q!==null?"Sin precio todavía.":""};
     fm.addEventListener("input",upd);upd();
-    fm.querySelector("#vp").addEventListener("change",()=>{const pr=fm.querySelector("#vpr");if(pr.value)return;const x=priceFor(fm.querySelector("#vp").value);if(x!==null){pr.value=x;upd()}});
+    fm.querySelector("#vp").addEventListener("change",()=>{const pr=fm.querySelector("#vpr");if(pr.value)return;const x=priceFor(fm.querySelector("#vp").value,c.name);if(x!==null){pr.value=x;upd()}});
     const del=fm.querySelector("[data-vdel]");if(del)del.onclick=async()=>{if(!confirm("¿Quitar este registro?"))return;try{const cs2=vClients(day);cs2[ci].rows.splice(ri,1);await vSave(day,{clients:cs2});toast("Registro quitado");closeSheet()}catch(e){toast(errMsg(e))}}});
 }
 function sheetVClient(ci){const day=VDAY(),cs=vClients(day),c=ci===undefined?null:cs[ci];
   openSheet(`<h3>${c?"Cliente":"Nuevo cliente"}</h3><label>Nombre<input id="vcn" required maxlength="60" value="${c?esc(c.name):""}" placeholder="Ej. Sra. Marisol"></label>
   ${c?`<button type="button" class="link" style="color:var(--red);justify-self:start" data-vdelc="1">Quitar a ${esc(c.name)} y sus ${(c.rows||[]).length} registros</button>`:""}`,
   async fm=>{const n=fm.querySelector("#vcn").value.trim();if(!n)throw new Error("Escribe el nombre.");const cs2=vClients(day);
-    if(c)cs2[ci].name=n;else cs2.push({name:n,rows:[]});await vSave(day,{clients:cs2});toast("Guardado")},
+    if(c){if(S.vOpen.delete(day+"|"+c.name))S.vOpen.add(day+"|"+n);cs2[ci].name=n}else{cs2.push({name:n,rows:[]});S.vOpen.add(day+"|"+n)}await vSave(day,{clients:cs2});toast("Guardado")},
   fm=>{const b=fm.querySelector("[data-vdelc]");if(b)b.onclick=async()=>{if(!confirm("¿Quitar este cliente y todos sus registros del día?"))return;try{const cs2=vClients(day);cs2.splice(ci,1);await vSave(day,{clients:cs2});toast("Cliente quitado");closeSheet()}catch(e){toast(errMsg(e))}}});
 }
 function sheetVPrices(){const L=S.data.ventasPrecios||{},items=L.items||{},names=L.names||{};
   const ks=Object.keys(items).sort((a,b)=>(names[a]||a).localeCompare(names[b]||b));
-  openSheet(`<h3>Lista de precios</h3><p class="muted" style="margin:0">Precio por libra. Se usa al escribir un producto nuevo y con «Aplicar precios». Deja vacío para quitar.</p>
-  <div id="vpl" style="display:grid;gap:8px">${ks.map(k=>`<div class="row"><input data-pn value="${esc(names[k]||k)}" maxlength="40"><input data-pp inputmode="decimal" value="${items[k]}" style="max-width:110px"></div>`).join("")}</div>
+  openSheet(`<h3>Lista de precios</h3><p class="muted" style="margin:0">Precio por libra. Se usa al escribir un producto y con «Aplicar precios». Para el precio de un solo cliente escribe «Cliente: Producto» (ej. «Yanira: Chancho»). Deja vacío para quitar.</p>
+  <div id="vpl" style="display:grid;gap:8px">${ks.map(k=>`<div class="row"><input data-pn value="${esc(names[k]||k)}" maxlength="60"><input data-pp inputmode="decimal" value="${items[k]}" style="max-width:110px"></div>`).join("")}</div>
   <button type="button" class="link" style="justify-self:start" data-vaddp="1">＋ Producto</button>`,
   async fm=>{need();if(!isAdmin())throw new Error("Solo administradores.");const it={},nm={};
-    fm.querySelectorAll("#vpl .row").forEach(r=>{const n=r.querySelector("[data-pn]").value.trim(),p=vNum(r.querySelector("[data-pp]").value);if(n&&p!==null){const k=pKey(n);if(k){it[k]=p;nm[k]=n}}});
+    fm.querySelectorAll("#vpl .row").forEach(r=>{const n=r.querySelector("[data-pn]").value.trim(),p=vNum(r.querySelector("[data-pp]").value);if(n&&p!==null){const k=pKeyFull(n);if(k){it[k]=p;nm[k]=n}}});
     await db.doc("ventasPrecios/lista").set({items:it,names:nm,updatedAt:Date.now(),updatedBy:S.session.user});toast("Precios guardados")},
-  fm=>{fm.querySelector("[data-vaddp]").onclick=()=>{const d=document.createElement("div");d.className="row";d.innerHTML=`<input data-pn maxlength="40" placeholder="Producto"><input data-pp inputmode="decimal" placeholder="0.00" style="max-width:110px">`;fm.querySelector("#vpl").appendChild(d);d.querySelector("input").focus()}});
+  fm=>{fm.querySelector("[data-vaddp]").onclick=()=>{const d=document.createElement("div");d.className="row";d.innerHTML=`<input data-pn maxlength="60" placeholder="Producto o Cliente: Producto"><input data-pp inputmode="decimal" placeholder="0.00" style="max-width:110px">`;fm.querySelector("#vpl").appendChild(d);d.querySelector("input").focus()}});
 }
 async function vApplyPrices(){const day=VDAY(),cs=vClients(day);let n=0;
-  for(const c of cs)for(const r of c.rows||[]){if(r.pr!==null&&r.pr!==undefined)continue;if(r.q===null||r.q===undefined)continue;const x=priceFor(r.p);if(x!==null){r.pr=x;r.t=null;n++}}
+  for(const c of cs)for(const r of c.rows||[]){if(r.pr!==null&&r.pr!==undefined)continue;if(r.q===null||r.q===undefined)continue;const x=priceFor(r.p,c.name);if(x!==null){r.pr=x;r.t=null;n++}}
   if(!n)return toast("No hay registros sin precio que estén en la lista");await vSave(day,{clients:cs});toast(`Precio puesto en ${n} registro${n===1?"":"s"}`)}
 function sheetVPending(){const day=VDAY(),v=vDoc(day)||{};
-  openSheet(`<h3>Pendientes del día</h3><label>Uno por línea<textarea id="vpe" rows="6">${esc((v.pending||[]).join("\n"))}</textarea></label>`,
+  openSheet(`<h3>Dudas y observaciones del día</h3><p class="muted" style="margin:0">Las dudas de cada registro se editan tocando el registro.</p><label>Una por línea<textarea id="vpe" rows="6">${esc((v.pending||[]).join("\n"))}</textarea></label>`,
   async fm=>{await vSave(day,{pending:fm.querySelector("#vpe").value.split("\n").map(s=>s.trim()).filter(Boolean)});toast("Guardado")})}
 function sheetVImport(){
   openSheet(`<h3>Importar pesos</h3><p class="muted" style="margin:0">Pega el informe en formato JSON (lo prepara Claude a partir del grupo de WhatsApp). Reemplaza los clientes del día que indique.</p>
   <textarea id="vjs" rows="10" placeholder='{"date":"2026-12-09","corte":"10:43","clients":[...]}' style="font-family:ui-monospace,monospace;font-size:13px"></textarea>`,
   async fm=>{let j;try{j=JSON.parse(fm.querySelector("#vjs").value)}catch(e){throw new Error("El texto no es un JSON válido.")}
     if(!j||!/^\d{4}-\d{2}-\d{2}$/.test(j.date||"")||!Array.isArray(j.clients))throw new Error("Falta «date» (AAAA-MM-DD) o «clients».");
-    const clean=j.clients.map(c=>({name:String(c.name||"Sin nombre").slice(0,60),rows:(c.rows||[]).map(r=>({h:String(r.h||"").slice(0,8),p:String(r.p||"").slice(0,60),q:vNum(r.q),d:vNum(r.d)||null,pr:vNum(r.pr),t:vNum(r.pr)!==null?null:vNum(r.t),o:String(r.o||"").slice(0,160)}))}));
+    const clean=j.clients.map(c=>({name:String(c.name||"Sin nombre").slice(0,60),rows:(c.rows||[]).map(r=>{const o={h:String(r.h||"").slice(0,8),p:String(r.p||"").slice(0,60),q:vNum(r.q),d:vNum(r.d)||null,pr:vNum(r.pr),t:vNum(r.pr)!==null?null:vNum(r.t),o:String(r.o||"").slice(0,160)};if(r.x)o.x=String(r.x).slice(0,160);return o})}));
     await vSave(j.date,{clients:clean,corte:String(j.corte||"").slice(0,10),pending:(j.pending||[]).map(String),source:"whatsapp"});S.ventasDay=j.date;toast("Pesos importados")},
   fm=>{fm.querySelector("[type=submit]").textContent="Importar"})}
-async function vPDF(){const day=VDAY(),v=vDoc(day);if(!v||!(v.clients||[]).length)return toast("No hay pesos este día");
-  const J=await loadPDF(),doc=new J({unit:"pt",format:"a4"}),W=doc.internal.pageSize.getWidth(),H=doc.internal.pageSize.getHeight();
-  const MAR=[31,4,0],RED=[227,20,27],GOLD=[249,154,18],lg=await getLogo();
-  const head=()=>{doc.setFillColor(...MAR);doc.rect(0,0,W,96,"F");doc.setFillColor(...GOLD);doc.rect(0,96,W,3,"F");if(lg)doc.addImage(lg.d,"PNG",36,30,150,150/lg.r);
-    doc.setTextColor(255);doc.setFont("helvetica","bold");doc.setFontSize(20);doc.text("INFORME DE VENTAS",W-36,44,{align:"right"});
-    doc.setTextColor(...GOLD);doc.setFontSize(10.5);doc.text((fmtD(day)+(v.corte?" · corte "+v.corte:"")).toUpperCase(),W-36,62,{align:"right"});
-    doc.setTextColor(225);doc.setFont("helvetica","normal");doc.setFontSize(8);doc.text("Grupo de WhatsApp «VENTAS CARNICEROS» · pesos en libras",W-36,77,{align:"right"});
-    doc.setFillColor(...MAR);doc.rect(0,H-24,W,24,"F");doc.setTextColor(255);doc.setFontSize(7.5);doc.text("Carniceros · Natabuela e Ibarra · Imbabura",36,H-9);doc.setTextColor(...GOLD);doc.text("Página "+doc.internal.getNumberOfPages(),W-36,H-9,{align:"right"})};
-  head();let y=122;const cs=v.clients;const tot=r2(cs.reduce((a,c)=>a+vClientTot(c),0));
-  doc.autoTable({startY:y,head:[["Cliente","Registros","Total con precio","Lb sin precio"]],body:cs.map(c=>[c.name,String((c.rows||[]).length),money(vClientTot(c)),vSinPrecio(c)?lbs(vSinPrecio(c)):"—"]),
-    foot:[["TOTAL GENERAL",String(cs.reduce((a,c)=>a+(c.rows||[]).length,0)),money(tot),lbs(cs.reduce((a,c)=>a+vSinPrecio(c),0))]],
-    styles:{fontSize:9,cellPadding:4},headStyles:{fillColor:MAR,textColor:255},footStyles:{fillColor:RED,textColor:255,fontStyle:"bold"},columnStyles:{1:{halign:"right"},2:{halign:"right"},3:{halign:"right"}},
-    margin:{left:36,right:36,top:122,bottom:40},didDrawPage:d=>{if(d.pageNumber>1)head()}});
-  for(const c of cs){y=doc.lastAutoTable.finalY+22;if(y>H-140){doc.addPage();head();y=122}
-    doc.setFillColor(...RED);doc.rect(36,y,W-72,22,"F");doc.setTextColor(255);doc.setFont("helvetica","bold");doc.setFontSize(12);doc.text(c.name.toUpperCase(),44,y+15);doc.setTextColor(...GOLD);doc.text(money(vClientTot(c)),W-44,y+15,{align:"right"});
-    doc.autoTable({startY:y+22,head:[["Hora","Producto","Cantidad","Precio/lb","Total","Detalle"]],
-      body:(c.rows||[]).map(r=>[r.h||"",r.p||"",r.q===null||r.q===undefined?"—":lbs(r.q)+(r.d?"\n− "+lbs(r.d)+" = "+lbs(vNet(r)):""),r.pr!==null&&r.pr!==undefined?money(r.pr):(r.q?"Sin precio":"—"),money(vTot(r)),r.o||""]),
-      foot:[["","TOTAL "+c.name.toUpperCase(),"","",money(vClientTot(c)),vSinPrecio(c)?lbs(vSinPrecio(c))+" sin precio":""]],
-      styles:{fontSize:8.5,cellPadding:3.5},headStyles:{fillColor:MAR,textColor:255},footStyles:{fillColor:GOLD,textColor:MAR,fontStyle:"bold"},alternateRowStyles:{fillColor:[246,242,239]},
-      columnStyles:{0:{cellWidth:36},2:{halign:"right",cellWidth:80},3:{halign:"right",cellWidth:58},4:{halign:"right",cellWidth:62},5:{textColor:[110,100,95],fontSize:7.5}},
-      margin:{left:36,right:36,top:122,bottom:40},didDrawPage:d=>{if(d.pageNumber>1)head()}})}
-  if((v.pending||[]).length){y=doc.lastAutoTable.finalY+24;if(y>H-120){doc.addPage();head();y=122}doc.setTextColor(...MAR);doc.setFont("helvetica","bold");doc.setFontSize(12);doc.text("PENDIENTES",36,y);
-    doc.setFont("helvetica","normal");doc.setFontSize(9);doc.setTextColor(40);let yy=y+16;for(const p of v.pending){const l=doc.splitTextToSize("• "+p,W-72);doc.text(l,36,yy);yy+=l.length*12}}
-  const blob=doc.output("blob"),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="ventas-"+day+".pdf";document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(url);a.remove()},4000);toast("Informe descargado")}
-document.addEventListener("change",e=>{if(e.target.id==="vday"||e.target.id==="vdate"){if(e.target.value){S.ventasDay=e.target.value;render()}}});
+
+/* ---------- Informes de ventas en PDF con la línea gráfica de Carniceros ----------
+   Tipos: día, semana por días, semana acumulada por cliente. Letra Barlow Condensed (manual de marca). */
+let vFontB64=null;async function vFonts(){if(vFontB64)return vFontB64;const b64=async u=>{const buf=new Uint8Array(await (await fetch(u)).arrayBuffer());let s="";for(let i=0;i<buf.length;i+=8192)s+=String.fromCharCode.apply(null,buf.subarray(i,i+8192));return btoa(s)};
+  try{vFontB64=await Promise.all([b64("vendor/fonts/BarlowCondensed-Medium.ttf"),b64("vendor/fonts/BarlowCondensed-Bold.ttf")])}catch(_){vFontB64=null}return vFontB64}
+const VC={dark:[31,4,0],vino:[67,10,0],red:[206,12,0],gold:[242,157,2],cream:[248,243,238],gray:[110,100,95]};
+async function vNewDoc(){const J=await loadPDF(),doc=new J({unit:"pt",format:"a4",compress:true}),fb=await vFonts();let F="helvetica";
+  if(fb){doc.addFileToVFS("BC-M.ttf",fb[0]);doc.addFont("BC-M.ttf","BC","normal");doc.addFileToVFS("BC-B.ttf",fb[1]);doc.addFont("BC-B.ttf","BC","bold");F="BC"}
+  return {doc,F,W:doc.internal.pageSize.getWidth(),H:doc.internal.pageSize.getHeight(),lg:await getLogo()}}
+const VTOP=120,VM=36;
+function vFrame(P,title,sub1,sub2){const {doc,F,W,H,lg}=P,n=doc.internal.getNumberOfPages();
+  for(let i=1;i<=n;i++){doc.setPage(i);doc.setFillColor(...VC.dark);doc.rect(0,0,W,92,"F");doc.setFillColor(...VC.gold);doc.rect(0,92,W,3,"F");
+    if(lg)doc.addImage(lg.d,"PNG",VM,26,150,150/lg.r);doc.setFont(F,"bold");doc.setTextColor(255);doc.setFontSize(24);doc.text(title,W-VM,42,{align:"right"});
+    doc.setTextColor(...VC.gold);doc.setFontSize(12);doc.text(sub1.toUpperCase(),W-VM,60,{align:"right"});
+    doc.setFont(F,"normal");doc.setTextColor(220);doc.setFontSize(8.5);doc.text(sub2,W-VM,75,{align:"right"});
+    doc.setFillColor(...VC.dark);doc.rect(0,H-24,W,24,"F");doc.setFillColor(...VC.red);doc.rect(0,H-27,W,3,"F");doc.setTextColor(255);doc.setFontSize(8);
+    doc.text("CARNICEROS · Natabuela e Ibarra · Imbabura · WhatsApp 0979 632 762 · @carniceros_ecld",VM,H-9);doc.setTextColor(...VC.gold);doc.text("Página "+i+" de "+n,W-VM,H-9,{align:"right"})}}
+const vTbl=(P,o)=>{const {doc,F}=P;doc.autoTable({margin:{left:VM,right:VM,top:VTOP,bottom:44},styles:{font:F,fontSize:9,cellPadding:3.6,textColor:[30,20,15],lineColor:[235,228,222],lineWidth:.4},
+  headStyles:{font:F,fontStyle:"bold",fillColor:VC.dark,textColor:255},footStyles:{font:F,fontStyle:"bold",fillColor:VC.gold,textColor:VC.dark},alternateRowStyles:{fillColor:VC.cream},...o});return doc.lastAutoTable.finalY};
+const vNext=(P,y,need)=>{if(y+need>P.H-50){P.doc.addPage();return VTOP}return y};
+function vBand(P,y,left,right,color){const {doc,F,W}=P;doc.setFillColor(...(color||VC.red));doc.rect(VM,y,W-2*VM,22,"F");doc.setFont(F,"bold");doc.setFontSize(12.5);doc.setTextColor(255);doc.text(String(left).toUpperCase(),VM+8,y+15.5);
+  doc.setTextColor(...VC.gold);doc.text(right,W-VM-8,y+15.5,{align:"right"});return y+22}
+const vCant=r=>r.q===null||r.q===undefined?"—":lbs(r.q)+(r.d?"\n− "+lbs(r.d)+" = "+lbs(vNet(r)):"");
+const vPrice=r=>r.pr!==null&&r.pr!==undefined?money(r.pr):(r.q?"Sin precio":"—");
+const vDet=r=>[r.o||"",r.x?"DUDA: "+r.x:""].filter(Boolean).join("\n");
+function vClientBlock(P,y,c,withDate){y=vNext(P,y+18,90);const n=(c.rows||[]).length;y=vBand(P,y,c.name+"  ·  "+n+" registro"+(n===1?"":"s"),money(vClientTot(c)));
+  const head=withDate?["Fecha","Hora","Producto","Cantidad","Precio/lb","Total","Detalle"]:["Hora","Producto","Cantidad","Precio/lb","Total","Detalle"];
+  const body=(c.rows||[]).map(r=>(withDate?[r._d?new Date(r._d+"T00:00:00").toLocaleDateString("es-EC",{weekday:"short",day:"numeric",month:"short"}):""]:[]).concat([r.h||"",r.p||"",vCant(r),vPrice(r),money(vTot(r)),vDet(r)]));
+  const off=withDate?1:0,cs={[off]:{cellWidth:32},[off+2]:{halign:"right",cellWidth:84},[off+3]:{halign:"right",cellWidth:52},[off+4]:{halign:"right",cellWidth:58},[off+5]:{textColor:VC.gray,fontSize:8}};if(withDate)cs[0]={cellWidth:58};
+  const s=vSinPrecio(c);
+  return vTbl(P,{startY:y,head:[head],body,columnStyles:cs,foot:[(withDate?[""]:[]).concat(["","TOTAL "+c.name.toUpperCase(),"","",money(vClientTot(c)),s?lbs(s)+" sin precio":""])],
+    didParseCell:d=>{if(d.section==="body"&&d.column.index===off+5&&/DUDA:/.test(d.cell.raw||""))d.cell.styles.textColor=[176,96,0]}})}
+function vNotes(P,y,title,items){if(!items.length)return y;const {doc,F,W}=P;y=vNext(P,y+24,60);doc.setFont(F,"bold");doc.setFontSize(13);doc.setTextColor(...VC.red);doc.text(title.toUpperCase(),VM,y);y+=6;
+  doc.setFont(F,"normal");doc.setFontSize(10);doc.setTextColor(40);for(const p of items){const l=doc.splitTextToSize("• "+p,W-2*VM);y=vNext(P,y+12,l.length*12);doc.text(l,VM,y+2);y+=(l.length-1)*12}return y}
+const vSummary=(P,y,cs)=>vTbl(P,{startY:y,head:[["Cliente","Registros","Total con precio","Lb sin precio"]],body:cs.map(c=>[c.name,String((c.rows||[]).length),money(vClientTot(c)),vSinPrecio(c)?lbs(vSinPrecio(c)):"—"]),
+  foot:[["TOTAL GENERAL",String(cs.reduce((a,c)=>a+(c.rows||[]).length,0)),money(r2(cs.reduce((a,c)=>a+vClientTot(c),0))),(()=>{const s=r2(cs.reduce((a,c)=>a+vSinPrecio(c),0));return s?lbs(s):"—"})()]],
+  footStyles:{font:P.F,fontStyle:"bold",fillColor:VC.red,textColor:255},columnStyles:{1:{halign:"right"},2:{halign:"right"},3:{halign:"right"}}});
+const vStamp=()=>"Generado el "+new Date().toLocaleString("es-EC",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})+" por "+uname(S.session.user||"")+" · pesos en libras · grupo «VENTAS CARNICEROS»";
+async function vBuild(spec){const P=await vNewDoc();let y=VTOP,title,sub,name;
+  if(spec.type==="day"){const v=await vGet(spec.day);if(!v||!(v.clients||[]).length)throw new Error("No hay pesos el "+fmtD(spec.day)+".");
+    y=vSummary(P,y,v.clients);for(const c of v.clients)y=vClientBlock(P,y,c,false);vNotes(P,y,"Dudas y observaciones",vDudas(v));
+    title="INFORME DE VENTAS";sub=dayName(spec.day)==="Hoy"?"Hoy · "+fmtD(spec.day):fmtD(spec.day);if(v.corte)sub+=" · corte "+v.corte;name="ventas-"+spec.day+".pdf"}
+  else{const days=[];for(let k=spec.from;k<=spec.to;k=vShift(k,1))days.push(k);if(days.length>62)throw new Error("Elige máximo dos meses.");
+    const vs=(await Promise.all(days.map(vGet))).filter(v=>v&&(v.clients||[]).length);if(!vs.length)throw new Error("No hay pesos en esas fechas.");
+    const total=r2(vs.reduce((a,v)=>a+vDayTot(v),0));sub="Del "+fmtD(spec.from)+" al "+fmtD(spec.to);
+    if(spec.mode==="acc"){const m=new Map();for(const v of vs)for(const c of v.clients){const k=normU(c.name).replace(/[^a-z0-9]/g,"")||c.name;let g=m.get(k);if(!g)m.set(k,g={name:c.name,rows:[],days:new Set()});g.days.add(v.id);for(const r of c.rows||[])g.rows.push({...r,_d:v.id})}
+      const gs=[...m.values()].sort((a,b)=>vClientTot(b)-vClientTot(a));
+      y=vTbl(P,{startY:y,head:[["Cliente","Días","Registros","Libras netas","Total"]],body:gs.map(g=>[g.name,String(g.days.size),String(g.rows.length),lbs(r2(g.rows.reduce((a,r)=>a+(vNet(r)||0),0))),money(vClientTot(g))]),
+        foot:[["TOTAL DE LA SEMANA","",String(gs.reduce((a,g)=>a+g.rows.length,0)),lbs(r2(gs.reduce((a,g)=>a+g.rows.reduce((b,r)=>b+(vNet(r)||0),0),0))),money(total)]],
+        footStyles:{font:P.F,fontStyle:"bold",fillColor:VC.red,textColor:255},columnStyles:{1:{halign:"right"},2:{halign:"right"},3:{halign:"right"},4:{halign:"right"}}});
+      for(const g of gs)y=vClientBlock(P,y,g,true);title="ACUMULADO POR CLIENTE";name="ventas-acumulado-"+spec.from+"-a-"+spec.to+".pdf"}
+    else{y=vTbl(P,{startY:y,head:[["Día","Clientes","Registros","Total"]],body:vs.map(v=>[vDayLbl(v.id),String(v.clients.length),String(vNReg(v)),money(vDayTot(v))]),
+        foot:[["TOTAL DE LA SEMANA",String(new Set(vs.flatMap(v=>v.clients.map(c=>normU(c.name)))).size),String(vs.reduce((a,v)=>a+vNReg(v),0)),money(total)]],
+        footStyles:{font:P.F,fontStyle:"bold",fillColor:VC.red,textColor:255},columnStyles:{1:{halign:"right"},2:{halign:"right"},3:{halign:"right"}}});
+      for(const v of vs){P.doc.addPage();y=vBand(P,VTOP,vDayLbl(v.id)+(v.corte?" · corte "+v.corte:""),money(vDayTot(v)),VC.vino);y=vSummary(P,y+6,v.clients);
+        for(const c of v.clients)y=vClientBlock(P,y,c,false);y=vNotes(P,y,"Dudas y observaciones",vDudas(v))}
+      title="INFORME SEMANAL";name="ventas-semana-"+spec.from+"-a-"+spec.to+".pdf"}}
+  vFrame(P,title,sub,vStamp());return {blob:P.doc.output("blob"),name,title:title.charAt(0)+title.slice(1).toLowerCase()+" · "+sub}}
+function vDownload(blob,name){const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(url);a.remove()},4000)}
+async function vPDF(day){toast("Preparando el informe…");const o=await vBuild({type:"day",day:day||VDAY()});vDownload(o.blob,o.name);toast("Informe descargado")}
+const vRangeHtml=(a,b)=>`<div class="row"><label>Desde<input id="rf" type="date" value="${a}" max="${vToday()}" required></label><label>Hasta<input id="rt" type="date" value="${b}" max="${vToday()}" required></label></div>`;
+const vModeHtml=`<label>Cómo<select id="wm"><option value="days">Por días: cada día con sus clientes</option><option value="acc">Acumulado: todo lo de cada cliente en la semana</option></select></label>`;
+function vReadRange(fm){const a=fm.querySelector("#rf").value,b=fm.querySelector("#rt").value;if(!a||!b)throw new Error("Elige las dos fechas.");if(a>b)throw new Error("La fecha «desde» debe ser antes que «hasta».");return {from:a,to:b}}
+function sheetVWeek(){const t=vToday();
+  openSheet(`<h3>Informe semanal</h3>${vModeHtml}${vRangeHtml(vShift(t,-6),t)}<p class="muted" style="font-size:13px;margin:0">Se descarga un archivo PDF. Por defecto, los últimos 7 días.</p>`,
+  async fm=>{const o=await vBuild({type:"week",mode:fm.querySelector("#wm").value,...vReadRange(fm)});vDownload(o.blob,o.name);toast("Informe descargado")},
+  fm=>{fm.querySelector("[type=submit]").textContent="⬇ Descargar PDF"})}
+/* Enviar el PDF por el chat: el archivo va en chatPhotos (como las fotos) y el mensaje lleva file/fname. */
+function sheetVSend(){const to=vTo(),day=VDAY(),t=vToday();
+  openSheet(`<h3>Enviar a ${esc(uname(to))}</h3><p class="muted" style="margin:0">Le llega como mensaje en el chat y lo puede descargar desde ahí.</p>
+  <label>Qué informe<select id="sk"><option value="day">Informe del día · ${esc(fmtD(day))}</option><option value="days">Semanal por días</option><option value="acc">Semanal acumulado por cliente</option></select></label>
+  <div id="skw" hidden>${vRangeHtml(vShift(t,-6),t)}</div>
+  <label>Mensaje (opcional)<input id="skm" maxlength="300" placeholder="Ej. Informe de hoy, revisa lo de Yanira"></label>`,
+  async fm=>{need();const k=fm.querySelector("#sk").value;const o=await vBuild(k==="day"?{type:"day",day}:{type:"week",mode:k,...vReadRange(fm)});
+    const url=await new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=()=>no(new Error("No se pudo preparar el archivo."));r.readAsDataURL(o.blob)});
+    if(url.length>=890000)throw new Error("El informe es muy grande para el chat. Descárgalo y mándalo por otro lado, o elige menos días.");
+    const now=Date.now(),me=S.session.user,pid="f-"+now.toString(36)+Math.random().toString(36).slice(2,6),msg=fm.querySelector("#skm").value.trim();
+    await db.doc("chatPhotos/"+pid).set({img:url,from:me,to,at:now,kind:"pdf",name:o.name});cPhotoCache[pid]=url;
+    await db.collection("chat").add({from:me,to,text:("📄 "+o.title+(msg?"\n"+msg:"")).slice(0,800),photo:"",file:pid,fname:o.name,at:now,kind:"msg",ref:"",title:"",delivered:0,read:0,react:""});
+    toast("Enviado a "+uname(to))},
+  fm=>{fm.querySelector("[type=submit]").textContent="📤 Enviar";const sk=fm.querySelector("#sk");sk.onchange=()=>{fm.querySelector("#skw").hidden=sk.value==="day"}})}
+async function chatFile(id,name){toast("Descargando…");const v=await getChatPhoto(id);if(!v)throw new Error("Ese archivo ya no está.");vDownload(await (await fetch(v)).blob(),name||"informe.pdf")}
+document.addEventListener("change",e=>{if(e.target.id==="vdate"){if(e.target.value){S.ventasDay=e.target.value;window.scrollTo(0,0);render()}}});
 const photoCache={};
 async function getPhoto(id){if(photoCache[id])return photoCache[id];const d=await db.doc("taskPhotos/"+id).get();const v=d.exists?d.data().img:"";if(v)photoCache[id]=v;return v}
 function loadThumbs(){document.querySelectorAll("img[data-thumb]").forEach(async im=>{if(im.src)return;try{const v=await getPhoto(im.dataset.thumb);if(v)im.src=v}catch(e){}})}
@@ -1728,16 +1820,20 @@ document.addEventListener("click",async e=>{
   if(a==="ordersopen"){S.ordersOpen=!S.ordersOpen;return render()}
   if(a==="tab"){if(S.chatWith&&history.state&&history.state.chat){chatLeave();if(id==="chat")return}if(id==="chat")S.chatWith=null;S.tab=id;S.freezer=null;S.chatScrolled=false;window.scrollTo(0,0);return render()}
   if(a==="oinktest"){oinkT=0;oink();return}
-  if(a&&a.charAt(0)==="v"&&["vrow","vaddr","vaddc","veditc","vprices","vapply","vimport","vpend","vpdf"].includes(a)){if(!isAdmin())return;
-    if(a==="vpdf"){try{await vPDF()}catch(err){toast(errMsg(err))}return}
+  if(a&&a.charAt(0)==="v"&&["vrow","vaddr","vaddc","veditc","vprices","vapply","vimport","vpend","vpdf","vpdfd","vtog","vgo","vweek","vsend"].includes(a)){if(!isAdmin())return;
+    if(a==="vtog"){const k=el.dataset.k;if(!S.vOpen.delete(k))S.vOpen.add(k);return render()}
+    if(a==="vgo"){S.ventasDay=id;window.scrollTo(0,0);return render()}
+    if(a==="vpdf"||a==="vpdfd"){try{await vPDF(a==="vpdfd"?id:undefined)}catch(err){toast(errMsg(err))}return}
+    if(a==="vweek")return sheetVWeek();
     if(S.readonly)return toast("Tu cuenta no tiene permiso para guardar cambios.");
     const ci=el.dataset.c!==undefined?+el.dataset.c:undefined,ri=el.dataset.r!==undefined?+el.dataset.r:undefined;
     if(a==="vrow")return sheetVRow(ci,ri);if(a==="vaddr")return sheetVRow(ci);if(a==="vaddc")return sheetVClient();if(a==="veditc")return sheetVClient(ci);
-    if(a==="vprices")return sheetVPrices();if(a==="vimport")return sheetVImport();if(a==="vpend")return sheetVPending();
+    if(a==="vsend")return sheetVSend();if(a==="vprices")return sheetVPrices();if(a==="vimport")return sheetVImport();if(a==="vpend")return sheetVPending();
     if(a==="vapply"){try{await vApplyPrices()}catch(err){toast(errMsg(err))}return}}
   if(a==="chatnew"){if(isStaff()&&!S.readonly&&S.chatWith){if(isAdmin())chatMenu(el);else sheetChat()}return}
   if(a==="chatwith"){S.chatWith=id;S.chatScrolled=false;S.chatDraft="";try{history.pushState({chat:id},"")}catch(_){}render();const c=document.getElementById("cin");if(c)c.focus();return}
   if(a==="chatsend"){return chatSend()}
+  if(a==="chatfile"){try{await chatFile(id,el.dataset.n)}catch(err){toast(errMsg(err))}return}
   if(a==="chatback"){return chatLeave()}
   if(a==="chatrx"){if(!isStaff()||S.readonly)return;const m=S.data.chat.find(x=>x.id===id);if(!m)return;const me=S.session.user;
     try{if(isG(m)){const cur=(m.rx||{})[me];await db.doc("chat/"+id).update({["rx."+me]:cur===el.dataset.r?"":el.dataset.r,["seen."+me]:(m.seen||{})[me]||Date.now()})}
@@ -1854,7 +1950,7 @@ render();
         showLocal(p.title,p.body,"p:"+p.kind+":"+p.ref)}},()=>{});
     /* Pesos del día: solo administradores (las reglas también lo exigen) */
     let u5=()=>{},u6=()=>{};
-    if(isAdmin()){u5=db.collection("ventas").orderBy("date","desc").limit(120).onSnapshot(snap=>{S.data.ventas=snap.docs.map(d=>({id:d.id,...d.data()}));if(sheetEl.innerHTML)return;sched()},err=>console.warn("ventas",err));
+    if(isAdmin()){u5=db.collection("ventas").orderBy("date","desc").limit(35).onSnapshot(snap=>{S.data.ventas=snap.docs.map(d=>({id:d.id,...d.data()}));if(sheetEl.innerHTML)return;sched()},err=>console.warn("ventas",err));
       u6=db.doc("ventasPrecios/lista").onSnapshot(d=>{S.data.ventasPrecios=d.exists?d.data():{};if(sheetEl.innerHTML)return;sched()},err=>console.warn("precios",err))}
     const u1=unsubT;unsubT=()=>{u1();u2();u3();u4();u5();u6();S.data.workorders=[];S.data.chat=[];S.data.ventas=[];S.data.ventasPrecios={}};
   }
