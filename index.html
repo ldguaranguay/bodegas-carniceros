@@ -1152,7 +1152,19 @@ let lockY=null;
 function lockBody(){if(lockY!==null)return;lockY=window.scrollY;document.body.style.top=(-lockY)+"px";document.body.classList.add("locked")}
 function unlockBody(){if(lockY===null)return;document.body.classList.remove("locked");document.body.style.top="";window.scrollTo(0,lockY);lockY=null}
 function closeSheet(){if(!sheetEl.innerHTML)return;sheetEl.innerHTML="";unlockBody();render()}
-function errMsg(e){if(e&&e.message&&!e.code)return e.message;if(e&&e.code==="permission-denied"){return"No tienes permiso para guardar. Vuelve a entrar como bodeguero."}if(e&&e.code==="resource-exhausted")return"Se alcanzó el límite gratuito de hoy.";return"No se pudo guardar. Revisa la conexión e intenta de nuevo."}
+/* Mensaje de error claro, con la causa real (código) para poder ayudar. */
+function dbBroken(e){const m=String(e&&e.message||"");return /IndexedDB|Indexed Database|INTERNAL ASSERTION|database connection is closing|transaction.*(abort|fail)/i.test(m)}
+function errMsg(e){const c=e&&e.code?String(e.code).replace(/^firestore\//,""):"",m=String(e&&e.message||e||"").slice(0,160);
+  if(dbBroken(e)){setTimeout(()=>location.reload(),2500);return"El iPhone cerró la memoria interna de la app (pasa cuando queda abierta mucho rato). Se recarga sola en 2 segundos; luego vuelve a intentarlo."}
+  if(e&&e.message&&!c)return e.message;
+  if(c==="permission-denied")return"No tienes permiso para guardar esto. Cierra sesión y vuelve a entrar.";
+  if(c==="unauthenticated")return"Tu sesión se cerró. Vuelve a entrar con tu nombre y cédula.";
+  if(c==="resource-exhausted")return"Se alcanzó el límite gratuito de hoy en la base de datos (se reinicia a las 3:00 a. m.).";
+  if(c==="not-found")return"Esto ya no existe en la base de datos (quizá otra persona lo borró). Jala hacia abajo para actualizar.";
+  if(c==="invalid-argument")return"Hay un dato que la base de datos no acepta. Detalle: "+m;
+  if(c==="unavailable"&&navigator.onLine===false)return"El teléfono está sin internet. Conéctate e intenta de nuevo.";
+  if(c==="unavailable"||c==="deadline-exceeded")return"El servidor no respondió a tiempo. Intenta de nuevo en un momento. ("+c+")";
+  return"No se pudo guardar. Causa: "+(c?c+" · ":"")+m}
 function toast(t){const d=document.createElement("div");d.className="toast";d.textContent=t;document.body.appendChild(d);setTimeout(()=>d.remove(),2200)}
 const need=()=>{if(!db)throw new Error("Sin conexión a la base de datos.")};
 
