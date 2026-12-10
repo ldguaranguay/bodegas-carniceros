@@ -450,7 +450,7 @@ document.addEventListener("click",e=>{const el=e.target.closest&&e.target.closes
  document.addEventListener("pointerup",end);document.addEventListener("pointercancel",()=>{if(st){st.el.style.transform="";st=null}});}
 function chest(stock,h){const tot=sum(stock);const cap=Math.max(tot,1)*1;const ps=S.data.products.filter(p=>stock[p.id]>0);const full=Math.min(1,tot/150);
   return `<div class="chest" style="${h?`height:${h}px`:""}">${ps.map(p=>`<div style="height:${stock[p.id]/cap*full*86}%;background:${esc(prodColor(p))}"></div>`).join("")}</div>`}
-/* Bodegas (v 81): dos tarjetas arriba hacen de menú (Congeladores | Insumos) y solo se ve una sección a la vez. */
+/* Bodegas (v 82): dos tarjetas arriba hacen de menú (Congeladores | Insumos) y solo se ve una sección a la vez. */
 function viewFreezers(){
   const fz=S.data.freezers.filter(f=>f.bodega===S.bodega).sort((a,b)=>(a.createdAt||0)-(b.createdAt||0));
   const sup=S.data.supplies.filter(s=>s.bodega===S.bodega),nlow=sup.filter(s=>typeof s.qty==="number"&&s.qty<=LOW).length,nun=sup.filter(s=>typeof s.qty!=="number").length;
