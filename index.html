@@ -839,7 +839,7 @@ function viewPesos0(){const M=VM_();
   <div class="muted">${cs.length} ${cs.length===1?M.who:M.whos} · ${nreg} registro${nreg===1?"":"s"}${sp?` · <span style="color:var(--amber)">${lbs(sp)} sin precio</span>`:""}${v&&v.corte?` · corte ${esc(v.corte)}`:""}</div>
   ${v&&v.updatedAt?`<div class="muted" style="font-size:12px;margin-top:6px">Última actualización: ${esc(dtf(v.updatedAt))} · ${esc(v.updatedBy==="claude"?"Claude (WhatsApp)":uname(v.updatedBy||""))}${v.waHasta?` · WhatsApp leído hasta: ${esc(v.waHasta)}`:""}</div>`:""}</div>
   ${dud.length||ed?`<div class="card vdud${dud.length?" on":""}" style="padding:14px 16px;margin-top:12px"><b>${dud.length?`⚠ Dudas y observaciones (${dud.length})`:"Dudas y observaciones"}</b>
-    ${dud.length?`<div class="vdl">${dud.map(d=>`<div class="vdi"><button class="vdgo" data-a="vdgo" data-k="${d.kind}" data-i="${d.kind==="p"?d.pi:d.ci+":"+d.ri}"><span>${esc(d.text)}</span><small>${d.ri>=0?"Toca para resolver en el registro ›":d.ci>=0?"Toca para ver el cliente ›":"Toca para editar ›"}</small></button>${ed?`<button class="vdok" data-a="vdok" data-k="${d.kind}" data-i="${d.kind==="p"?d.pi:d.ci+":"+d.ri}" aria-label="Marcar como resuelta" title="Marcar como resuelta">✓</button>`:""}</div>`).join("")}</div>`:'<div class="muted" style="font-size:14px;margin-top:4px">Nada por aclarar.</div>'}
+    ${dud.length?`<div class="vdl">${dud.map(d=>`<div class="vdi"><button class="vdgo" data-a="vdgo" data-k="${d.kind}" data-i="${d.kind==="p"?d.pi:d.ci+":"+d.ri}"><span>${esc(d.text)}</span><small>${d.ri>=0?"Toca para resolver en el registro ›":d.ci>=0?"Toca para corregir en el cliente ›":"Toca para editar ›"}</small></button>${ed?`<button class="vdok" data-a="vdok" data-k="${d.kind}" data-i="${d.kind==="p"?d.pi:d.ci+":"+d.ri}" aria-label="Marcar como resuelta" title="Marcar como resuelta">✓</button>`:""}</div>`).join("")}</div>`:'<div class="muted" style="font-size:14px;margin-top:4px">Nada por aclarar.</div>'}
     ${ed?`<p style="margin:8px 0 0"><button class="link" data-a="vpend">Editar observaciones del día</button></p>`:""}</div>`:""}
   <h2 style="margin-top:22px">${M.Whos} <small class="muted" style="font-size:13px;font-weight:600">toca uno para ver y editar</small></h2>
   ${v&&v.waCambio&&cs.some(c=>(c.rows||[]).some(r=>r.u===v.waCambio))?`<p class="muted" style="font-size:13px;margin:-4px 2px 8px"><span class="vnew">hora</span> En verde: lo actualizado en el corte ${esc(v.waCambio)}</p>`:""}
@@ -852,9 +852,16 @@ function viewPesos0(){const M=VM_();
     ${ed?`<button class="btn" data-a="vsend">📤 Enviar a ${esc(uname(vTo()))} por el chat</button>`:""}
   </div>`}
 
-function sheetVRow(ci,ri,pi,fromX){const day=VDAY(),cs=vClients(day),c=cs[ci];if(!c)return;const pv=pi!==undefined?vPT(((vDoc(day)||{}).pending||[])[pi]):"";const r=ri===undefined?{h:new Date().toTimeString().slice(0,5).replace(/^0/,""),p:"",q:null}:c.rows[ri];
-  const f=x=>x===null||x===undefined?"":String(x);
-  openSheet(`<h3>${ri===undefined?"Nuevo registro":"Editar registro"} · ${esc(c.name)}</h3>${pv?`<div class="vdq">⚠ ${esc(pv)}<label class="vchk"><input type="checkbox" id="vpok" checked> Al guardar, marcar esta duda como resuelta</label></div>`:fromX&&r.x?`<div class="vdq">⚠ ${esc(r.x)}<label class="vchk"><input type="checkbox" id="vxok" checked> Al guardar, marcar esta duda como resuelta</label></div>`:""}
+/* Dudas ligadas a un registro: su campo x y las del día que apuntan a ese registro (marcadas) o solo al cliente (sin marcar,
+   salvo que el admin llegó desde esa duda). Al guardar la corrección, las marcadas se quitan de "Dudas y observaciones". */
+function vRowDudas(day,ci,ri,pi){const v=vDoc(day),pe=(v&&v.pending)||[],out=[],dp=S.vDudaPi;
+  pe.forEach((p,i)=>{const f=vFindRef(v,p);const from=i===pi||(dp&&dp.k===VK+day&&dp.pi===i&&dp.ci===ci);
+    if(from||(ri!==undefined&&f.ci===ci&&f.ri===ri))out.push({i,t:vPT(p),on:true});
+    else if(ri!==undefined&&f.ci===ci&&f.ri<0&&(!(f.rs||[]).length||f.rs.includes(ri)))out.push({i,t:vPT(p),on:false})});return out}
+function sheetVRow(ci,ri,pi,fromX){const day=VDAY(),cs=vClients(day),c=cs[ci];if(!c)return;const r=ri===undefined?{h:new Date().toTimeString().slice(0,5).replace(/^0/,""),p:"",q:null}:c.rows[ri];
+  const f=x=>x===null||x===undefined?"":String(x),rel=vRowDudas(day,ci,ri,pi);
+  openSheet(`<h3>${ri===undefined?"Nuevo registro":"Editar registro"} · ${esc(c.name)}</h3>${rel.length||r.x?`<div class="vdq"><b style="font-size:13px">Corrige aquí el peso, el precio o el producto. Al guardar se quitan las dudas marcadas:</b>
+    ${r.x?`<label class="vchk"><input type="checkbox" id="vxok" checked> ⚠ ${esc(r.x)}</label>`:""}${rel.map(d=>`<label class="vchk"><input type="checkbox" data-vpi="${d.i}"${d.on?" checked":""}> ⚠ ${esc(d.t)}</label>`).join("")}</div>`:""}
   <div class="row"><label>Hora<input id="vh" value="${esc(f(r.h))}" maxlength="8" placeholder="8:15"></label><label style="flex:2">Producto<input id="vp" value="${esc(f(r.p))}" maxlength="60" required placeholder="Ej. Tocino" list="vplist"></label></div>
   <datalist id="vplist">${[...new Set(Object.values(vPL().names||{}).map(n=>n.includes(":")?n.split(":").slice(1).join(":").trim():n))].map(n=>`<option value="${esc(n)}">`).join("")}</datalist>
   <div class="row"><label>Peso (lb)<input id="vq" inputmode="decimal" value="${esc(f(r.q))}" placeholder="0.00"></label><label>Descontar (lb)<input id="vd" inputmode="decimal" value="${esc(f(r.d))}" placeholder="Ej. gaveta"></label></div>
@@ -866,8 +873,9 @@ function sheetVRow(ci,ri,pi,fromX){const day=VDAY(),cs=vClients(day),c=cs[ci];if
   async fm=>{const g=id=>fm.querySelector(id).value.trim();const n={h:g("#vh"),p:g("#vp"),q:vNum(g("#vq")),d:vNum(g("#vd")),pr:vNum(g("#vpr")),t:vNum(g("#vt")),o:g("#vo"),x:g("#vx")};const xo=fm.querySelector("#vxok");if(xo&&xo.checked&&n.x===(r.x||""))n.x="";
     if(!n.p)throw new Error("Escribe el producto.");if(n.pr!==null)n.t=null;if(!n.d)n.d=null;if(!n.x)delete n.x;
     const cs2=vClients(day);const c2=cs2[ci];if(!c2)throw new Error("Ya no existe.");c2.rows=c2.rows||[];if(ri===undefined)c2.rows.push(n);else c2.rows[ri]={...c2.rows[ri],...n,...(n.x?{}:{x:""})};
-    const patch={clients:cs2};if(pv&&fm.querySelector("#vpok")&&fm.querySelector("#vpok").checked){const pe=((vDoc(day)||{}).pending||[]).slice();const k=pe.findIndex(x=>vPT(x)===pv);if(k>=0){pe.splice(k,1);patch.pending=pe}}
-    await vSave(day,patch);toast(patch.pending?"Guardado · duda resuelta":"Guardado")},
+    const patch={clients:cs2},ok=[...fm.querySelectorAll("[data-vpi]")].filter(e=>e.checked).map(e=>rel.find(d=>d.i===+e.dataset.vpi)).filter(Boolean);let nd=(r.x&&xo&&xo.checked&&!n.x)?1:0;
+    if(ok.length){const pe=((vDoc(day)||{}).pending||[]).slice();for(const d of ok){const k=pe.findIndex(x=>vPT(x)===d.t);if(k>=0){pe.splice(k,1);nd++}}patch.pending=pe}
+    await vSave(day,patch);S.vDudaPi=null;toast(nd?"Guardado · "+(nd===1?"duda resuelta":nd+" dudas resueltas"):"Guardado")},
   fm=>{const upd=()=>{const q=vNum(fm.querySelector("#vq").value),d=vNum(fm.querySelector("#vd").value)||0,pr=vNum(fm.querySelector("#vpr").value),t=vNum(fm.querySelector("#vt").value);
       const el=fm.querySelector("#vcalc");el.innerHTML=q!==null&&pr!==null?`Total: ${d?`(${lbs(q)} − ${lbs(d)}) `:lbs(q)+" "}× ${money(pr)} = <b>${money((q-d)*pr)}</b>`:t!==null?`Total: <b>${money(t)}</b>`:q!==null?"Sin precio todavía.":""};
     fm.addEventListener("input",upd);upd();
@@ -1933,9 +1941,9 @@ document.addEventListener("click",async e=>{
     if(a==="vdgo"||a==="vdok"){const day=VDAY(),v=vDoc(day);if(!v)return;const k=el.dataset.k,i=el.dataset.i;
       if(a==="vdgo"){if(k==="x"){const [ci,ri]=i.split(":").map(Number);if(S.readonly)return;return sheetVRow(ci,ri,undefined,true)}
         const r=vFindRef(v,(v.pending||[])[+i]);if(r.ri>=0&&!S.readonly)return sheetVRow(r.ci,r.ri,+i);
-        if(r.ci>=0){const c=v.clients[r.ci];S.vOpen.add(VK+day+"|"+c.name);render();setTimeout(()=>{const t=[...document.querySelectorAll("[data-a=vtog]")].find(x=>x.dataset.k===VK+day+"|"+c.name);if(t){t.scrollIntoView({behavior:"smooth",block:"center"});t.classList.add("vflash");setTimeout(()=>t.classList.remove("vflash"),1600)}
+        if(r.ci>=0){const c=v.clients[r.ci];S.vDudaPi={k:VK+day,pi:+i,ci:r.ci};S.vOpen.add(VK+day+"|"+c.name);render();setTimeout(()=>{const t=[...document.querySelectorAll("[data-a=vtog]")].find(x=>x.dataset.k===VK+day+"|"+c.name);if(t){t.scrollIntoView({behavior:"smooth",block:"center"});t.classList.add("vflash");setTimeout(()=>t.classList.remove("vflash"),1600)}
           for(const ri of r.rs||[]){const e=document.querySelector(`.vrow[data-c="${r.ci}"][data-r="${ri}"]`);if(e){e.classList.add("vflash");setTimeout(()=>e.classList.remove("vflash"),2600)}}
-          toast((r.rs&&r.rs.length?"Revisa los registros marcados":"Revisa los registros")+" y toca ✓ cuando esté resuelta")},50);return}
+          toast((r.rs&&r.rs.length?"Toca el registro marcado":"Toca el registro")+" que hay que corregir; al guardar se quita la duda")},50);return}
         if(!S.readonly)return sheetVPending();return}
       if(S.readonly)return toast("Tu cuenta no tiene permiso para guardar cambios.");
       try{if(k==="x"){const [ci,ri]=i.split(":").map(Number);const cs2=vClients(day);if(cs2[ci]&&cs2[ci].rows[ri]){cs2[ci].rows[ri].x="";await vSave(day,{clients:cs2})}}
