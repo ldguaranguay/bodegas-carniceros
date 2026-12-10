@@ -923,27 +923,45 @@ function vFrame(P,title,sub1,sub2){const {doc,F,W,H,lg}=P,n=doc.internal.getNumb
     doc.setFont(F,"normal");doc.setTextColor(220);doc.setFontSize(8.5);doc.text(sub2,W-VM,75,{align:"right"});
     doc.setFillColor(...VC.dark);doc.rect(0,H-24,W,24,"F");doc.setFillColor(...VC.red);doc.rect(0,H-27,W,3,"F");doc.setTextColor(255);doc.setFontSize(8);
     doc.text("CARNICEROS · Natabuela e Ibarra · Imbabura · WhatsApp 0979 632 762 · @carniceros_ecld",VM,H-9);doc.setTextColor(...VC.gold);doc.text("Página "+i+" de "+n,W-VM,H-9,{align:"right"})}}
-const vTbl=(P,o)=>{const {doc,F}=P;doc.autoTable({margin:{left:VM,right:VM,top:VTOP,bottom:44},styles:{font:F,fontSize:9,cellPadding:3.6,textColor:[30,20,15],lineColor:[235,228,222],lineWidth:.4},
-  headStyles:{font:F,fontStyle:"bold",fillColor:VC.dark,textColor:255},footStyles:{font:F,fontStyle:"bold",fillColor:VC.gold,textColor:VC.dark},alternateRowStyles:{fillColor:VC.cream},...o});return doc.lastAutoTable.finalY};
+const vTbl=(P,o)=>{const {doc,F}=P,num=new Set(o.num||[]),dp=o.didParseCell;delete o.num;
+  doc.autoTable({margin:{left:VM,right:VM,top:VTOP,bottom:44},styles:{font:F,fontSize:9,cellPadding:{top:4,bottom:4,left:5,right:5},textColor:[30,20,15],lineColor:[226,218,211],lineWidth:{top:0,right:0,bottom:.5,left:0},valign:"middle"},
+  headStyles:{font:F,fontStyle:"bold",fillColor:VC.dark,textColor:255,lineWidth:0,fontSize:8.5},footStyles:{font:F,fontStyle:"bold",fillColor:VC.gold,textColor:VC.dark,lineWidth:0,fontSize:9.5},alternateRowStyles:{fillColor:VC.cream},...o,
+  didParseCell:d=>{if(num.has(d.column.index))d.cell.styles.halign="right";if(dp)dp(d)}});return doc.lastAutoTable.finalY};
+const vTitle=(P,y,t)=>{const {doc,F}=P;y=vNext(P,y+26,80);doc.setFont(F,"bold");doc.setFontSize(13);doc.setTextColor(...VC.dark);doc.text(t.toUpperCase(),VM,y);return y+6};
 const vNext=(P,y,need)=>{if(y+need>P.H-50){P.doc.addPage();return VTOP}return y};
-function vBand(P,y,left,right,color){const {doc,F,W}=P;doc.setFillColor(...(color||VC.red));doc.rect(VM,y,W-2*VM,22,"F");doc.setFont(F,"bold");doc.setFontSize(12.5);doc.setTextColor(255);doc.text(String(left).toUpperCase(),VM+8,y+15.5);
-  doc.setTextColor(...VC.gold);doc.text(right,W-VM-8,y+15.5,{align:"right"});return y+22}
-const vCant=r=>r.q===null||r.q===undefined?"—":lbs(r.q)+(r.d?"\n− "+lbs(r.d)+" = "+lbs(vNet(r)):"");
+function vBand(P,y,left,right,color,mid){const {doc,F,W}=P;doc.setFillColor(...(color||VC.red));doc.rect(VM,y,W-2*VM,24,"F");doc.setFont(F,"bold");doc.setFontSize(13);doc.setTextColor(255);doc.text(String(left).toUpperCase(),VM+8,y+16.5);
+  doc.setFontSize(14);doc.text(right,W-VM-8,y+16.5,{align:"right"});if(mid){const w=doc.getTextWidth(right);doc.setFont(F,"normal");doc.setFontSize(9.5);doc.text(mid,W-VM-20-w,y+16,{align:"right"})}return y+24}
 const vPrice=r=>r.pr!==null&&r.pr!==undefined?money(r.pr):(r.q?"Sin precio":"—");
 const vDet=r=>[r.o||"",r.x?"DUDA: "+r.x:""].filter(Boolean).join("\n");
-function vClientBlock(P,y,c,withDate,cut){y=vNext(P,y+18,90);const n=(c.rows||[]).length;y=vBand(P,y,c.name+"  ·  "+n+" registro"+(n===1?"":"s"),money(vClientTot(c)));
-  const head=withDate?["Fecha","Hora","Producto","Cantidad","Precio/lb","Total","Detalle"]:["Hora","Producto","Cantidad","Precio/lb","Total","Detalle"];
-  const body=(c.rows||[]).map(r=>(withDate?[r._d?new Date(r._d+"T00:00:00").toLocaleDateString("es-EC",{weekday:"short",day:"numeric",month:"short"}):""]:[]).concat([r.h||"",r.p||"",vCant(r),vPrice(r),money(vTot(r)),vDet(r)]));
-  const off=withDate?1:0,cs={[off]:{cellWidth:32},[off+2]:{halign:"right",cellWidth:84},[off+3]:{halign:"right",cellWidth:52},[off+4]:{halign:"right",cellWidth:58},[off+5]:{textColor:VC.gray,fontSize:8}};if(withDate)cs[0]={cellWidth:58};
-  const s=vSinPrecio(c);
-  return vTbl(P,{startY:y,head:[head],body,columnStyles:cs,foot:[(withDate?[""]:[]).concat(["","TOTAL "+c.name.toUpperCase(),"","",money(vClientTot(c)),s?lbs(s)+" sin precio":""])],
-    didParseCell:d=>{if(d.section!=="body")return;if(d.column.index===off+5&&/DUDA:/.test(d.cell.raw||""))d.cell.styles.textColor=[176,96,0];
-      const r=(c.rows||[])[d.row.index];if(cut&&r&&r.u===cut&&d.column.index===off){d.cell.styles.fillColor=[198,239,206];d.cell.styles.textColor=[20,110,45];d.cell.styles.fontStyle="bold"}}})}
+const vMon=n=>n!==null&&n!==undefined&&n<0?"−"+money(-n):money(n);
+const VGREEN=[198,239,206],VGT=[20,110,45],VNET=[255,240,205];
+/* Columnas fijas (iguales en todas las tablas): cada dato siempre en su columna; descuentos y cálculos van en filas debajo del mismo registro. */
+function vClientBlock(P,y,c,withDate,cut){y=vNext(P,y+18,100);const rows=c.rows||[],n=rows.length;y=vBand(P,y,c.name,money(vClientTot(c)),null,n+" registro"+(n===1?"":"s"));
+  const off=withDate?1:0,dash="—",out=[];
+  rows.forEach((r,gi)=>{const fe=withDate?[r._d?new Date(r._d+"T00:00:00").toLocaleDateString("es-EC",{weekday:"short",day:"numeric",month:"short"}):""]:[];
+    const q=r.q===null||r.q===undefined?dash:lbs(r.q);
+    if(r.d){out.push({gi,r,k:"main",c:fe.concat([r.h||"",r.p||"",q,dash,dash,r.x?"DUDA: "+r.x:""])});
+      out.push({gi,r,k:"desc",c:(withDate?[""]:[]).concat(["","(−) Descuento","− "+lbs(r.d),"","",r.o||"Se resta del peso (gaveta)"])});
+      out.push({gi,r,k:"net",c:(withDate?[""]:[]).concat(["",((r.p||"")+" neto").trim(),lbs(vNet(r)),vPrice(r),money(vTot(r)),lbs(r.q)+" − "+lbs(r.d)+" = "+lbs(vNet(r))])})}
+    else out.push({gi,r,k:"main",c:fe.concat([r.h||"",r.p||"",q,vPrice(r),r.q===null&&r.t===null?dash:vMon(vTot(r)),vDet(r)])})});
+  const head=(withDate?["Fecha"]:[]).concat(["Hora","Producto","Cantidad","Precio / lb","Total","Detalle"]);
+  const cs=withDate?{0:{cellWidth:54},1:{cellWidth:32},2:{cellWidth:98},3:{cellWidth:66},4:{cellWidth:52},5:{cellWidth:60},6:{cellWidth:"auto"}}
+    :{0:{cellWidth:34},1:{cellWidth:118},2:{cellWidth:70},3:{cellWidth:56},4:{cellWidth:64},5:{cellWidth:"auto"}};
+  const s=vSinPrecio(c),lb=r2(rows.reduce((a,r)=>a+(vNet(r)||0),0));
+  return vTbl(P,{startY:y,head:[head],body:out.map(o=>o.c),columnStyles:cs,num:[off+2,off+3,off+4],alternateRowStyles:{},
+    foot:[[{content:"TOTAL "+c.name.toUpperCase(),colSpan:off+2},lb?lbs(lb):"","",money(vClientTot(c)),s?lbs(s)+" sin precio":""]],
+    didParseCell:d=>{const st=d.cell.styles;if(d.section==="head"&&d.column.index===off+5)st.halign="left";
+      if(d.section!=="body")return;const o=out[d.row.index];if(!o)return;st.fillColor=o.gi%2?VC.cream:[255,255,255];
+      if(d.column.index===off+5){st.textColor=VC.gray;st.fontSize=8;if(/DUDA:/.test(d.cell.raw||"")){st.textColor=[150,60,0];st.fontStyle="bold"}}
+      if(d.column.index===off&&o.k==="main"){st.fontStyle="bold";if(cut&&o.r.u===cut){st.fillColor=VGREEN;st.textColor=VGT}}
+      if(o.k==="desc"&&(d.column.index===off+1||d.column.index===off+2))st.textColor=[190,20,10];
+      if(o.k==="net"){st.fillColor=VNET;if(d.column.index!==off+5)st.fontStyle="bold"}
+      if(d.column.index===off+4&&/^-|^−/.test(d.cell.raw||""))st.textColor=[190,20,10];if(d.column.index===off+3&&d.cell.raw==="Sin precio")st.textColor=[150,60,0]}})}
 function vNotes(P,y,title,items){if(!items.length)return y;const {doc,F,W}=P;y=vNext(P,y+24,60);doc.setFont(F,"bold");doc.setFontSize(13);doc.setTextColor(...VC.red);doc.text(title.toUpperCase(),VM,y);y+=6;
   doc.setFont(F,"normal");doc.setFontSize(10);doc.setTextColor(40);for(const p of items){const l=doc.splitTextToSize("• "+p,W-2*VM);y=vNext(P,y+12,l.length*12);doc.text(l,VM,y+2);y+=(l.length-1)*12}return y}
-const vSummary=(P,y,cs)=>vTbl(P,{startY:y,head:[[VM_().Who,"Registros","Total con precio","Lb sin precio"]],body:cs.map(c=>[c.name,String((c.rows||[]).length),money(vClientTot(c)),vSinPrecio(c)?lbs(vSinPrecio(c)):"—"]),
+const vSummary=(P,y,cs,t)=>{y=vTitle(P,y-8,t||"Resumen del día");return vTbl(P,{startY:y,head:[[VM_().Who,"Registros","Total con precio","Lb sin precio"]],body:cs.map(c=>[c.name,String((c.rows||[]).length),money(vClientTot(c)),vSinPrecio(c)?lbs(vSinPrecio(c)):"—"]),
   foot:[["TOTAL GENERAL",String(cs.reduce((a,c)=>a+(c.rows||[]).length,0)),money(r2(cs.reduce((a,c)=>a+vClientTot(c),0))),(()=>{const s=r2(cs.reduce((a,c)=>a+vSinPrecio(c),0));return s?lbs(s):"—"})()]],
-  footStyles:{font:P.F,fontStyle:"bold",fillColor:VC.red,textColor:255},columnStyles:{1:{halign:"right"},2:{halign:"right"},3:{halign:"right"}}});
+  footStyles:{font:P.F,fontStyle:"bold",fillColor:VC.red,textColor:255,lineWidth:0,fontSize:10},num:[1,2,3],columnStyles:{0:{cellWidth:"auto",fontStyle:"bold"},1:{cellWidth:80},2:{cellWidth:120},3:{cellWidth:110}}})};
 const vStamp=()=>"Generado el "+new Date().toLocaleString("es-EC",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})+" por "+uname(S.session.user||"")+" · pesos en libras · grupo «"+VM_().grupo+"»";
 async function vBuild(spec){const P=await vNewDoc();let y=VTOP,title,sub,name;
   if(spec.type==="day"){const v=await vGet(spec.day);if(!v||!(v.clients||[]).length)throw new Error("No hay pesos el "+fmtD(spec.day)+".");
@@ -956,14 +974,14 @@ async function vBuild(spec){const P=await vNewDoc();let y=VTOP,title,sub,name;
     const total=r2(vs.reduce((a,v)=>a+vDayTot(v),0));sub="Del "+fmtD(spec.from)+" al "+fmtD(spec.to);
     if(spec.mode==="acc"){const m=new Map();for(const v of vs)for(const c of v.clients){const k=normU(c.name).replace(/[^a-z0-9]/g,"")||c.name;let g=m.get(k);if(!g)m.set(k,g={name:c.name,rows:[],days:new Set()});g.days.add(v.id);for(const r of c.rows||[])g.rows.push({...r,_d:v.id})}
       const gs=[...m.values()].sort((a,b)=>vClientTot(b)-vClientTot(a));
-      y=vTbl(P,{startY:y,head:[[VM_().Who,"Días","Registros","Libras netas","Total"]],body:gs.map(g=>[g.name,String(g.days.size),String(g.rows.length),lbs(r2(g.rows.reduce((a,r)=>a+(vNet(r)||0),0))),money(vClientTot(g))]),
+      y=vTitle(P,y-8,"Resumen por "+VM_().who);y=vTbl(P,{startY:y,head:[[VM_().Who,"Días","Registros","Libras netas","Total"]],body:gs.map(g=>[g.name,String(g.days.size),String(g.rows.length),(l=>l?lbs(l):"—")(r2(g.rows.reduce((a,r)=>a+(vNet(r)||0),0))),money(vClientTot(g))]),
         foot:[["TOTAL DE LA SEMANA","",String(gs.reduce((a,g)=>a+g.rows.length,0)),lbs(r2(gs.reduce((a,g)=>a+g.rows.reduce((b,r)=>b+(vNet(r)||0),0),0))),money(total)]],
-        footStyles:{font:P.F,fontStyle:"bold",fillColor:VC.red,textColor:255},columnStyles:{1:{halign:"right"},2:{halign:"right"},3:{halign:"right"},4:{halign:"right"}}});
+        footStyles:{font:P.F,fontStyle:"bold",fillColor:VC.red,textColor:255,lineWidth:0},num:[1,2,3,4],columnStyles:{0:{fontStyle:"bold"},1:{cellWidth:60},2:{cellWidth:70},3:{cellWidth:100},4:{cellWidth:100}}});
       for(const g of gs)y=vClientBlock(P,y,g,true);title="ACUMULADO POR "+VM_().Who.toUpperCase();name=VM_().file+"-acumulado-"+spec.from+"-a-"+spec.to+".pdf"}
-    else{y=vTbl(P,{startY:y,head:[["Día",VM_().Whos,"Registros","Total"]],body:vs.map(v=>[vDayLbl(v.id),String(v.clients.length),String(vNReg(v)),money(vDayTot(v))]),
+    else{y=vTitle(P,y-8,"Resumen de la semana");y=vTbl(P,{startY:y,head:[["Día",VM_().Whos,"Registros","Total"]],body:vs.map(v=>[vDayLbl(v.id),String(v.clients.length),String(vNReg(v)),money(vDayTot(v))]),
         foot:[["TOTAL DE LA SEMANA",String(new Set(vs.flatMap(v=>v.clients.map(c=>normU(c.name)))).size),String(vs.reduce((a,v)=>a+vNReg(v),0)),money(total)]],
-        footStyles:{font:P.F,fontStyle:"bold",fillColor:VC.red,textColor:255},columnStyles:{1:{halign:"right"},2:{halign:"right"},3:{halign:"right"}}});
-      for(const v of vs){P.doc.addPage();y=vBand(P,VTOP,vDayLbl(v.id)+(v.corte?" · corte "+v.corte:""),money(vDayTot(v)),VC.vino);y=vSummary(P,y+6,v.clients);
+        footStyles:{font:P.F,fontStyle:"bold",fillColor:VC.red,textColor:255,lineWidth:0},num:[1,2,3],columnStyles:{0:{fontStyle:"bold"},1:{cellWidth:90},2:{cellWidth:90},3:{cellWidth:110}}});
+      for(const v of vs){P.doc.addPage();y=vBand(P,VTOP,vDayLbl(v.id)+(v.corte?" · corte "+v.corte:""),money(vDayTot(v)),VC.vino);y=vSummary(P,y+14,v.clients,"Resumen del "+vDayLbl(v.id));
         for(const c of v.clients)y=vClientBlock(P,y,c,false);y=vNotes(P,y,"Dudas y observaciones",vDudas(v))}
       title=isC()?"COMPRAS DE LA SEMANA":"INFORME SEMANAL";name=VM_().file+"-semana-"+spec.from+"-a-"+spec.to+".pdf"}}
   vFrame(P,title,sub,vStamp());return {blob:P.doc.output("blob"),name,title:title.charAt(0)+title.slice(1).toLowerCase()+" · "+sub}}
