@@ -5,7 +5,9 @@
 //   recordatorio -> todos los avisos pendientes otra vez (21:00, 6:00 y 7:00 hora de Ecuador).
 // Lo ya resuelto (insumo repuesto, pedido marcado listo o borrado) no se vuelve a enviar.
 import { initializeApp, cert } from "firebase-admin/app";
-import { getFirestore } from "firebase-admin/firestore";
+import { getFirestore, FieldValue } from "firebase-admin/firestore";
+import { getAuth } from "firebase-admin/auth";
+import { randomInt } from "node:crypto";
 import { getMessaging } from "firebase-admin/messaging";
 
 const APP_URL = "https://ldguaranguay.github.io/bodegas-carniceros/";
@@ -26,6 +28,29 @@ const today = `${p.year}-${p.month}-${p.day}`;
 const daysTo = d => Math.round((Date.parse(d + "T00:00:00Z") - Date.parse(today + "T00:00:00Z")) / 864e5);
 const fmtDate = d => new Intl.DateTimeFormat("es-EC", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }).format(new Date(d + "T00:00:00Z"));
 const where = b => b ? " · " + (BODEGAS[b] || b) : "";
+
+// Claves temporales: un administrador las pide desde la app (Mi cuenta) en ventas/claves (solo administradores la leen).
+// Se pone una clave nueva de 8 cifras, se cierran las sesiones abiertas de esa persona y la clave se deja para el administrador
+// (se borra sola a las 24 h). Nunca se escribe la clave en el registro (los registros de Actions son públicos). 1 lectura por minuto.
+try {
+  const ref = db.doc("ventas/claves"), cs = await ref.get();
+  if (cs.exists) {
+    const d = cs.data(), P = d.pedidos || {}, L = d.listos || {}, upd = {};
+    const TEAMC = ["geovanny", "leandro", "felipe", "mayte", "dorian", "kevin", "david"];
+    for (const [u, p] of Object.entries(P)) {
+      if (!TEAMC.includes(u) || !p || (L[u] && L[u].at > (p.at || 0))) { upd["pedidos." + u] = FieldValue.delete(); continue; }
+      const temp = String(randomInt(10000000, 100000000)).replace(/(\d{4})(\d{4})/, "$1-$2");
+      const usr = await getAuth().getUserByEmail(u + "@carniceros.app");
+      await getAuth().updateUser(usr.uid, { password: temp });
+      await getAuth().revokeRefreshTokens(usr.uid);
+      upd["listos." + u] = { temp, at: Date.now(), by: String(p.by || "") };
+      upd["pedidos." + u] = FieldValue.delete();
+      console.log("Clave temporal creada para " + u + ".");
+    }
+    for (const [u, l] of Object.entries(L)) if (!l || Date.now() - (l.at || 0) > 864e5) upd["listos." + u] = FieldValue.delete();
+    if (Object.keys(upd).length) await ref.update(upd);
+  }
+} catch (e) { console.log("Claves temporales: no se pudo (" + (e.code || e.message) + ")."); }
 
 // AHORRO DE LECTURAS (el plan gratis de Firebase permite 50.000 lecturas al día; el 8-dic-2026 se acabaron a las 18:34).
 // Cada minuto solo se mira si hay algo nuevo (mensajes, tareas, órdenes o reenvíos desde la última revisión completa: ~6 lecturas).
