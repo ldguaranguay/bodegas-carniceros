@@ -179,6 +179,7 @@ textarea{min-height:80px;resize:vertical}
 /* Cuentas · Clientes */
 .seg.k3{grid-template-columns:1fr 1fr 1fr}
 .vchk input{width:auto}
+.navback{position:fixed;left:0;top:50%;z-index:40;width:44px;height:44px;border-radius:50%;background:var(--card);color:var(--sub);display:grid;place-items:center;box-shadow:0 4px 16px rgba(0,0,0,.18);pointer-events:none}.navback.go{background:var(--red);color:#fff}
 .krep{display:flex;align-items:center;gap:12px;width:100%;margin-top:10px;background:var(--card);border-radius:14px;padding:11px 14px;text-align:left}
 .krep svg{color:var(--red);flex:none}.krep>span:nth-child(2){flex:1;display:grid}.krep small{color:var(--sub);font-size:13px}
 .kcob{display:grid;grid-template-columns:1fr 1fr;padding:14px 16px;gap:10px}.kcob>div{display:grid}.kcob b{font-size:26px;letter-spacing:-.02em}
@@ -331,7 +332,7 @@ function render(){
   ${S.tab==="inicio"||S.tab==="tareas"||S.tab==="pedidos"||S.tab==="chat"||S.tab==="pesos"?"":`<div class="seg" role="group" aria-label="Bodega">${BODEGAS.map(b=>`<button data-a="bodega" data-id="${b.id}" aria-pressed="${S.bodega===b.id}">${b.name}</button>`).join("")}</div>`}</div></header>
   <main><div class="wrap">${S.loaded?view():'<p class="empty">Conectando con la bodega…</p>'}${S.offline&&S.quota?`<p class="muted" style="text-align:center">El servidor gratuito llegó a su límite de lecturas de hoy. Se restablece solo a las 3:00 a. m. Mientras tanto ves los últimos datos guardados.</p>`:S.offline?`<p class="muted" style="text-align:center">${window.FIREBASE_CONFIG&&window.FIREBASE_CONFIG.apiKey?"Sin conexión. Mostrando los últimos datos guardados en este teléfono.":"La app aún no está conectada al servidor."}</p>`:''}</div></main>
   ${fabHtml()}<nav class="tabs"><div class="wrap">${tabs.map(([k,l])=>`<button data-a="tab" data-id="${k}" aria-current="${S.tab===k}">${IC[k]}${badge[k]?`<span class="badge">${badge[k]}</span>`:""}${l}</button>`).join("")}</div></nav>`;
-  appBadge();
+  appBadge();navSync();
   const inchat=S.tab==="chat"&&!!S.chatWith&&!S.readonly;document.body.classList.toggle("inchat",inchat);
   if(inchat){const cb=app.querySelector("main .cbar");if(cb)app.appendChild(cb);chatFit();const nm=app.querySelector("main");if(nm&&keep)nm.scrollTop=keep.end?nm.scrollHeight:keep.top}
   if(hadFocus){const c=document.getElementById("cin");if(c){c.focus();const n=c.value.length;try{c.setSelectionRange(n,n)}catch(_){}}}
@@ -643,11 +644,39 @@ document.addEventListener("click",e=>{const im=e.target.closest&&e.target.closes
 async function chatSend(){const ta=document.getElementById("cin");const text=(ta&&ta.value||"").trim();if(!text||!S.chatWith||S.readonly)return;
   const to=S.chatWith,now=Date.now(),data=to==="grupo"?{from:S.session.user,to,text,photo:"",at:now,kind:"msg",ref:"",title:"",seen:{},rx:{}}:{from:S.session.user,to,text,photo:"",at:now,kind:"msg",ref:"",title:"",delivered:0,read:0,react:""};
   S.chatDraft="";ta.value="";ta.style.height="";ta.focus();try{await db.collection("chat").add(data);S.chatScrolled=false}catch(e){S.chatDraft=text;ta.value=text;toast(errMsg(e))}}
-/* Atrás del teléfono (botón o gesto) y deslizar desde el borde izquierdo: vuelve a la lista de chats. */
-function chatLeave(){if(history.state&&history.state.chat){history.back();return}S.chatWith=null;window.scrollTo(0,0);render()}
-window.addEventListener("popstate",()=>{if(S.tab==="chat"&&S.chatWith){S.chatWith=null;if(sheetEl&&sheetEl.innerHTML){sheetEl.innerHTML="";try{unlockBody()}catch(_){}}window.scrollTo(0,0);render()}});
-{let sx=null,sy=0;document.addEventListener("touchstart",e=>{if(!document.body.classList.contains("inchat")||e.touches.length>1){sx=null;return}const t=e.touches[0];sx=t.clientX<40?t.clientX:null;sy=t.clientY},{passive:true});
- document.addEventListener("touchend",e=>{if(sx===null)return;const t=e.changedTouches[0];if(t.clientX-sx>80&&Math.abs(t.clientY-sy)<60)chatLeave();sx=null},{passive:true});}
+/* ---------- Atrás como en las otras apps ----------
+   Cada pantalla (pestaña, congelador, cliente, chat, ventana abierta) queda en el historial del navegador.
+   Así el gesto o botón "atrás" de Android, el deslizar desde el borde izquierdo en el iPhone (Safari)
+   y, con la app instalada en el iPhone, nuestro propio deslizar desde el borde izquierdo, vuelven a lo anterior. */
+var NAVK=["tab","freezer","kAcc","pk","chatWith"];
+function navSnap(){const o={};for(const k of NAVK)o[k]=S[k]===undefined?null:S[k];return o}
+function navEq(a,b){return !!a&&!!b&&NAVK.every(k=>(a[k]===undefined?null:a[k])===(b[k]===undefined?null:b[k]))}
+var navPopping=false,navSelfBack=false;
+function navSync(){if(!NAVK||!S.session||navPopping||navSelfBack)return;const cur=navSnap(),st=history.state;
+  try{if(!st||!st.nav)history.replaceState({nav:cur,root:true,y:0},"");
+    else if(st.sheet&&!sheetEl.innerHTML)history.replaceState({nav:cur,y:0},"");
+    else if(!navEq(st.nav,cur)&&!st.sheet){history.replaceState({...st,y:window.scrollY},"");history.pushState({nav:cur,y:0},"")}}catch(_){}}
+function navSheetOpen(){try{const st=history.state;if(st&&st.sheet)return;history.pushState({nav:navSnap(),sheet:true,y:window.scrollY},"")}catch(_){}}
+function navSheetClosed(){try{if(history.state&&history.state.sheet){navSelfBack=true;history.back()}}catch(_){}}
+function navCanBack(){return !!(history.state&&history.state.nav&&!history.state.root)}
+window.addEventListener("popstate",e=>{const st=e.state;
+  if(navSelfBack){navSelfBack=false;navSync();return}
+  const hadSheet=!!(sheetEl&&sheetEl.innerHTML);if(hadSheet){sheetEl.innerHTML="";try{unlockBody()}catch(_){}}
+  if(!st||!st.nav){if(hadSheet)render();return}
+  if(!hadSheet&&navEq(st.nav,navSnap())&&!st.root){history.back();return}
+  if(st.sheet){history.back();return}
+  const leftChat=S.chatWith&&!st.nav.chatWith;for(const k of NAVK)S[k]=st.nav[k];if(leftChat)S.chatScrolled=false;
+  navPopping=true;try{render()}finally{navPopping=false}window.scrollTo(0,st.y||0)});
+function chatLeave(){if(navCanBack())return history.back();S.chatWith=null;window.scrollTo(0,0);render()}
+/* iPhone con la app instalada: no hay gesto propio, así que se hace aquí. Desde el borde izquierdo hacia la derecha. */
+{let sx=null,sy=0,dx=0,ind=null;const on=()=>isIOS&&standalone;
+  const show=x=>{if(!ind){ind=document.createElement("div");ind.className="navback";ind.innerHTML='<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>';document.body.appendChild(ind)}
+    const p=Math.min(1,x/90);ind.style.opacity=p;ind.style.transform=`translate(${Math.min(x,90)*.6-40}px,-50%) scale(${.6+.4*p})`;ind.classList.toggle("go",x>=80)};
+  const hide=()=>{if(ind){ind.remove();ind=null}};
+  document.addEventListener("touchstart",e=>{sx=null;if(!on()||e.touches.length>1)return;const t=e.touches[0];if(t.clientX>24)return;if(!sheetEl.innerHTML&&!navCanBack())return;sx=t.clientX;sy=t.clientY;dx=0},{passive:true});
+  document.addEventListener("touchmove",e=>{if(sx===null)return;const t=e.touches[0];dx=t.clientX-sx;if(Math.abs(t.clientY-sy)>70&&dx<40){sx=null;hide();return}if(dx>8)show(dx)},{passive:true});
+  document.addEventListener("touchend",()=>{if(sx===null)return;const go=dx>=80;sx=null;hide();if(go){if(navigator.vibrate)try{navigator.vibrate(10)}catch(_){}history.back()}},{passive:true});
+  document.addEventListener("touchcancel",()=>{sx=null;hide()},{passive:true});}
 /* Teclado: la caja queda pegada encima del teclado y los mensajes siguen a la vista (como WhatsApp). */
 /* Al deslizar los mensajes con el dedo se esconde el teclado (como WhatsApp). */
 {let y0=null;document.addEventListener("touchstart",e=>{y0=document.body.classList.contains("inchat")&&e.target.closest("main")?e.touches[0].clientY:null},{passive:true});
@@ -1494,7 +1523,7 @@ function renderLogin(step){
 
 /* ---------- sheets ---------- */
 function openSheet(html,onSubmit,after){
-  lockBody();
+  lockBody();navSheetOpen();
   sheetEl.innerHTML=`<div class="sheet" data-a="closesheet"><form id="sf"><div class="grab" aria-hidden="true"></div>${html}<div class="err" id="se"></div><div class="row"><button type="button" class="btn ghost" data-a="closesheet">Cancelar</button><button class="btn" type="submit">Guardar</button></div></form></div>`;
   const f=document.getElementById("sf");
   f.onsubmit=async e=>{e.preventDefault();const b=f.querySelector("[type=submit]");b.disabled=true;try{await onSubmit(f);closeSheet()}catch(err){document.getElementById("se").textContent=errMsg(err);b.disabled=false}};
@@ -1521,7 +1550,7 @@ function dragToClose(f){
 let lockY=null;
 function lockBody(){if(lockY!==null)return;lockY=window.scrollY;document.body.style.top=(-lockY)+"px";document.body.classList.add("locked")}
 function unlockBody(){if(lockY===null)return;document.body.classList.remove("locked");document.body.style.top="";window.scrollTo(0,lockY);lockY=null}
-function closeSheet(){if(!sheetEl.innerHTML)return;sheetEl.innerHTML="";unlockBody();render()}
+function closeSheet(){if(!sheetEl.innerHTML)return;sheetEl.innerHTML="";unlockBody();navSheetClosed();render()}
 /* Mensaje de error claro, con la causa real (código) para poder ayudar. */
 function dbBroken(e){const m=String(e&&e.message||"");return /IndexedDB|Indexed Database|INTERNAL ASSERTION|database connection is closing|transaction.*(abort|fail)/i.test(m)}
 function errMsg(e){const c=e&&e.code?String(e.code).replace(/^firestore\//,""):"",m=String(e&&e.message||e||"").slice(0,160);
@@ -2317,7 +2346,7 @@ document.addEventListener("click",async e=>{
   if(a==="dismiss"){return dismissAlert(el.dataset.k)}
   if(a==="undismiss"){e.stopPropagation();dismissed.delete(el.dataset.k);store.set("cx_dismissed",[...dismissed]);if(sheetEl.innerHTML){closeSheet();return sheetNotifs()}return render()}
   if(a==="ordersopen"){S.ordersOpen=!S.ordersOpen;return render()}
-  if(a==="tab"){if(S.chatWith&&history.state&&history.state.chat){chatLeave();if(id==="chat")return}if(id==="chat")S.chatWith=null;S.tab=id;S.freezer=null;S.chatScrolled=false;window.scrollTo(0,0);return render()}
+  if(a==="tab"){if(id==="chat")S.chatWith=null;S.tab=id;S.freezer=null;S.chatScrolled=false;window.scrollTo(0,0);return render()}
   if(a&&a.charAt(0)==="k"&&["kgen","kprice","kopen","kback","kacc","kaccnew","kadd","kmov","krep","kallh","kday","kimport"].includes(a)){if(!isAdmin())return;
     if(a==="kopen"){S.kAcc=id;S.kAll=false;window.scrollTo(0,0);return render()}
     if(a==="kback"){S.kAcc=null;window.scrollTo(0,0);return render()}
@@ -2357,7 +2386,7 @@ document.addEventListener("click",async e=>{
     if(a==="vsend")return sheetVSend();if(a==="vprices")return sheetVPrices();if(a==="vimport")return sheetVImport();if(a==="vpend")return sheetVPending();
     if(a==="vapply"){try{await vApplyPrices()}catch(err){toast(errMsg(err))}return}}
   if(a==="chatnew"){if(isStaff()&&!S.readonly&&S.chatWith){if(isAdmin())chatMenu(el);else sheetChat()}return}
-  if(a==="chatwith"){S.chatWith=id;S.chatScrolled=false;S.chatDraft="";try{history.pushState({chat:id},"")}catch(_){}render();const c=document.getElementById("cin");if(c)c.focus();return}
+  if(a==="chatwith"){S.chatWith=id;S.chatScrolled=false;S.chatDraft="";render();const c=document.getElementById("cin");if(c)c.focus();return}
   if(a==="chatsend"){return chatSend()}
   if(a==="chatfile"){try{await chatFile(id,el.dataset.n)}catch(err){toast(errMsg(err))}return}
   if(a==="chatback"){return chatLeave()}
