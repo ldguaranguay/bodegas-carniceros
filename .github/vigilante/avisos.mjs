@@ -217,6 +217,7 @@ console.log(`Modo ${MODE}. Pendientes: ${pending.length}, cambios nuevos: ${chan
 const sectionFor = tag => { const k = String(tag || "").replace(/^p:/, "").split(":")[0];
   return k === "ch" || k === "chr" ? "chat" : ["t", "td", "w", "wr"].includes(k) ? "tareas" : k === "o" ? "pedidos" : k === "s" ? "insumos" : "inicio"; };
 const dead = new Set();
+let okN = 0, badN = 0;
 for (const a of toSend) {
   const list = a.toList && a.toList.length ? tokens.filter(t => a.toList.includes(tokUser[t])) : a.to ? tokens.filter(t => tokUser[t] === a.to) : a.staff ? tokens.filter(t => tokRole[t] === "bodeguero") : tokens;
   for (let i = 0; i < list.length; i += 500) {
@@ -235,6 +236,7 @@ for (const a of toSend) {
       if (code === "messaging/registration-token-not-registered" || code === "messaging/invalid-registration-token" || code === "messaging/invalid-argument") dead.add(batch[j]);
     });
     // Los registros de GitHub de un repositorio público los puede ver cualquiera: no se escribe el texto del aviso ni a quién va.
+    okN += res.successCount; badN += res.failureCount;
     console.log(`Aviso tipo ${String(a.tag).split(":")[0]}: ${res.successCount} enviados, ${res.failureCount} fallidos`);
   }
 }
@@ -242,6 +244,20 @@ for (const d of pingSnap.docs) await d.ref.update({ sent: true, sentAt: Date.now
 for (const t of [...dead, ...stale]) await db.collection("tokens").doc(t).delete().catch(() => {});
 if (dead.size) console.log(`Teléfonos dados de baja: ${dead.size}`);
 
+// Para los administradores (campana de la app): cuántos teléfonos de cada persona reciben avisos y cómo salió el último recordatorio.
+// Se guarda en ventas/avisos-estado (solo los administradores la leen) y solo si algo cambió, para ahorrar escrituras.
+try {
+  const phones = {};
+  for (const t of tokens) if (!dead.has(t)) { const u = tokUser[t] || "invitado"; phones[u] = (phones[u] || 0) + 1; }
+  const sig = JSON.stringify(Object.entries(phones).sort());
+  if (MODE === "recordatorio" || sig !== state.avSig) {
+    const upd = { phones, at: Date.now() };
+    if (MODE === "recordatorio") upd.lastRem = { at: Date.now(), slot, avisos: toSend.length, ok: okN, fail: badN };
+    await db.doc("ventas/avisos-estado").set(upd, { merge: true });
+    state.avSig = sig;
+  }
+} catch (e) { console.log("Estado de avisos: no se pudo guardar (" + (e.code || e.message) + ")."); }
+
 // Olvidar lo resuelto, para que si vuelve a pasar se avise de nuevo
 for (const k of Object.keys(seen)) if (!keep.has(k)) delete seen[k];
-await db.doc("notif/state").set({ v2: true, seen, remSlot, updatedAt: Date.now(), lastMode: MODE });
+await db.doc("notif/state").set({ v2: true, seen, remSlot, updatedAt: Date.now(), lastMode: MODE, avSig: state.avSig || "" });
