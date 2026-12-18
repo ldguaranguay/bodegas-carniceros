@@ -66,7 +66,12 @@ header{position:sticky;top:0;z-index:5;background:var(--bar);backdrop-filter:sat
 .seg button[aria-pressed=true]{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}
 main{padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))}
 h1{font-size:34px;line-height:1.08;letter-spacing:-.02em;font-weight:800;margin:20px 0 4px}
-.lead{color:var(--sub);margin:0 0 18px}
+.lead{color:var(--sub);margin:0 0 18px}main .lead:not(.keep),.hlp{display:none}
+/* Acciones rápidas: misma forma para todas, emoji en un círculo suave. */
+.qa{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));gap:8px;margin-top:12px}
+.qa>button{background:var(--card);border-radius:16px;padding:12px 2px 10px;display:grid;justify-items:center;gap:6px;font-size:12.5px;font-weight:600;color:var(--ink);line-height:1.15;text-align:center}
+.qa>button:active{filter:brightness(.95)}.qa .qi{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;font-size:21px;background:var(--fill)}
+.qa .qi.r{background:color-mix(in srgb,var(--red) 13%,var(--card))}.qa .qi.g{background:color-mix(in srgb,#1fa855 15%,var(--card))}.qa .qi.o{background:color-mix(in srgb,#F29D02 18%,var(--card))}.qa .qi.b{background:color-mix(in srgb,var(--ice) 13%,var(--card))}
 h2{font-size:20px;letter-spacing:-.01em;margin:26px 0 10px;display:flex;justify-content:space-between;align-items:baseline}
 h2 small{font-size:14px;font-weight:500;color:var(--sub)}
 .card{background:var(--card);border-radius:16px;overflow:hidden}
@@ -465,7 +470,7 @@ function viewHome(){
     ${cs.length?`<span class="hs">${cs.length} cliente${cs.length===1?"":"s"} · ${vNReg(v)} registros${v.corte?" · corte "+esc(v.corte):""}${dd?` · <b style="color:var(--amber)">⚠ ${dd} duda${dd===1?"":"s"}</b>`:""}</span>`:""}
     ${cc.length?`<span class="hs">Compras: <b>${money(vDayTot(c2))}</b> · ${cc.length} distribuidor${cc.length===1?"":"es"}</span>`:""}</button>`});
   const al=alertsHtml(true,false,true);
-  return `<div class="home"><h1>Resumen</h1><p class="lead">${nAlerts?`${nAlerts} aviso${nAlerts===1?"":"s"} pendiente${nAlerts===1?"":"s"}`:"Todo en orden"} · ${fmt(tot)} unidades en las dos bodegas</p>
+  return `<div class="home"><h1>Resumen</h1><p class="lead keep">${nAlerts?`${nAlerts} aviso${nAlerts===1?"":"s"} pendiente${nAlerts===1?"":"s"}`:"Todo en orden"} · ${fmt(tot)} unidades en las dos bodegas</p>
   ${clockCard()}
   <div class="hgrid">${pes}${per.map(tile).join("")}
     <button class="htile" data-a="tab" data-id="pedidos"><span class="hl">Pedidos<span class="link">›</span></span><span class="hv">${os.length}<small>pendiente${os.length===1?"":"s"}</small></span><span class="hs">${nx?"Próximo "+nxt+": "+esc(nx.title):"Nada por entregar"}</span></button>
@@ -528,14 +533,14 @@ function viewFreezers(){
   ${ins?viewSupplies(true):`
   <div class="fz" style="margin-top:16px">${fz.map(f=>{const s=stockOf(f.id);return `<button class="fzc" data-a="openfz" data-id="${esc(f.id)}">${chest(s)}<div><b>${esc(f.name)}</b><div class="muted">${U(sum(s))}</div></div></button>`}).join("")}
   ${canEdit()?`<button class="fzc add" data-a="newfz">＋ Nuevo congelador</button>`:""}</div>
-  ${!fz.length?`<p class="empty">${canEdit()?"Crea el primer congelador de esta bodega.":"Esta bodega aún no tiene congeladores."}</p>`:`<p class="muted" style="font-size:13px;margin:10px 2px 0">Toca un congelador para ver su contenido, ingresar o sacar.</p>`}
+  ${!fz.length?`<p class="empty">${canEdit()?"Crea el primer congelador de esta bodega.":"Esta bodega aún no tiene congeladores."}</p>`:`<p class="muted hlp" style="font-size:13px;margin:10px 2px 0">Toca un congelador para ver su contenido, ingresar o sacar.</p>`}
   ${canEdit()?`<div class="card list blinks"><button data-a="products"><span class="grow">Tipos de producto</span><span class="muted">${S.data.products.length} ›</span></button></div>`:""}`}`;
 }
 function viewFreezer(){
   const f=S.data.freezers.find(x=>x.id===S.freezer);if(!f){S.freezer=null;return viewFreezers()}
   const dd=detail([f.id]),s=totals(dd);const wk=Date.now()-7*864e5,all=S.data.moves.filter(m=>m.freezer===f.id),moves=all.concat((S.data.undone||[]).filter(m=>m.freezer===f.id)).filter(m=>(m.at||0)>=wk).sort((a,b)=>(b.at||0)-(a.at||0));
   return `<p style="margin:14px 0 0"><button class="link" data-a="back">‹ ${esc(bname(f.bodega))}</button></p>
-  <h1>${esc(f.name)}</h1><p class="lead">${esc(bname(f.bodega))}${f.note?" · "+esc(f.note):""}</p>
+  <h1>${esc(f.name)}</h1><p class="lead keep">${esc(bname(f.bodega))}${f.note?" · "+esc(f.note):""}</p>
   <div class="card hero"><div style="width:110px">${chest(s,120)}</div><div><div class="big">${fmt(sum(s))}<span>unidades</span></div><div class="muted">en este congelador</div>${stateChips(dd)}</div></div>
   ${canEdit()?`<div class="row" style="margin-top:12px"><button class="btn" data-a="move" data-t="in">Ingresar</button><button class="btn ghost" data-a="move" data-t="out">Sacar</button></div>`:""}
   <h2>Contenido</h2>
@@ -543,7 +548,7 @@ function viewFreezer(){
   <h2>Historial <small>${moves.length||""}</small></h2>
   ${moves.some(canUndo)?`<p class="muted" style="font-size:13px;margin:-4px 2px 8px">Desliza un movimiento hacia la izquierda (o tócalo) para deshacerlo. Toca uno tachado para volver a ponerlo.</p>`:""}
   ${daysHtml(moves,m=>m.at||0,undoRow,"movimiento","movimientos")||'<div class="card"><div class="empty">Sin movimientos en los últimos 7 días.</div></div>'}
-  <p class="muted" style="font-size:13px;margin:10px 2px">Aquí se ven los últimos 7 días. Para lo anterior, descarga el informe eligiendo las fechas.</p>
+  <p class="muted hlp" style="font-size:13px;margin:10px 2px">Aquí se ven los últimos 7 días. Para lo anterior, descarga el informe eligiendo las fechas.</p>
   ${all.length?`<button class="btn ghost" data-a="fzpdf">⬇ Informe en PDF</button>`:""}
   ${canEdit()?`<p style="text-align:center;margin-top:24px"><button class="link" data-a="editfz">Renombrar</button>${isAdmin()&&S.data.freezers.filter(x=>x.bodega===f.bodega).length>1?` &nbsp; · &nbsp; <button class="link" data-a="mergefz">Unir con otro congelador</button>`:""} &nbsp; · &nbsp; <button class="link" style="color:var(--red)" data-a="delfz">Eliminar congelador</button></p>`:""}`;
 }
@@ -778,7 +783,7 @@ function viewTasks(){
   <div class="card list olist">${pend.map(taskRow).join("")||`<div class="empty">${isAdmin()?"No hay tareas pendientes.":"No tienes tareas pendientes."}</div>`}</div>
   <h2>Registro de actividades <small>${hist7.length||""}</small></h2>
   ${histHtml||'<div class="card"><div class="empty">No hay actividades terminadas en los últimos 7 días.</div></div>'}
-  <p class="muted" style="font-size:13px;margin:10px 2px">Aquí se ven los últimos 7 días. Lo anterior queda guardado${isAdmin()?"; descárgalo cuando quieras.":"."}</p>
+  <p class="muted hlp" style="font-size:13px;margin:10px 2px">Aquí se ven los últimos 7 días. Lo anterior queda guardado${isAdmin()?"; descárgalo cuando quieras.":"."}</p>
   ${isAdmin()&&hist.length?`<button class="btn ghost" data-a="histcsv">⬇ Informe de tareas en PDF</button>`:""}`}
 /* Historial agrupado por día: hoy abierto, los otros días desplegables. */
 function dayName(k){if(k===todayISO())return"Hoy";const y=new Date();y.setDate(y.getDate()-1);if(k===isoD(y))return"Ayer";const s=new Date(k+"T00:00:00").toLocaleDateString("es-EC",{weekday:"long",day:"numeric",month:"long"});return s.charAt(0).toUpperCase()+s.slice(1)}
@@ -930,19 +935,15 @@ function viewPesos0(){const M=VM_();
   <div class="card" style="padding:18px;margin-top:12px"><div class="muted" style="font-weight:700;margin-bottom:6px">${esc(dayName(day))}${dayName(day)==="Hoy"||dayName(day)==="Ayer"?" · "+esc(fmtD(day)):""}</div><div class="big">${money(tot)}</div>
   <div class="muted">${cs.length} ${cs.length===1?M.who:M.whos} · ${nreg} registro${nreg===1?"":"s"}${sp?` · <span style="color:var(--amber)">${lbs(sp)} sin precio</span>`:""}${v&&v.corte?` · corte ${esc(v.corte)}`:""}</div>
   ${v&&v.updatedAt?`<div class="muted" style="font-size:12px;margin-top:6px">Última actualización: ${esc(dtf(v.updatedAt))} · ${esc(v.updatedBy==="claude"?"Claude (WhatsApp)":uname(v.updatedBy||""))}${v.waHasta?` · WhatsApp leído hasta: ${esc(v.waHasta)}`:""}</div>`:""}</div>
-  ${dud.length||ed?`<div class="card vdud${dud.length?" on":""}" style="padding:14px 16px;margin-top:12px"><b>${dud.length?`⚠ Dudas y observaciones (${dud.length})`:"Dudas y observaciones"}</b>
+  ${!dud.length&&ed?`<div class="card" style="padding:12px 16px;margin-top:12px;display:flex;align-items:center;gap:10px"><span class="muted grow">✓ Sin dudas del día</span><button class="link" data-a="vpend">Anotar observación</button></div>`:dud.length?`<div class="card vdud${dud.length?" on":""}" style="padding:14px 16px;margin-top:12px"><b>${dud.length?`⚠ Dudas y observaciones (${dud.length})`:"Dudas y observaciones"}</b>
     ${dud.length?`<div class="vdl">${dud.map(d=>`<div class="vdi"><button class="vdgo" data-a="vdgo" data-k="${d.kind}" data-i="${d.kind==="p"?d.pi:d.ci+":"+d.ri}"><span>${esc(d.text)}</span><small>${d.ri>=0?"Toca para resolver en el registro ›":d.ci>=0?"Toca para corregir en el cliente ›":"Toca para editar ›"}</small></button>${ed?`<button class="vdok" data-a="vdok" data-k="${d.kind}" data-i="${d.kind==="p"?d.pi:d.ci+":"+d.ri}" aria-label="Marcar como resuelta" title="Marcar como resuelta">✓</button>`:""}</div>`).join("")}</div>`:'<div class="muted" style="font-size:14px;margin-top:4px">Nada por aclarar.</div>'}
     ${ed?`<p style="margin:8px 0 0"><button class="link" data-a="vpend">Editar observaciones del día</button></p>`:""}</div>`:""}
-  <h2 style="margin-top:22px">${M.Whos} <small class="muted" style="font-size:13px;font-weight:600">toca uno para ver y editar</small></h2>
+  <h2 style="margin-top:22px">${M.Whos}</h2>
   ${v&&v.waCambio&&cs.some(c=>(c.rows||[]).some(r=>r.u===v.waCambio))?`<p class="muted" style="font-size:13px;margin:-4px 2px 8px"><span class="vnew">hora</span> En verde: lo actualizado en el corte ${esc(v.waCambio)}</p>`:""}
   ${cs.length?`<div class="card list vcl">${cs.map(client).join("")}<div style="background:color-mix(in srgb,var(--red) 8%,var(--card))"><b class="grow">Total del día</b><span class="num" style="color:var(--red);font-size:17px">${money(tot)}</span></div></div>`:`<p class="empty">No hay pesos registrados este día.</p>`}
   ${ed?`<p style="display:flex;flex-wrap:wrap;gap:8px 16px;margin:12px 2px"><button class="link" data-a="vaddc">＋ ${M.Who}</button><button class="link" data-a="vprices">Lista de precios</button>${cs.length?`<button class="link" data-a="vapply">Aplicar precios</button>`:""}<button class="link" data-a="vimport">Importar</button></p>`:""}
   ${wdays.length?`<details class="vhist"${S.vHist?" open":""} ontoggle="window.__vh&&window.__vh(this.open)"><summary><b>Historial de la semana</b><span class="muted">${wdays.length} día${wdays.length===1?"":"s"} · ${money(wtot)}</span></summary>${hist}</details>`:""}
-  <div style="display:grid;gap:10px;margin-top:22px">
-    ${cs.length?`<button class="btn red" data-a="vpdf">⬇ Descargar informe ${day===today?"de hoy":"del "+esc(fmtD(day))}</button>`:""}
-    <button class="btn ghost" data-a="vweek">⬇ Descargar informe semanal</button>
-    ${ed?`<button class="btn" data-a="vsend">📤 Enviar a ${esc(uname(vTo()))} por el chat</button>`:""}
-  </div>`}
+  <div class="qa" style="margin-top:22px">${cs.length?`<button data-a="vpdf"><span class="qi r">📄</span>Informe ${day===today?"de hoy":"del día"}</button>`:""}<button data-a="vweek"><span class="qi">🗓️</span>Semanal</button>${ed?`<button data-a="vsend"><span class="qi b">📤</span>A ${esc(uname(vTo()))}</button>`:""}</div>`}
 
 /* Dudas ligadas a un registro: su campo x y las del día que apuntan a ese registro (marcadas) o solo al cliente (sin marcar,
    salvo que el admin llegó desde esa duda). Al guardar la corrección, las marcadas se quitan de "Dudas y observaciones". */
@@ -1187,18 +1188,18 @@ function viewResumen(){kSub();const today=vToday(),m=today.slice(0,7);
   const v=vSync("v",()=>vDoc(today)),c=vSync("c",()=>vDoc(today)),cs=(v&&v.clients)||[],cc=(c&&c.clients)||[];
   const tile=(id,l,val,sub,col,wide)=>`<button class="htile${wide?" wide":""}" data-a="vmode" data-id="${id}"><span class="hl">${l}<span class="link">›</span></span><span class="hv"${col?` style="color:${col}"`:""}>${val}</span>${sub?`<span class="hs">${sub}</span>`:""}</button>`;
   let k="",cer="",gas="",soc="";
-  if(!K.ready){const w='<small style="margin:0">Cargando…</small>';k=tile("k","👥 Clientes",w);cer=tile("p","🐖 Cerdos",w);gas=tile("g","Gastos",w);soc=tile("s","Socios",w)}
+  if(!K.ready){const w='<small style="margin:0">Cargando…</small>';k=tile("k","👥 Clientes",w);cer=tile("p","🐖 Cerdos",w);gas=tile("g","🧾 Gastos",w);soc=tile("s","📈 Socios",w)}
   else{const md=kMinDesde();if(md)kEnsure(md);kEnsure(m+"-01");
     const Ls=kAccs().map(kLedger),deb=Ls.filter(L=>L.bal>0.004),dbe=Ls.filter(L=>L.bal< -0.004),td=r2(deb.reduce((s,L)=>s+L.bal,0)),tl=r2(dbe.reduce((s,L)=>s-L.bal,0));
     const top=deb.sort((x,y)=>y.bal-x.bal).slice(0,3).map(L=>esc(L.a.name)+" "+money(L.bal)).join(" · ");
     k=tile("k","👥 Nos deben",money(td),`${deb.length} cliente${deb.length===1?"":"s"}${top?" · "+top:""}${tl?` · le debemos ${money(tl)}`:""}`,td>0.004?"var(--red)":"",true);
     const x=cSumDay(today),X=sCalc(m),G=cGranja();
     cer=tile("p","🐖 Cerdos",x.n?`${x.n}<small>hoy</small>`:`${X.cer.n}<small>en el mes</small>`,`Ganancia del mes ${kMoney(X.cer.gain)}${G.bal>0.004?` · a la granja ${money(G.bal)}`:""}${x.sin?` · <b style="color:var(--amber)">${x.sin} sin cliente</b>`:""}`);
-    gas=tile("g","Gastos del mes",money(X.gastos),`Local ${money(X.gL)} · cerdos ${money(X.gC)} · general ${money(X.gG)}`);
-    soc=tile("s","Utilidad del mes",kMoney(X.util),`Local ${kMoney(X.uLocal)} · cerdos ${kMoney(X.uCer)} · ${esc(sMonName(m))}`,X.util>=0?"var(--ok)":"var(--red)")}
+    gas=tile("g","🧾 Gastos del mes",money(X.gastos),`Local ${money(X.gL)} · cerdos ${money(X.gC)} · general ${money(X.gG)}`);
+    soc=tile("s","📈 Utilidad del mes",kMoney(X.util),`Local ${kMoney(X.uLocal)} · cerdos ${kMoney(X.uCer)}`,X.util>=0?"var(--ok)":"var(--red)")}
   return kTop()+`<h1>Cuentas</h1><p class="lead">Resumen rápido. Toca una tarjeta para entrar.</p>
-  <div class="hgrid">${tile("v","Ventas de hoy",cs.length?money(vDayTot(v)):'<small style="margin:0">Todavía sin pesos</small>',cs.length?`${cs.length} cliente${cs.length===1?"":"s"} · ${vNReg(v)} registros${v.corte?" · corte "+esc(v.corte):""}`:"")}
-    ${tile("c","Compras de hoy",cc.length?money(vDayTot(c)):'<small style="margin:0">Sin compras</small>',cc.length?`${cc.length} distribuidor${cc.length===1?"":"es"}`:"")}
+  <div class="hgrid">${tile("v","🥩 Ventas de hoy",cs.length?money(vDayTot(v)):'<small style="margin:0">Todavía sin pesos</small>',cs.length?`${cs.length} cliente${cs.length===1?"":"s"} · ${vNReg(v)} registros${v.corte?" · corte "+esc(v.corte):""}`:"")}
+    ${tile("c","🚚 Compras de hoy",cc.length?money(vDayTot(c)):'<small style="margin:0">Sin compras</small>',cc.length?`${cc.length} distribuidor${cc.length===1?"":"es"}`:"")}
     ${k}${cer}${gas}${soc}</div>`}
 
 function viewClientes(){kSub();const md=kMinDesde();if(md)kEnsure(md);const ed=!S.readonly;
@@ -1212,7 +1213,7 @@ function viewClientes(){kSub();const md=kMinDesde();if(md)kEnsure(md);const ed=!
     <div class="card kcob"><div><span class="muted">Por cobrar</span><b style="color:var(--red)">${money(cob)}</b></div><div><span class="muted">A favor de clientes</span><b style="color:var(--ok)">${money(fav)}</b></div></div>
     <button class="card kpig" data-a="kprice"><span>🐖</span><span class="grow"><b>Cerdo en pie</b><small class="muted">${P.v||P.c?`Venta ${P.v?money(P.v)+"/lb":"—"} · Compra ${P.c?money(P.c)+"/lb":"—"}${P.at?" · desde "+esc(dtf(P.at)):""}`:"Pon el precio de hoy"}</small></span><span class="link">Cambiar</span></button>
     ${Ls.length>6?`<input class="ksearch" id="kq" type="search" placeholder="Buscar cliente" value="${esc(S.kq||"")}" autocomplete="off">`:""}
-    ${shown.length?`<div class="card list kcl">${shown.map(L=>`<button data-a="kopen" data-id="${L.a.id}" class="${open&&open.a.id===L.a.id?"on":""}"><div class="grow"><b>${esc(L.a.name)}</b><div class="muted" style="font-size:13px">${L.last?"Último movimiento: "+esc(fmtD(L.last)):"Sin movimientos todavía"}${L.sp?` · <span style="color:var(--amber)">${lbs(L.sp)} sin precio</span>`:""}</div></div><span class="kbal"><b style="color:${kBalCol(L.bal)}">${money(Math.abs(L.bal))}</b><small>${kBalTxt(L.bal)}</small></span></button>`).join("")}</div>`
+    ${shown.length?`<div class="card list kcl">${shown.map(L=>`<button data-a="kopen" data-id="${L.a.id}" class="${open&&open.a.id===L.a.id?"on":""}"><div class="grow"><b>${esc(L.a.name)}</b><div class="muted" style="font-size:13px">${L.last?"Último: "+esc((n=>n==="Hoy"||n==="Ayer"?n:new Date(L.last+"T00:00:00").toLocaleDateString("es-EC",{day:"numeric",month:"short"}))(dayName(L.last))):"Sin movimientos todavía"}${L.sp?` · <span style="color:var(--amber)">${lbs(L.sp)} sin precio</span>`:""}</div></div><span class="kbal"><b style="color:${kBalCol(L.bal)}">${money(Math.abs(L.bal))}</b><small>${kBalTxt(L.bal)}</small></span></button>`).join("")}</div>`
       :`<p class="empty">${Ls.length?"Ningún cliente con ese nombre.":"Todavía no hay cuentas. Abre la primera con «＋ Cliente» o desde los nombres de abajo."}</p>`}
     ${ed?`<p style="display:flex;flex-wrap:wrap;gap:8px 16px;margin:12px 2px"><button class="link" data-a="kacc">＋ Cliente</button><button class="link" data-a="kimport">Importar desde Excel</button></p>`:""}
     ${loose.length&&ed?`<details class="vhist"${S.kLoose?" open":""} ontoggle="window.__kl&&window.__kl(this.open)"><summary><b>En ventas o compras sin cuenta</b><span class="muted">${loose.length}</span></summary>
@@ -1236,15 +1237,15 @@ function kDetail(L,ed){const a=L.a,t=kSums(L.E),today=vToday();
   const show=S.kAll?days:days.slice(0,20);
   const dayHtml=g=>`<div class="kdh"><b>${esc(vDayLbl(g.d))}</b><span class="muted">Saldo: <b style="color:${kBalCol(g.bal)}">${kMoney(g.bal)}</b></span></div><div class="card list">${g.es.slice().reverse().map(e=>kEntryHtml(e,ed)).join("")}</div>`;
   return `<div class="kdet"><button class="link kback" data-a="kback">‹ Clientes</button>
-  <h1 style="margin-top:8px">${esc(a.name)}</h1>${a.tel||a.nota?`<p class="lead">${[a.tel?"☎ "+esc(a.tel):"",esc(a.nota||"")].filter(Boolean).join(" · ")}</p>`:""}
+  <h1 style="margin-top:8px">${esc(a.name)}</h1>${a.tel||a.nota?`<p class="lead keep">${[a.tel?"☎ "+esc(a.tel):"",esc(a.nota||"")].filter(Boolean).join(" · ")}</p>`:""}
   <div class="card" style="padding:18px"><div class="muted" style="font-weight:700">${L.bal< -0.004?"Le debemos":"Deuda actual"}</div><div class="big" style="color:${kBalCol(L.bal)}">${money(Math.abs(L.bal))}</div>
-    <div class="muted" style="font-size:13px;margin-top:6px">Cuenta desde ${esc(fmtD(L.from))}${L.ini?` · saldo inicial ${kMoney(L.ini)}`:""}${L.sp?` · <span style="color:var(--amber)">⚠ ${lbs(L.sp)} de ventas sin precio (no suman)</span>`:""}</div></div>
-  ${ed?`<div class="kact"><button class="btn red" data-a="kadd" data-k="abono">💵 Abono</button><button class="btn" data-a="kadd" data-k="cerdo">🐖 Cerdos sin factura</button><button class="btn ghost" data-a="kadd" data-k="cargo">＋ Otro cargo o ajuste</button></div>`:""}
+    <div class="muted" style="font-size:13px;margin-top:6px">Cuenta desde ${esc(fmtD(L.from))}${L.ini?` · saldo inicial ${kMoney(L.ini)}`:""}${a.pv?` · 🐖 ${money(a.pv)}/lb`:""}${L.sp?` · <span style="color:var(--amber)">⚠ ${lbs(L.sp)} de ventas sin precio (no suman)</span>`:""}</div></div>
+  <div class="qa">${ed?`<button data-a="kadd" data-k="abono"><span class="qi g">💵</span>Abono</button><button data-a="kadd" data-k="cerdo"><span class="qi o">🐖</span>Cerdos</button><button data-a="kadd" data-k="cargo"><span class="qi">✏️</span>Ajuste</button>`:""}<button data-a="kwa"><span class="qi g">📲</span>WhatsApp</button><button data-a="krep"><span class="qi r">🧾</span>Estado</button></div>
   <div class="card ktot">
     <div><span class="muted">Ventas</span><b>${money(t.venta)}</b></div><div><span class="muted">Compras (cruce)</span><b style="color:var(--ok)">−${money(t.compra)}</b></div>
     <div><span class="muted">Cerdos en pie</span><b>${t.cerdoV||!t.cerdoC?money(t.cerdoV):""}${t.cerdoC?`<span style="color:var(--ok)"> −${money(t.cerdoC)}</span>`:""}</b></div><div><span class="muted">Abonos</span><b style="color:var(--ok)">−${money(t.abono)}</b></div>
     ${t.cargo?`<div><span class="muted">Otros cargos</span><b>${kMoney(t.cargo)}</b></div>`:""}</div>
-  <div class="kact2"><button class="btn wa" data-a="kwa">📲 WhatsApp</button><button class="btn ghost" data-a="krep">🧾 Estado de cuenta</button></div>${a.pv?`<p class="muted" style="font-size:13px;margin:8px 2px 0">Precio del cerdo en pie para ${esc(a.name)}: ${money(a.pv)}/lb</p>`:""}
+
   <h2 style="margin-top:22px">Historial <small>${L.E.length} movimiento${L.E.length===1?"":"s"}</small></h2>
   ${days.length?show.map(dayHtml).join(""):'<p class="empty">Sin movimientos desde el inicio de la cuenta.</p>'}
   ${days.length>show.length?`<p style="text-align:center"><button class="link" data-a="kallh">Ver los ${days.length-show.length} días anteriores</button></p>`:""}
@@ -1642,7 +1643,7 @@ function viewSocios(){kSub();const m=SMON(),ed=!S.readonly;if(!K.ready)return kT
     ${line("Ventas del local",money(X.ven),"","Grupo de WhatsApp «VENTAS CARNICEROS»")}${line("Compras a Ilumán","−"+money(X.com),"var(--red)")}${line("Gastos del local","−"+money(X.gL),"var(--red)")}${tot("Queda del local",X.uLocal)}</div>
   <h2 style="margin-top:18px">🐖 Cerdos en pie</h2><div class="card list">
     ${line("Ganancia de los cerdos",kMoney(X.cer.gain),"var(--ok)",`${X.cer.n} cerdos · vendido ${money(X.cer.sale)} − costo granja ${money(X.cer.cost)}${X.sinV?` · <span style="color:var(--amber)">${X.sinV} sin cliente (no suman)</span>`:""}`)}${line("Gastos de cerdos","−"+money(X.gC),"var(--red)")}${tot("Queda de los cerdos",X.uCer)}</div>
-  <h2 style="margin-top:18px">General</h2><div class="card list">
+  <h2 style="margin-top:18px">📋 General</h2><div class="card list">
     ${line("👔 Sueldo de administrador ("+esc(X.sname)+")","−"+money(X.sueldo),"var(--red)",ed?'<button class="link" data-a="ssueldo" style="font-size:13px">Cambiar</button>':"")}${line("Gastos generales","−"+money(X.gG),"var(--red)",'<button class="link" data-a="vmode" data-id="g" style="font-size:13px">Ver gastos ›</button>')}
     <div style="background:color-mix(in srgb,var(--ok) 9%,var(--card))"><b class="grow">Utilidad a repartir</b><span class="num" style="font-size:17px">${kMoney(X.util)}</span></div></div>
   <h2 style="margin-top:22px">Reparto <small>${X.tp!==100?`<span style="color:var(--amber)">los porcentajes suman ${X.tp} %</span>`:""}</small></h2>
@@ -2585,7 +2586,7 @@ function sheetWODetail(w){const me=woForMe(w),got=woGot(w),mine=woMine(w)&&isAdm
   fm=>{const sb=fm.querySelector("[type=submit]");if(me&&!got&&!S.readonly)sb.textContent="✓ Marcar recibida";else{sb.textContent="Cerrar";sb.classList.add("ghost")}
     const ed=fm.querySelector("[data-woedit]");if(ed)ed.onclick=()=>{closeSheet();setTimeout(()=>sheetWorkOrder({...w},"",w),60)}})}
 function woSection(){const ws=activeWO();if(!ws.length&&!isAdmin())return"";
-  return `<h2>Órdenes de trabajo <small>${ws.filter(w=>woForMe(w)&&!woGot(w)).length||""}</small></h2>${isAdmin()?`<p style="margin:-2px 0 10px"><button class="link" data-a="newwo">＋ Nueva orden de trabajo</button> <span class="muted" style="font-size:13px">· o dila con el 🎤 de Inicio</span></p>`:""}
+  return `<h2>Órdenes de trabajo <small>${ws.filter(w=>woForMe(w)&&!woGot(w)).length||""}</small></h2>${isAdmin()?`<p style="margin:-2px 0 10px"><button class="link" data-a="newwo">＋ Nueva orden de trabajo</button></p>`:""}
   <div class="card list olist">${ws.map(woRow).join("")||'<div class="empty">No hay órdenes para hoy ni para los próximos días.</div>'}</div>`}
 function sheetProducts(){
   const all={};for(const b of BODEGAS){const t=bodegaStock(b.id);for(const k in t)all[k]=(all[k]||0)+Math.max(0,t[k])}
