@@ -1,23 +1,36 @@
 // Service worker: siempre intenta la versión más nueva de la red y usa la copia guardada solo sin conexión.
 // Cambia VERSION en cada publicación para que todos los teléfonos se actualicen solos.
-const VERSION = "2026-12-16-87";
+const VERSION = "2026-12-17-88";
 const CACHE = "bodegas-" + VERSION;
 
 // Notificaciones push de Firebase Cloud Messaging (llegan con la app cerrada).
-// Los mensajes traen "webpush.notification", así que el SDK los muestra solo.
-try {
-  importScripts("vendor/firebase-app-compat.js", "vendor/firebase-messaging-compat.js", "config.js");
-  firebase.initializeApp(self.FIREBASE_CONFIG);
-  firebase.messaging();
-} catch (e) {}
+// v 88: ya NO se usa el SDK de Firebase aquí. Ese SDK no muestra el aviso si cree que la app está "visible", y en el iPhone
+// la app que quedó en segundo plano (la usaron en la tarde) sigue contando como visible: los recordatorios de las 21:00 se perdían.
+// Ahora este archivo muestra cada aviso él mismo.
 // Numerito en el ícono de la app (como WhatsApp): sube con cada aviso que llega con la app cerrada;
 // al abrir la app se pone el número real de pendientes.
 const BADGE_URL = "./__badge";
 const badgeGet = () => caches.open("badge").then(c => c.match(BADGE_URL)).then(r => r ? r.text() : "0").then(t => parseInt(t, 10) || 0).catch(() => 0);
 const badgeSet = n => caches.open("badge").then(c => c.put(BADGE_URL, new Response(String(n)))).catch(() => {});
+const IOS = /iP(hone|ad|od)|Macintosh/.test((self.navigator && self.navigator.userAgent) || "");
 self.addEventListener("push", e => {
-  if (!self.navigator || !self.navigator.setAppBadge) return;
-  e.waitUntil(badgeGet().then(n => { n = n + 1; return badgeSet(n).then(() => self.navigator.setAppBadge(n)); }).catch(() => {}));
+  let d = {};
+  try { d = e.data ? e.data.json() : {}; } catch (_) { d = { notification: { body: e.data ? e.data.text() : "" } }; }
+  const n = d.notification || {};
+  const title = n.title || "Carniceros";
+  const opts = { body: n.body || "", icon: n.icon || "icons/icon-192.png", badge: n.badge || "icons/icon-192.png", tag: n.tag || "", renotify: !!n.tag,
+    vibrate: n.vibrate || [200, 100, 200, 100, 400], data: { link: (d.fcmOptions && d.fcmOptions.link) || n.click_action || "" } };
+  e.waitUntil((async () => {
+    // Con la app abierta y en pantalla (Android/computadora) no hace falta el globo: la app ya lo muestra.
+    // En el iPhone se muestra siempre (Apple corta los avisos si un push llega sin mostrarse).
+    const cs = await self.clients.matchAll({ type: "window", includeUncontrolled: true }).catch(() => []);
+    const open = !IOS && cs.some(c => c.focused && c.visibilityState === "visible");
+    if (open) cs.forEach(c => { try { c.postMessage({ push: { title, body: opts.body } }); } catch (_) {} });
+    else await self.registration.showNotification(title, opts);
+    if (self.navigator && self.navigator.setAppBadge) {
+      const k = (await badgeGet()) + 1; await badgeSet(k); await self.navigator.setAppBadge(k).catch(() => {});
+    }
+  })());
 });
 const CORE = ["./", "index.html", "config.js", "manifest.webmanifest",
   "vendor/firebase-app-compat.js", "vendor/firebase-auth-compat.js", "vendor/firebase-firestore-compat.js", "vendor/firebase-messaging-compat.js",
