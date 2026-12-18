@@ -177,6 +177,13 @@ html,body{overscroll-behavior-y:contain}
 .chip.gone{background:var(--fill);color:var(--sub)}
 textarea{min-height:80px;resize:vertical}
 /* Cuentas · Clientes */
+.seg.k6{display:flex;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}.seg.k6::-webkit-scrollbar{display:none}.seg.k6 button{flex:1 0 auto;font-size:13px;padding:7px 12px;white-space:nowrap}
+.kact2{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}.btn.wa{background:#1fa855}
+.ctbl{font-size:13px;border-top:.5px solid var(--line)}.cth,.ctr{display:grid;grid-template-columns:34px 1.1fr 1.6fr 1fr 1fr 1fr;gap:6px;padding:7px 14px;align-items:center}.cth{color:var(--sub);font-weight:600;font-size:12px}.ctr{border-top:.5px solid var(--line)}.ctr span,.cth span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ctr .num,.cth span:last-child{text-align:right}.camb{color:var(--amber);font-weight:600}
+.cfh{display:flex;gap:12px;align-items:center;padding:12px 14px}
+.cfrh,.cfr{display:grid;grid-template-columns:52px 1fr 1.6fr 1fr 30px;gap:6px;align-items:center}.cfrh{font-size:12px;color:var(--sub);font-weight:600;margin-bottom:-6px}.cfr input,.cfr select{padding:9px 8px;font-size:15px}#frows{display:grid;gap:6px}.cfx{color:var(--sub);font-size:16px}
+.cfrh.s3,.cfr.s3{grid-template-columns:2fr 70px 1fr}#srows{display:grid;gap:6px}
+.waprev{background:var(--fill);border-radius:12px;padding:10px;display:grid;justify-items:center;gap:6px}.waprev img{max-width:100%;max-height:52vh;border-radius:8px;box-shadow:0 2px 10px rgba(0,0,0,.15)}.waprev img:not([src]){display:none}
 .seg.k3{grid-template-columns:1fr 1fr 1fr}
 .vchk input{width:auto}
 .navback{position:fixed;left:0;top:50%;z-index:40;width:44px;height:44px;border-radius:50%;background:var(--card);color:var(--sub);display:grid;place-items:center;box-shadow:0 4px 16px rgba(0,0,0,.18);pointer-events:none}.navback.go{background:var(--red);color:#fff}
@@ -332,7 +339,7 @@ function render(){
   ${S.tab==="inicio"||S.tab==="tareas"||S.tab==="pedidos"||S.tab==="chat"||S.tab==="pesos"?"":`<div class="seg" role="group" aria-label="Bodega">${BODEGAS.map(b=>`<button data-a="bodega" data-id="${b.id}" aria-pressed="${S.bodega===b.id}">${b.name}</button>`).join("")}</div>`}</div></header>
   <main><div class="wrap">${S.loaded?view():'<p class="empty">Conectando con la bodega…</p>'}${S.offline&&S.quota?`<p class="muted" style="text-align:center">El servidor gratuito llegó a su límite de lecturas de hoy. Se restablece solo a las 3:00 a. m. Mientras tanto ves los últimos datos guardados.</p>`:S.offline?`<p class="muted" style="text-align:center">${window.FIREBASE_CONFIG&&window.FIREBASE_CONFIG.apiKey?"Sin conexión. Mostrando los últimos datos guardados en este teléfono.":"La app aún no está conectada al servidor."}</p>`:''}</div></main>
   ${fabHtml()}<nav class="tabs"><div class="wrap">${tabs.map(([k,l])=>`<button data-a="tab" data-id="${k}" aria-current="${S.tab===k}">${IC[k]}${badge[k]?`<span class="badge">${badge[k]}</span>`:""}${l}</button>`).join("")}</div></nav>`;
-  appBadge();navSync();
+  appBadge();navSync();{const sg=app.querySelector(".seg.k6"),b=sg&&sg.querySelector("[aria-pressed=true]");if(b)sg.scrollLeft=b.offsetLeft-(sg.clientWidth-b.offsetWidth)/2}
   const inchat=S.tab==="chat"&&!!S.chatWith&&!S.readonly;document.body.classList.toggle("inchat",inchat);
   if(inchat){const cb=app.querySelector("main .cbar");if(cb)app.appendChild(cb);chatFit();const nm=app.querySelector("main");if(nm&&keep)nm.scrollTop=keep.end?nm.scrollHeight:keep.top}
   if(hadFocus){const c=document.getElementById("cin");if(c){c.focus();const n=c.value.length;try{c.setSelectionRange(n,n)}catch(_){}}}
@@ -823,7 +830,7 @@ const VDAY=()=>S.ventasDay||todayISO();
    y "c" = Compras a distribuidores de Ilumán (grupo Pesos Ilumán). Las compras viven en la misma colección
    con id "compras-AAAA-MM-DD" (así sirven las mismas reglas); en la app su id es el día. Precios de compras:
    campo "compras" {items,names} dentro de ventasPrecios/lista. */
-const VMODE={v:{title:"Ventas del día",tab:"Ventas",lead:"Ventas del grupo de WhatsApp «VENTAS CARNICEROS» por cliente.",who:"cliente",whos:"clientes",Who:"Cliente",Whos:"Clientes",pdf:"INFORME DE VENTAS",file:"ventas",grupo:"VENTAS CARNICEROS",send:"Informe de ventas"},
+const VMODE={v:{title:"Ventas del local",tab:"Ventas",lead:"Ventas del grupo de WhatsApp «VENTAS CARNICEROS» por cliente.",who:"cliente",whos:"clientes",Who:"Cliente",Whos:"Clientes",pdf:"INFORME DE VENTAS",file:"ventas",grupo:"VENTAS CARNICEROS",send:"Informe de ventas"},
   c:{title:"Compras",tab:"Compras",lead:"Producto recibido de los distribuidores de Ilumán (grupo de WhatsApp «Pesos Ilumán»).",who:"distribuidor",whos:"distribuidores",Who:"Distribuidor",Whos:"Distribuidores",pdf:"PRODUCTO RECIBIDO",file:"compras",grupo:"Pesos Ilumán",send:"Producto recibido"}};
 let VK="v";const VM_=()=>VMODE[VK];const isC=()=>VK==="c";
 const vDocId=day=>isC()?"compras-"+day:day;
@@ -893,7 +900,7 @@ async function vPedirCorte(){need();if(!isAdmin())throw new Error("Solo administ
 const vTo=()=>S.session.user==="kevin"?"david":"kevin";
 if(!S.vOpen)S.vOpen=new Set();
 
-function viewPesos(){if(S.pk==="k")return viewClientes();const k=S.pk==="c"?"c":"v";if(vLock)return vSync(k,viewPesos0);VK=k;return viewPesos0()}
+function viewPesos(){if(S.pk==="k")return viewClientes();if(S.pk==="p")return viewCerdos();if(S.pk==="s")return viewSocios();if(S.pk==="g")return viewGastos();const k=S.pk==="c"?"c":"v";if(vLock)return vSync(k,viewPesos0);VK=k;return viewPesos0()}
 function viewPesos0(){const M=VM_();
   const day=VDAY(),today=vToday(),v=vDoc(day),cs=(v&&v.clients)||[],ed=!S.readonly;
   if(!v&&!((VK+day) in vExtra))vGet(day).then(x=>{if(x)render()});
@@ -1115,11 +1122,14 @@ async function chatFile(id,name){toast("Descargando…");const v=await getChatPh
    ventas/cuentas-AAAA-MM   {date, clients:[{id,rows:[{id,d,k:"abono"|"cerdo"|"cargo",m,n,lb,pr,dir,via,o,by,at}]}]}
    Saldo del cliente = saldo inicial + ventas − compras (cruce) ± cerdos en pie + otros cargos − abonos,
    contando desde la fecha de inicio de su cuenta. Positivo = nos debe; negativo = le debemos. */
-const K={sub:null,docs:{},ready:false,old:{v:{},c:{}},oldFrom:{v:null,c:null},busy:{}};
+const K={sub:null,docs:{},cer:{},soc:{},ready:false,old:{v:{},c:{}},oldFrom:{v:null,c:null},busy:{}};
 function kSub(){if(K.sub||!db||!isAdmin())return;
   K.sub=db.collection("ventas").where("date",">=","cuentas-").where("date","<","cuentas.").onSnapshot(snap=>{const o={};snap.docs.forEach(d=>{o[d.id]=d.data()});K.docs=o;K.ready=true;K.err="";if(sheetEl.innerHTML)return;render()},
-    err=>{console.warn("cuentas",err);K.err=errMsg(err);K.ready=true;render()})}
-function kUnsub(){if(K.sub){try{K.sub()}catch(_){}}K.sub=null;K.docs={};K.ready=false;K.old={v:{},c:{}};K.oldFrom={v:null,c:null}}
+    err=>{console.warn("cuentas",err);K.err=errMsg(err);K.ready=true;render()});
+  const u2=db.collection("ventas").where("date",">=","cerdos-").where("date","<","cerdos.").onSnapshot(snap=>{const o={};snap.docs.forEach(d=>{o[d.id.slice(7)]=d.data()});K.cer=o;if(sheetEl.innerHTML)return;render()},err=>console.warn("cerdos",err));
+  const u3=db.collection("ventas").where("date",">=","socios").where("date","<","socios.").onSnapshot(snap=>{const o={};snap.docs.forEach(d=>{o[d.id]=d.data()});K.soc=o;if(sheetEl.innerHTML)return;render()},err=>console.warn("socios",err));
+  const u1=K.sub;K.sub=()=>{u1();u2();u3()}}
+function kUnsub(){if(K.sub){try{K.sub()}catch(_){}}K.sub=null;K.docs={};K.cer={};K.soc={};K.ready=false;K.old={v:{},c:{}};K.oldFrom={v:null,c:null}}
 const kAccDoc=()=>K.docs["cuentas-clientes"]||{};
 const kAccs=()=>(kAccDoc().clients||[]).slice().sort((a,b)=>a.name.localeCompare(b.name));
 const kAcc=id=>(kAccDoc().clients||[]).find(a=>a.id===id);
@@ -1148,12 +1158,15 @@ function kLedger(a){const keys=kKeys(a),from=a.desde||"0000-00-00",E=[];
       E.push({d:day,k,amt:kind==="v"?t:-t,rows:cs.flatMap(c=>c.rows||[]),sp,o:kind==="v"?0:1})}}
   for(const r of kMovs(a.id)){if(!r.d||r.d<from)continue;const amt=r.k==="abono"?-(r.m||0):r.k==="cargo"?(r.m||0):r.k==="cerdo"?(r.dir==="c"?-1:1)*kCerdoTot(r):0;
     E.push({d:r.d,k:r.k,amt:r2(amt),r,o:2})}
+  for(const day in K.cer){if(day<from)continue;const pigs=cPigs(day).filter(p=>p.cli===a.id);if(!pigs.length)continue;
+    E.push({d:day,k:"cerdoF",amt:r2(pigs.reduce((s,p)=>s+cSale(p),0)),pigs,o:2})}
   E.sort((x,y)=>x.d<y.d?-1:x.d>y.d?1:x.o-y.o||(((x.r&&x.r.at)||0)-((y.r&&y.r.at)||0)));
   let s=r2(a.ini||0);for(const e of E){s=r2(s+e.amt);e.bal=s}
   return {a,E,ini:r2(a.ini||0),bal:s,from,sp:r2(E.reduce((x,e)=>x+(e.sp||0),0)),last:E.length?E[E.length-1].d:null}}
 const kBalAt=(L,day)=>{let s=L.ini;for(const e of L.E){if(e.d>day)break;s=e.bal}return s};
 function kSums(E){const o={venta:0,compra:0,cerdoV:0,cerdoC:0,abono:0,cargo:0,nV:0,nC:0,lbV:0,lbC:0};
   for(const e of E){if(e.k==="venta")o.venta+=e.amt;else if(e.k==="compra")o.compra-=e.amt;else if(e.k==="abono")o.abono-=e.amt;else if(e.k==="cargo")o.cargo+=e.amt;
+    else if(e.k==="cerdoF"){o.cerdoV+=e.amt;o.nV+=e.pigs.length;o.lbV+=e.pigs.reduce((s,p)=>s+(p.lb||0),0)}
     else if(e.k==="cerdo"){if(e.r.dir==="c"){o.cerdoC-=e.amt;o.nC+=e.r.n||0;o.lbC+=e.r.lb||0}else{o.cerdoV+=e.amt;o.nV+=e.r.n||0;o.lbV+=e.r.lb||0}}}
   for(const k in o)o[k]=r2(o[k]);return o}
 const kMoney=n=>n<0?"−"+money(-n):money(n);
@@ -1167,7 +1180,7 @@ function kLoose(){const used=new Set();for(const a of kAccs())for(const k of kKe
   return [...m.values()].sort((a,b)=>(b.v+b.c)-(a.v+a.c))}
 
 /* Encabezado común de Cuentas: Ventas | Compras | Clientes y el reporte general. */
-function kTop(){return `<div class="seg vseg k3" role="group" aria-label="Sección"><button data-a="vmode" data-id="v" aria-pressed="${S.pk!=="c"&&S.pk!=="k"}">Ventas</button><button data-a="vmode" data-id="c" aria-pressed="${S.pk==="c"}">Compras</button><button data-a="vmode" data-id="k" aria-pressed="${S.pk==="k"}">Clientes</button></div>
+function kTop(){return `<div class="seg vseg k6" role="group" aria-label="Sección"><button data-a="vmode" data-id="v" aria-pressed="${!S.pk||S.pk==="v"}">Ventas</button><button data-a="vmode" data-id="c" aria-pressed="${S.pk==="c"}">Compras</button><button data-a="vmode" data-id="k" aria-pressed="${S.pk==="k"}">Clientes</button><button data-a="vmode" data-id="p" aria-pressed="${S.pk==="p"}">Cerdos</button><button data-a="vmode" data-id="g" aria-pressed="${S.pk==="g"}">Gastos</button><button data-a="vmode" data-id="s" aria-pressed="${S.pk==="s"}">Socios</button></div>
   <button class="krep" data-a="kgen"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span><b>Reporte general</b><small>Ventas, compras, cerdos, abonos y deudas entre dos fechas · PDF</small></span><span class="link">›</span></button>`}
 
 function viewClientes(){kSub();const md=kMinDesde();if(md)kEnsure(md);const ed=!S.readonly;
@@ -1195,6 +1208,7 @@ function kEntryHtml(e,ed){const r=e.r||{},cls=e.amt<0?"kcr":"";let ic="",t="",su
   else if(e.k==="compra"){ic="🔁";t="Compra (cruce)";sub=e.rows.map(x=>`${esc(x.p||"—")} ${vNet(x)!==null?lbs(vNet(x)):""}${x.pr!==null&&x.pr!==undefined?" × "+money(x.pr):""}`).join("<br>")}
   else if(e.k==="cerdo"){ic="🐖";t="Cerdos en pie · "+(r.dir==="c"?"le compramos":"le vendimos");sub=`${r.n?r.n+" cerdo"+(r.n===1?"":"s")+" · ":""}${r.lb?lbs(r.lb):""}${r.pr?" × "+money(r.pr):""}${r.o?" · "+esc(r.o):""}`}
   else if(e.k==="abono"){ic="💵";t="Abono"+(r.via&&KVIA[r.via]?" · "+KVIA[r.via]:"");sub=esc(r.o||"")}
+  else if(e.k==="cerdoF"){ic="🐖";t="Cerdos en pie · "+e.pigs.length+" de la granja";sub=e.pigs.map(p=>`${p.m?"#"+esc(p.m)+" · ":""}${lbs(p.lb)} × ${money(p.pv)}`).join("<br>")}
   else if(e.k==="cargo"){ic=e.amt<0?"➖":"➕";t=e.amt<0?"Descuento o ajuste":"Otro cargo";sub=esc(r.o||"")}
   const tap=e.r&&ed?` data-a="kmov" data-id="${r.id}" style="cursor:pointer"`:e.rows?` data-a="kday" data-id="${e.d}" data-k="${e.k}" style="cursor:pointer"`:"";
   return `<div class="kent"${tap}><span class="kic">${ic}</span><div class="grow"><div>${t}</div>${sub?`<div class="muted" style="font-size:13px">${sub}</div>`:""}${r.by?`<div class="muted" style="font-size:11px">${esc(uname(r.by))}</div>`:""}</div><span class="num ${cls}">${e.amt<0?"−":"+"}${money(Math.abs(e.amt))}</span></div>`}
@@ -1207,12 +1221,12 @@ function kDetail(L,ed){const a=L.a,t=kSums(L.E),today=vToday();
   <h1 style="margin-top:8px">${esc(a.name)}</h1>${a.tel||a.nota?`<p class="lead">${[a.tel?"☎ "+esc(a.tel):"",esc(a.nota||"")].filter(Boolean).join(" · ")}</p>`:""}
   <div class="card" style="padding:18px"><div class="muted" style="font-weight:700">${L.bal< -0.004?"Le debemos":"Deuda actual"}</div><div class="big" style="color:${kBalCol(L.bal)}">${money(Math.abs(L.bal))}</div>
     <div class="muted" style="font-size:13px;margin-top:6px">Cuenta desde ${esc(fmtD(L.from))}${L.ini?` · saldo inicial ${kMoney(L.ini)}`:""}${L.sp?` · <span style="color:var(--amber)">⚠ ${lbs(L.sp)} de ventas sin precio (no suman)</span>`:""}</div></div>
-  ${ed?`<div class="kact"><button class="btn red" data-a="kadd" data-k="abono">💵 Abono</button><button class="btn" data-a="kadd" data-k="cerdo">🐖 Cerdos en pie</button><button class="btn ghost" data-a="kadd" data-k="cargo">＋ Otro cargo o ajuste</button></div>`:""}
+  ${ed?`<div class="kact"><button class="btn red" data-a="kadd" data-k="abono">💵 Abono</button><button class="btn" data-a="kadd" data-k="cerdo">🐖 Cerdos sin factura</button><button class="btn ghost" data-a="kadd" data-k="cargo">＋ Otro cargo o ajuste</button></div>`:""}
   <div class="card ktot">
     <div><span class="muted">Ventas</span><b>${money(t.venta)}</b></div><div><span class="muted">Compras (cruce)</span><b style="color:var(--ok)">−${money(t.compra)}</b></div>
     <div><span class="muted">Cerdos en pie</span><b>${t.cerdoV||!t.cerdoC?money(t.cerdoV):""}${t.cerdoC?`<span style="color:var(--ok)"> −${money(t.cerdoC)}</span>`:""}</b></div><div><span class="muted">Abonos</span><b style="color:var(--ok)">−${money(t.abono)}</b></div>
     ${t.cargo?`<div><span class="muted">Otros cargos</span><b>${kMoney(t.cargo)}</b></div>`:""}</div>
-  <div style="display:grid;gap:10px;margin-top:12px"><button class="btn ghost" data-a="krep">⬇ Estado de cuenta en PDF</button></div>
+  <div class="kact2"><button class="btn wa" data-a="kwa">📲 WhatsApp</button><button class="btn ghost" data-a="krep">⬇ Estado de cuenta</button></div>${a.pv?`<p class="muted" style="font-size:13px;margin:8px 2px 0">Precio del cerdo en pie para ${esc(a.name)}: ${money(a.pv)}/lb</p>`:""}
   <h2 style="margin-top:22px">Historial <small>${L.E.length} movimiento${L.E.length===1?"":"s"}</small></h2>
   ${days.length?show.map(dayHtml).join(""):'<p class="empty">Sin movimientos desde el inicio de la cuenta.</p>'}
   ${days.length>show.length?`<p style="text-align:center"><button class="link" data-a="kallh">Ver los ${days.length-show.length} días anteriores</button></p>`:""}
@@ -1240,13 +1254,14 @@ function sheetKAcc(id,pre){const a=id?kAcc(id):null,P=pre||{},loose=kLoose();
   <datalist id="kloose">${loose.map(g=>`<option value="${esc(g.name)}">`).join("")}</datalist>
   <div class="row"><label>Cuenta desde<input id="kde" type="date" required value="${esc(a?a.desde||"":P.first||vToday())}" max="${vToday()}"></label><label>Saldo inicial ($)<input id="kini" inputmode="decimal" value="${a&&a.ini?a.ini:""}" placeholder="0.00"></label></div>
   <p class="muted" style="font-size:13px;margin:-4px 0 0">Las ventas y compras se cuentan desde esa fecha. El saldo inicial es lo que debía al empezar ese día, sin las ventas de ese día (por ejemplo, lo que tienes en Excel). Si le debemos nosotros, ponlo con signo menos.</p>
+  <label>Precio del cerdo en pie para este cliente ($/lb)<input id="kpv" inputmode="decimal" value="${a&&a.pv?a.pv:""}" placeholder="${kPrice().v?"Si no, el general: "+money(kPrice().v):"Ej. 1.45"}"></label>
   <div class="row"><label>Teléfono (opcional)<input id="ktel" inputmode="tel" maxlength="20" value="${esc(a?a.tel||"":"")}"></label><label>Nota (opcional)<input id="kno" maxlength="120" value="${esc(a?a.nota||"":"")}"></label></div>
   ${a?`<button type="button" class="link" style="color:var(--red);justify-self:start" data-kdel="1">Borrar esta cuenta</button>`:""}`,
   async fm=>{const g=s=>fm.querySelector(s).value.trim(),name=g("#kn"),desde=g("#kde"),ini=vNum(g("#kini"))||0;if(!name)throw new Error("Escribe el nombre.");if(!desde)throw new Error("Elige desde qué fecha.");
     const alias=[...new Set(g("#kal").split(",").map(s=>s.trim()).filter(Boolean))].slice(0,12),nk=new Set([name,...alias].map(kNK));
     const clash=kAccs().find(x=>x.id!==(a&&a.id)&&[...kKeys(x)].some(k=>nk.has(k)));if(clash)throw new Error("Ese nombre ya está en la cuenta de "+clash.name+".");
     const nid=a?a.id:kNewId();
-    await kSaveAccs(cl=>{const o={id:nid,name,alias,desde,ini:r2(ini),tel:g("#ktel"),nota:g("#kno")};const i=cl.findIndex(x=>x.id===nid);if(i>=0)cl[i]={...cl[i],...o};else cl.push(o)});
+    await kSaveAccs(cl=>{const o={id:nid,name,alias,desde,ini:r2(ini),pv:vNum(g("#kpv")),tel:g("#ktel"),nota:g("#kno")};const i=cl.findIndex(x=>x.id===nid);if(i>=0)cl[i]={...cl[i],...o};else cl.push(o)});
     S.kAcc=nid;toast(a?"Cuenta guardada":"Cuenta abierta")},
   fm=>{const b=fm.querySelector("[data-kdel]");if(b)b.onclick=async()=>{const n=kMovs(a.id).length;if(!confirm(`¿Borrar la cuenta de ${a.name}${n?` y sus ${n} abonos, cerdos y cargos`:""}? Las ventas y compras no se tocan.`))return;
     try{for(const mk of kMonthKeys())if((K.docs[mk].clients||[]).some(c=>c.id===a.id))await kPutMonth(mk,cl=>{const i=cl.findIndex(c=>c.id===a.id);if(i>=0)cl.splice(i,1)});
@@ -1290,6 +1305,7 @@ const kStamp=()=>"Generado el "+new Date().toLocaleString("es-EC",{day:"numeric"
 const kMonthStart=()=>vToday().slice(0,8)+"01";
 function kRowsPDF(e){const r=e.r||{};
   if(e.k==="venta"||e.k==="compra")return [e.k==="venta"?"Venta":"Compra (cruce)",e.rows.map(x=>`${x.p||"—"} ${vNet(x)!==null?lbs(vNet(x)):""}${x.pr!==null&&x.pr!==undefined?" × "+money(x.pr)+" = "+money(vTot(x)):vTot(x)!==null?" = "+money(vTot(x)):" (sin precio)"}`).join("\n")];
+  if(e.k==="cerdoF")return ["Cerdos en pie",e.pigs.map(p=>`${p.m?"#"+p.m+" · ":""}${lbs(p.lb)} × ${money(p.pv)} = ${money(cSale(p))}`).join("\n")];
   if(e.k==="cerdo")return ["Cerdos en pie · "+(r.dir==="c"?"compra":"venta"),`${r.n?r.n+" cerdo"+(r.n===1?"":"s")+" · ":""}${r.lb?lbs(r.lb):""}${r.pr?" × "+money(r.pr):""}${r.o?"\n"+r.o:""}`];
   if(e.k==="abono")return ["Abono"+(r.via&&KVIA[r.via]?" · "+KVIA[r.via]:""),r.o||""];
   return [e.amt<0?"Descuento o ajuste":"Otro cargo",r.o||""]}
@@ -1313,13 +1329,13 @@ async function kBuildEstado(id,from,to){const a=kAcc(id);if(!a)throw new Error("
 async function kBuildGeneral(from,to){const md=kMinDesde();await kEnsure(md&&md<from?md:from);const P=await vNewDoc();
   const V=kDayDocs("v"),C=kDayDocs("c"),days=[...new Set([...Object.keys(V),...Object.keys(C)])].filter(d=>d>=from&&d<=to).sort();
   const Ls=kAccs().map(kLedger),ES=Ls.map(L=>({L,E:L.E.filter(e=>e.d>=from&&e.d<=to)})),mov={};
-  for(const {E} of ES)for(const e of E)if(e.r){const m=mov[e.d]||(mov[e.d]={cerdo:0,abono:0,n:0});if(e.k==="cerdo"){m.cerdo+=Math.abs(e.amt);m.n+=e.r.n||0}if(e.k==="abono")m.abono+=-e.amt}
+  for(const {E} of ES)for(const e of E)if(e.k==="cerdoF"){const m=mov[e.d]||(mov[e.d]={cerdo:0,abono:0,n:0});m.cerdo+=e.amt;m.n+=e.pigs.length}else if(e.r){const m=mov[e.d]||(mov[e.d]={cerdo:0,abono:0,n:0});if(e.k==="cerdo"){m.cerdo+=Math.abs(e.amt);m.n+=e.r.n||0}if(e.k==="abono")m.abono+=-e.amt}
   const allDays=[...new Set([...days,...Object.keys(mov)])].sort();if(!allDays.length&&!Ls.length)throw new Error("No hay datos en esas fechas.");
   const tv=r2(days.reduce((s,d)=>s+vDayTot(V[d]),0)),tc=r2(days.reduce((s,d)=>s+vDayTot(C[d]),0)),T=kSums(ES.flatMap(x=>x.E));
   const fin=Ls.map(L=>kBalAt(L,to)),cob=r2(fin.reduce((s,x)=>s+(x>0?x:0),0)),fav=r2(fin.reduce((s,x)=>s+(x<0?-x:0),0));
   let y=vTitle(P,VTOP-8,"Resumen");
   y=vTbl(P,{startY:y,head:[["Concepto","Detalle","Monto"]],body:[["Ventas (grupo VENTAS CARNICEROS)",days.filter(d=>V[d]&&(V[d].clients||[]).length).length+" días",money(tv)],["Compras (distribuidores de Ilumán)",days.filter(d=>C[d]&&(C[d].clients||[]).length).length+" días",money(tc)],
-    ["Cerdos en pie vendidos",T.nV+" cerdos · "+lbs(T.lbV),money(T.cerdoV)],["Cerdos en pie comprados",T.nC+" cerdos · "+lbs(T.lbC),money(T.cerdoC)],["Abonos recibidos de clientes","",money(T.abono)],
+    ["Cerdos en pie vendidos",T.nV+" cerdos · "+lbs(T.lbV),money(T.cerdoV)],["Cerdos en pie comprados",T.nC+" cerdos · "+lbs(T.lbC),money(T.cerdoC)],["Abonos recibidos de clientes","",money(T.abono)],(()=>{const x=cSumRange(from,to);return ["Ganancia de cerdos en pie (granja)",x.n+" cerdos · vendido "+money(x.sale)+" − costo "+money(x.cost),kMoney(x.gain)]})(),
     ["Por cobrar a clientes al "+fmtD(to),fin.filter(x=>x>0.004).length+" clientes",money(cob)],["A favor de clientes al "+fmtD(to),fin.filter(x=>x< -0.004).length+" clientes",money(fav)]],
     num:[2],columnStyles:{0:{fontStyle:"bold"},1:{cellWidth:150},2:{cellWidth:110}}});
   if(allDays.length){y=vTitle(P,y+4,"Día por día");
@@ -1429,6 +1445,256 @@ async function backupDownload(photos){need();if(!isAdmin())throw new Error("Solo
   out.colecciones["chat (de "+S.session.user+")"]=Object.fromEntries((S.data.chat||[]).map(m=>[m.id,Object.fromEntries(Object.entries(m).filter(([k])=>k!=="id"))]));
   const blob=new Blob([JSON.stringify(out,null,1)],{type:"application/json"}),n=Object.values(out.colecciones).reduce((a,o)=>a+Object.keys(o).length,0);
   vDownload(blob,"carniceros-copia-"+vToday()+".json");toast(`Copia descargada · ${n} registros · ${(blob.size/1048576).toFixed(1)} MB`)}
+/* ---------- Cuentas · Cerdos en pie: pedidos, facturas de la granja y ganancia ----------
+   Un documento por día en ventas/cerdos-AAAA-MM-DD {date, clients:[], pedidos:[], facturas:[], pagos:[]} (mismas reglas que ventas).
+   Pedido  {id,cli,n,marcas,lb,predio,o,by,at}
+   Factura {id,num,o,pigs:[{m,lb,pc,cli,pv}],by,at}  · lb = peso en libras (la factura viene en kilos y se convierte), pc = precio de compra $/lb,
+           cli = cuenta del cliente, pv = precio de venta $/lb (el del cliente ese día; cambiarlo después no toca lo anotado).
+   Pagos a la granja {id,m,o,by,at}. Cada cerdo con cliente se carga solo a la cuenta de ese cliente. */
+const KG=2.20462;
+const cDays=()=>Object.keys(K.cer).sort();
+const cDoc=d=>K.cer[d]||{};
+const cPigs=d=>(cDoc(d).facturas||[]).flatMap(f=>(f.pigs||[]).map((p,i)=>({...p,_f:f,_i:i})));
+const cCost=p=>r2((p.lb||0)*(p.pc||0)),cSale=p=>p.cli&&p.pv!==null&&p.pv!==undefined?r2((p.lb||0)*p.pv):0,cGain=p=>p.cli?r2(cSale(p)-cCost(p)):0;
+function cSumDay(d){const ps=cPigs(d),o={n:ps.length,lb:0,cost:0,sale:0,gain:0,sin:0,ped:(cDoc(d).pedidos||[]).reduce((a,x)=>a+(x.n||0),0),pag:(cDoc(d).pagos||[]).reduce((a,x)=>a+(x.m||0),0)};
+  for(const p of ps){o.lb+=p.lb||0;o.cost+=cCost(p);if(p.cli){o.sale+=cSale(p);o.gain+=cGain(p)}else o.sin++}for(const k of ["lb","cost","sale","gain","pag"])o[k]=r2(o[k]);return o}
+function cSumRange(a,b){const o={n:0,lb:0,cost:0,sale:0,gain:0,sin:0,ped:0,pag:0};for(const d of cDays()){if(d<a||d>b)continue;const x=cSumDay(d);for(const k in o)o[k]+=x[k]}for(const k in o)o[k]=r2(o[k]);return o}
+const cGranja=()=>{let f=0,p=0;for(const d of cDays()){const x=cSumDay(d);f+=x.cost;p+=x.pag}return {f:r2(f),p:r2(p),bal:r2(f-p),from:cDays()[0]}};
+const cAccPv=a=>a&&a.pv?a.pv:(kPrice().v||null);
+async function cPut(day,fn){need();if(!isAdmin())throw new Error("Solo administradores.");const id="cerdos-"+day,cur=JSON.parse(JSON.stringify(K.cer[day]||{}));
+  const o={pedidos:cur.pedidos||[],facturas:cur.facturas||[],pagos:cur.pagos||[]};fn(o);
+  await db.doc("ventas/"+id).set({date:id,clients:[],...o,updatedAt:Date.now(),updatedBy:S.session.user},{merge:true})}
+const CDAY=()=>S.cerDay||vToday();
+const cAccName=id=>{const a=kAcc(id);return a?a.name:"(sin cliente)"};
+function viewCerdos(){kSub();const day=CDAY(),today=vToday(),ed=!S.readonly;
+  if(!K.ready)return kTop()+`<h1>Cerdos en pie</h1><p class="empty">Cargando…</p>`;
+  const D=cDoc(day),x=cSumDay(day),ms=day.slice(0,8)+"01",mx=cSumRange(ms,day.slice(0,8)+"31"),G=cGranja();
+  const ped=(D.pedidos||[]).map(p=>`<div ${ed?`data-a="cped" data-id="${p.id}" style="cursor:pointer"`:""}><span class="kic">📝</span><div class="grow"><b>${esc(cAccName(p.cli))}</b> · ${p.n||0} cerdo${p.n===1?"":"s"}${p.marcas?" ("+esc(p.marcas)+")":""}<div class="muted" style="font-size:13px">${p.lb?"≈ "+lbs(p.lb)+" c/u · ":""}${p.predio?"Predio "+esc(p.predio):""}${p.o?" · "+esc(p.o):""}</div></div><button class="btn sm ghost" data-a="cwa" data-id="${p.id}" title="Mandar el pedido a la granja por WhatsApp">📲</button></div>`).join("");
+  const fac=(D.facturas||[]).map(f=>{const ps=f.pigs||[],cost=r2(ps.reduce((a,p)=>a+cCost(p),0)),gain=r2(ps.reduce((a,p)=>a+cGain(p),0)),sin=ps.filter(p=>!p.cli).length;
+    return `<div class="card" style="margin-top:10px"><div class="cfh" ${ed?`data-a="cfac" data-id="${f.id}" style="cursor:pointer"`:""}><div class="grow"><b>Factura ${esc(f.num||"s/n")}</b><div class="muted" style="font-size:13px">${ps.length} cerdo${ps.length===1?"":"s"} · ${lbs(r2(ps.reduce((a,p)=>a+(p.lb||0),0)))} · costo ${money(cost)}${sin?` · <span style="color:var(--amber)">${sin} sin cliente</span>`:""}</div></div><span class="kbal"><b style="color:${gain>=0?"var(--ok)":"var(--red)"}">${kMoney(gain)}</b><small>ganancia</small></span></div>
+      <div class="ctbl"><div class="cth"><span>#</span><span>Lb</span><span>Cliente</span><span>Compra</span><span>Venta</span><span>Gana</span></div>${ps.map(p=>`<div class="ctr"><span><b>${esc(p.m||"")}</b></span><span>${(+p.lb||0).toLocaleString("es-EC",{maximumFractionDigits:1})}</span><span class="${p.cli?"":"camb"}">${esc(p.cli?cAccName(p.cli):"Sin cliente")}</span><span>${money(p.pc)}</span><span>${p.cli?money(p.pv):"—"}</span><span class="num">${p.cli?kMoney(cGain(p)):"—"}</span></div>`).join("")}</div></div>`}).join("");
+  const pag=(D.pagos||[]).map(p=>`<div ${ed?`data-a="cpag" data-id="${p.id}" style="cursor:pointer"`:""}><span class="kic">💵</span><div class="grow">Pago a la granja<div class="muted" style="font-size:13px">${esc(p.o||"")}</div></div><span class="num kcr" style="color:var(--ok)">−${money(p.m)}</span></div>`).join("");
+  const week=[];for(let i=0;i<14;i++){const d=vShift(today,-i);if(K.cer[d]&&d!==day)week.push(d)}
+  return kTop()+`<h1>Cerdos en pie</h1><p class="lead">Pedidos a la granja, sus facturas (en kilos, se pasan a libras) y a qué cliente va cada cerdo. Cada cerdo se carga solo a la cuenta de su cliente.</p>
+  <div class="card vbar"><div class="vbtns"><label class="vdate" aria-label="Día"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><input type="date" id="cdate" value="${day}" max="${today}"></label>${day!==today?`<button class="vcut" data-a="cgo" data-id="${today}">Volver a hoy</button>`:""}</div></div>
+  <div class="card ktot" style="margin-top:12px"><div><span class="muted">Pedidos</span><b>${x.ped} cerdo${x.ped===1?"":"s"}</b></div><div><span class="muted">Llegaron (factura)</span><b>${x.n}${x.sin?` <small style="color:var(--amber)">· ${x.sin} sin cliente</small>`:""}</b></div>
+    <div><span class="muted">Costo granja</span><b>${money(x.cost)}</b></div><div><span class="muted">Ganancia del día</span><b style="color:${x.gain>=0?"var(--ok)":"var(--red)"}">${kMoney(x.gain)}</b></div></div>
+  <h2 style="margin-top:22px">Pedidos <small>${esc(vDayLbl(day))}</small></h2>${ped?`<div class="card list">${ped}</div>`:'<p class="muted" style="margin:0 2px">Sin pedidos este día.</p>'}
+  ${ed?`<p style="margin:10px 2px"><button class="link" data-a="cped">＋ Pedido</button></p>`:""}
+  <h2 style="margin-top:22px">Facturas de la granja</h2>${fac||'<p class="muted" style="margin:0 2px">Sin facturas este día.</p>'}
+  ${ed?`<p style="margin:10px 2px"><button class="link" data-a="cfac">＋ Factura</button></p>`:""}
+  <h2 style="margin-top:22px">Cuenta con la granja</h2>
+  <div class="card list">${pag}<div><div class="grow"><b>Le debemos a la granja</b><div class="muted" style="font-size:13px">Facturas ${money(G.f)} − pagos ${money(G.p)}${G.from?" · desde "+esc(fmtD(G.from)):""}</div></div><span class="num" style="font-size:17px;color:${G.bal>0.004?"var(--red)":"var(--ok)"}">${money(Math.abs(G.bal))}</span></div></div>
+  ${ed?`<p style="margin:10px 2px"><button class="link" data-a="cpag">＋ Pago a la granja</button></p>`:""}
+  <div class="card ktot" style="margin-top:18px"><div><span class="muted">Cerdos del mes</span><b>${mx.n} · ${lbs(mx.lb)}</b></div><div><span class="muted">Ganancia del mes</span><b style="color:var(--ok)">${kMoney(mx.gain)}</b></div><div><span class="muted">Vendido del mes</span><b>${money(mx.sale)}</b></div><div><span class="muted">Costo del mes</span><b>${money(mx.cost)}</b></div></div>
+  ${week.length?`<details class="vhist"><summary><b>Otros días</b><span class="muted">${week.length}</span></summary><div class="card list" style="margin-top:8px">${week.map(d=>{const y=cSumDay(d);return `<button data-a="cgo" data-id="${d}" style="width:100%;text-align:left"><div class="grow"><b>${esc(vDayLbl(d))}</b><div class="muted" style="font-size:13px">${y.n} cerdos · costo ${money(y.cost)}</div></div><span class="num" style="color:var(--ok)">${kMoney(y.gain)}</span></button>`}).join("")}</div></details>`:""}`}
+document.addEventListener("change",e=>{if(e.target.id==="cdate"&&e.target.value){S.cerDay=e.target.value;render()}});
+const cAccOpts=sel=>`<option value="">Sin cliente todavía</option>${kAccs().map(a=>`<option value="${a.id}"${a.id===sel?" selected":""}>${esc(a.name)}</option>`).join("")}`;
+function sheetCPed(id){const day=CDAY(),p=id?(cDoc(day).pedidos||[]).find(x=>x.id===id):null,f=v=>v===null||v===undefined?"":String(v);
+  if(!kAccs().length)return toast("Primero abre la cuenta del cliente en Clientes.");
+  openSheet(`<h3>${p?"Editar pedido":"Nuevo pedido"} · ${esc(vDayLbl(day))}</h3>
+  <label>Cliente<select id="pc" required>${cAccOpts(p&&p.cli)}</select></label>
+  <div class="row"><label>Cerdos<input id="pn" inputmode="numeric" required value="${esc(f(p&&p.n))}" placeholder="15"></label><label>Marcados<input id="pm" maxlength="40" value="${esc(f(p&&p.marcas))}" placeholder="1 al 15, o A B C"></label></div>
+  <div class="row"><label>Peso de cada uno (lb, aprox.)<input id="pl" inputmode="decimal" value="${esc(f(p&&p.lb))}" placeholder="Ej. 220"></label><label>Predio<input id="pp" maxlength="60" value="${esc(f(p&&p.predio))}" placeholder="Ej. José Segovia"></label></div>
+  <label>Nota (opcional)<input id="po" maxlength="160" value="${esc(f(p&&p.o))}"></label>
+  ${p?`<button type="button" class="link" style="color:var(--red);justify-self:start" data-del="1">Quitar este pedido</button>`:""}`,
+  async fm=>{const g=s=>fm.querySelector(s).value.trim(),o={id:p?p.id:kNewId(),cli:g("#pc"),n:vNum(g("#pn"))||0,marcas:g("#pm"),lb:vNum(g("#pl")),predio:g("#pp"),o:g("#po"),by:p?p.by:S.session.user,at:p?p.at:Date.now()};
+    if(!o.cli)throw new Error("Elige el cliente.");if(!o.n)throw new Error("¿Cuántos cerdos?");
+    await cPut(day,d=>{const i=d.pedidos.findIndex(x=>x.id===o.id);if(i>=0)d.pedidos[i]=o;else d.pedidos.push(o)});toast("Pedido guardado")},
+  fm=>{const b=fm.querySelector("[data-del]");if(b)b.onclick=async()=>{if(!confirm("¿Quitar este pedido?"))return;try{await cPut(day,d=>{d.pedidos=d.pedidos.filter(x=>x.id!==id)});closeSheet()}catch(e){toast(errMsg(e))}}})}
+function cPedText(p,day){return `*Pedido Carniceros · ${fmtD(day)}*\n${p.n} cerdo${p.n===1?"":"s"}${p.marcas?" ("+p.marcas+")":""}${p.lb?"\nPeso: ≈ "+p.lb+" lb c/u":""}${p.predio?"\nPredio: "+p.predio:""}${p.o?"\n"+p.o:""}`}
+const waOpen=t=>{const u="https://wa.me/?text="+encodeURIComponent(t);const w=window.open(u,"_blank");if(!w)location.href=u};
+/* Factura: los pesos llegan en kilos y se guardan en libras. Se pueden pegar varias líneas «marca peso». */
+function sheetCFac(id){const day=CDAY(),f0=id?(cDoc(day).facturas||[]).find(x=>x.id===id):null,P=kPrice();
+  const unit=(f0&&f0.u)||S.cUnit||"kg",pigs=f0?f0.pigs:[],peds=cDoc(day).pedidos||[];
+  const rowH=(p,i)=>`<div class="cfr" data-i="${i}"><input data-k="m" value="${esc(p.m||"")}" placeholder="#" maxlength="8"><input data-k="w" inputmode="decimal" value="${p.w!==undefined&&p.w!==null&&(f0?f0.u:unit)===unit?p.w:p.lb?r2(unit==="kg"?p.lb/KG:p.lb):""}" placeholder="peso"><select data-k="cli">${cAccOpts(p.cli)}</select><input data-k="pv" inputmode="decimal" value="${p.pv!==undefined&&p.pv!==null?p.pv:""}" placeholder="venta $/lb"><button type="button" class="cfx" data-x="1" aria-label="Quitar">✕</button></div>`;
+  const pc0=f0&&pigs.length?pigs[0].pc:P.c,pIn=f0&&f0.pIn!==undefined&&f0.u===unit?f0.pIn:pc0?r2(unit==="kg"?pc0*KG:pc0):"";
+  openSheet(`<h3>${f0?"Editar factura":"Factura de la granja"} · ${esc(vDayLbl(day))}</h3>
+  <div class="row"><label>N.º de factura<input id="fn" maxlength="30" value="${esc(f0?f0.num||"":"")}" placeholder="Ej. 001-002-1234"></label><label>La factura viene en<select id="fu"><option value="kg"${unit==="kg"?" selected":""}>Kilos</option><option value="lb"${unit==="lb"?" selected":""}>Libras</option></select></label></div>
+  <div class="row"><label>Precio de compra<input id="fp" inputmode="decimal" required value="${pIn}" placeholder="0.00"></label><label>&nbsp;<span class="muted" id="fpu" style="padding:12px 0">${unit==="kg"?"$ por kilo":"$ por libra"}</span></label></div>
+  <p class="muted" style="margin:-4px 0 0;font-size:13px">Cada cerdo: marca, peso (en ${unit==="kg"?"kilos":"libras"}), a qué cliente va y su precio de venta por libra (se pone solo el del cliente).</p>
+  <div class="cfrh"><span>#</span><span>Peso</span><span>Cliente</span><span>Venta $/lb</span><span></span></div><div id="frows">${(pigs.length?pigs:[{}]).map(rowH).join("")}</div>
+  <div style="display:flex;gap:16px;flex-wrap:wrap"><button type="button" class="link" data-add="1">＋ Cerdo</button><button type="button" class="link" data-paste="1">Pegar lista</button>${peds.length?`<button type="button" class="link" data-fill="1">Llenar con los pedidos</button>`:""}</div>
+  <div id="fpaste" hidden><textarea id="fpt" rows="5" placeholder="1 102.5&#10;2 98.3&#10;A 110" style="font-family:ui-monospace,monospace;font-size:13px"></textarea><button type="button" class="btn sm" data-pok="1" style="margin-top:6px">Agregar estas líneas</button></div>
+  <p class="muted" id="fcalc" style="margin:0;font-size:14px"></p>
+  <label>Nota (opcional)<input id="fo" maxlength="160" value="${esc(f0?f0.o||"":"")}" placeholder="Ej. vinieron mezclados con los de otro predio"></label>
+  ${f0?`<button type="button" class="link" style="color:var(--red);justify-self:start" data-del="1">Quitar esta factura</button>`:""}`,
+  async fm=>{const u=fm.querySelector("#fu").value,pcRaw=vNum(fm.querySelector("#fp").value);if(pcRaw===null)throw new Error("Escribe el precio de compra.");const pcx=u==="kg"?Math.round(pcRaw/KG*10000)/10000:pcRaw;const rows=[...fm.querySelectorAll(".cfr")].map(r=>{const q=k=>r.querySelector(`[data-k=${k}]`).value.trim();const w=vNum(q("w"));
+      return {m:q("m"),w,lb:w===null?null:Math.round((u==="kg"?w*KG:w)*100)/100,pc:pcx,cli:q("cli"),pv:vNum(q("pv"))}}).filter(r=>r.m||r.lb);
+    if(!rows.length)throw new Error("Agrega al menos un cerdo.");if(rows.some(r=>r.lb===null))throw new Error("Falta el peso de algún cerdo.");
+    for(const r of rows){if(r.cli&&r.pv===null)r.pv=cAccPv(kAcc(r.cli));if(!r.cli)r.pv=null}
+    const o={id:f0?f0.id:kNewId(),u,pIn:pcRaw,num:fm.querySelector("#fn").value.trim(),o:fm.querySelector("#fo").value.trim(),pigs:rows,by:f0?f0.by:S.session.user,at:f0?f0.at:Date.now()};S.cUnit=u;
+    await cPut(day,d=>{const i=d.facturas.findIndex(x=>x.id===o.id);if(i>=0)d.facturas[i]=o;else d.facturas.push(o)});
+    if(pcx!==P.c)await kSaveAccs(()=>({cerdo:{...P,c:pcx,at:Date.now(),by:S.session.user}}));toast("Factura guardada")},
+  fm=>{const box=fm.querySelector("#frows"),upd=()=>{const u=fm.querySelector("#fu").value,pcR=vNum(fm.querySelector("#fp").value),pc=pcR===null?null:(u==="kg"?pcR/KG:pcR);let lb=0,cost=0,sale=0,n=0,gn=0;
+      fm.querySelectorAll(".cfr").forEach(r=>{const w=vNum(r.querySelector("[data-k=w]").value);if(w===null)return;n++;const l=u==="kg"?w*KG:w;lb+=l;const pv=vNum(r.querySelector("[data-k=pv]").value);if(pc!==null)cost+=l*pc;if(r.querySelector("[data-k=cli]").value&&pv!==null){sale+=l*pv;if(pc!==null)gn+=l*(pv-pc)}});
+      fm.querySelector("#fpu").textContent=u==="kg"?"$ por kilo"+(pc!==null?" = "+money(pc)+"/lb":""):"$ por libra";
+      fm.querySelector("#fcalc").innerHTML=n?`${n} cerdo${n===1?"":"s"} · <b>${lbs(r2(lb))}</b> · costo ${money(cost)} · venta ${money(sale)} · ganancia <b style="color:var(--ok)">${kMoney(r2(gn))}</b>`:""};
+    const add=p=>{const d=document.createElement("div");d.innerHTML=rowH(p||{},0);box.appendChild(d.firstChild);upd()};
+    fm.addEventListener("input",upd);fm.addEventListener("change",e=>{if(e.target.dataset.k==="cli"){const pv=e.target.parentNode.querySelector("[data-k=pv]");const a=kAcc(e.target.value);if(a&&!pv.value){const x=cAccPv(a);if(x)pv.value=x}}
+      if(e.target.id==="fu"){const u=e.target.value,f=u==="kg"?1/KG:KG;fm.querySelectorAll("[data-k=w]").forEach(i=>{const v=vNum(i.value);if(v!==null)i.value=r2(v*f)});const fp=fm.querySelector("#fp"),v=vNum(fp.value);if(v!==null)fp.value=r2(u==="kg"?v*KG:v/KG);
+        fm.querySelector(".cfrh span:nth-child(2)").textContent="Peso"}upd()});
+    box.addEventListener("click",e=>{if(e.target.dataset.x){e.target.parentNode.remove();if(!box.children.length)add();upd()}});
+    fm.querySelector("[data-add]").onclick=()=>{add();box.lastChild.querySelector("input").focus()};
+    fm.querySelector("[data-paste]").onclick=()=>{const p=fm.querySelector("#fpaste");p.hidden=!p.hidden;if(!p.hidden)fm.querySelector("#fpt").focus()};
+    fm.querySelector("[data-pok]").onclick=()=>{const u=fm.querySelector("#fu").value;const ls=fm.querySelector("#fpt").value.split(/\n/).map(l=>l.trim()).filter(Boolean);
+      [...box.children].forEach(r=>{if(!r.querySelector("[data-k=w]").value&&!r.querySelector("[data-k=m]").value)r.remove()});
+      for(const l of ls){const m=l.match(/^([A-Za-z0-9]+)[\s;,\t]+([\d.,]+)/)||l.match(/^()([\d.,]+)$/);if(!m)continue;const w=vNum(m[2]);add({m:m[1],lb:w===null?null:(u==="kg"?w*KG:w)})}
+      fm.querySelector("#fpt").value="";fm.querySelector("#fpaste").hidden=true;upd()};
+    const fill=fm.querySelector("[data-fill]");if(fill)fill.onclick=()=>{const rows=[...box.children];let k=0;
+      for(const p of peds){const ms=cMarks(p.marcas,p.n);for(const m of ms){let r=rows[k++];if(!r){add({});r=box.lastChild}r.querySelector("[data-k=m]").value=r.querySelector("[data-k=m]").value||m;r.querySelector("[data-k=cli]").value=p.cli;const pv=r.querySelector("[data-k=pv]");if(!pv.value){const x=cAccPv(kAcc(p.cli));if(x)pv.value=x}}}upd()};
+    const b=fm.querySelector("[data-del]");if(b)b.onclick=async()=>{if(!confirm("¿Quitar esta factura y sus cerdos? Se quitan también de las cuentas de los clientes."))return;try{await cPut(day,d=>{d.facturas=d.facturas.filter(x=>x.id!==id)});closeSheet()}catch(e){toast(errMsg(e))}};
+    upd()})}
+/* "1 al 15", "1-15", "A B C", "A,B,C" → lista de marcas; si no se entiende, numera 1..n. */
+function cMarks(s,n){s=String(s||"").trim();let m=s.match(/^(\d+)\s*(?:-|a|al|hasta)\s*(\d+)$/i);if(m){const a=+m[1],b=+m[2],o=[];for(let i=a;i<=b&&o.length<200;i++)o.push(String(i));return o}
+  const parts=s.split(/[\s,;]+/).filter(Boolean);if(parts.length>1)return parts;const o=[];for(let i=1;i<=(n||0);i++)o.push(String(i));return o}
+function sheetCPag(id){const day=CDAY(),p=id?(cDoc(day).pagos||[]).find(x=>x.id===id):null;
+  openSheet(`<h3>${p?"Editar pago":"Pago a la granja"} · ${esc(vDayLbl(day))}</h3><label>Monto ($)<input id="gm" inputmode="decimal" required value="${p?p.m:""}"></label><label>Nota (opcional)<input id="go" maxlength="120" value="${esc(p?p.o||"":"")}" placeholder="Ej. transferencia factura 1234"></label>
+  ${p?`<button type="button" class="link" style="color:var(--red);justify-self:start" data-del="1">Quitar este pago</button>`:""}`,
+  async fm=>{const m=vNum(fm.querySelector("#gm").value);if(!m)throw new Error("Escribe el monto.");const o={id:p?p.id:kNewId(),m:r2(m),o:fm.querySelector("#go").value.trim(),by:S.session.user,at:p?p.at:Date.now()};
+    await cPut(day,d=>{const i=d.pagos.findIndex(x=>x.id===o.id);if(i>=0)d.pagos[i]=o;else d.pagos.push(o)});toast("Pago guardado")},
+  fm=>{const b=fm.querySelector("[data-del]");if(b)b.onclick=async()=>{if(!confirm("¿Quitar este pago?"))return;try{await cPut(day,d=>{d.pagos=d.pagos.filter(x=>x.id!==id)});closeSheet()}catch(e){toast(errMsg(e))}}})}
+
+/* ---------- Cuentas · Socios: ganancia del mes, sueldo de administrador, gastos, reparto y anticipos ----------
+   ventas/socios {date:"socios",clients:[],socios:[{id,name,pct,cap}],sueldo:{name,m}}
+   ventas/socios-AAAA-MM {date,clients:[],gastos:[{id,d,o,m}],anticipos:[{id,d,socio,m,o}],sueldo (si ese mes fue distinto)} */
+const SOC0=[{id:"kevin",name:"Kevin",pct:23.3,cap:0},{id:"evegio",name:"Evelyn y Giovanni",pct:23.3,cap:0},{id:"david",name:"David",pct:23.3,cap:0},{id:"maura",name:"Maura",pct:15.05,cap:0},{id:"lenin",name:"Lenin",pct:15.05,cap:0}];
+const sCfg=()=>{const d=K.soc.socios||{};return {socios:d.socios&&d.socios.length?d.socios:SOC0,sueldo:d.sueldo||{name:"Kevin",m:0}}};
+const SMON=()=>S.socMes||vToday().slice(0,7);
+const sMonDoc=m=>K.soc["socios-"+m]||{};
+const mEnd=m=>{const d=new Date(m+"-01T00:00:00");d.setMonth(d.getMonth()+1);d.setDate(0);return isoD(d)};
+async function sPut(id,fn,base){need();if(!isAdmin())throw new Error("Solo administradores.");const cur=JSON.parse(JSON.stringify(K.soc[id]||base||{}));fn(cur);
+  await db.doc("ventas/"+id).set({...cur,date:id,clients:[],updatedAt:Date.now(),updatedBy:S.session.user},{merge:true})}
+const GCAT={local:"Local",cerdos:"Cerdos",general:"General"};
+function sCalc(m){const a=m+"-01",b=mEnd(m),C=sCfg(),M=sMonDoc(m),V=kDayDocs("v"),Cp=kDayDocs("c");
+  const days=k=>Object.keys(k).filter(d=>d>=a&&d<=b);const ven=r2(days(V).reduce((s,d)=>s+vDayTot(V[d]),0)),com=r2(days(Cp).reduce((s,d)=>s+vDayTot(Cp[d]),0)),cer=cSumRange(a,b);
+  const sueldo=M.sueldo!==undefined&&M.sueldo!==null?M.sueldo:(C.sueldo.m||0),gs=M.gastos||[],gc=k=>r2(gs.filter(g=>(g.cat||"general")===k).reduce((s,g)=>s+(g.m||0),0));
+  const gL=gc("local"),gC=gc("cerdos"),gG=gc("general"),gastos=r2(gL+gC+gG),carne=r2(ven-com),uLocal=r2(carne-gL),uCer=r2(cer.gain-gC);
+  const util=r2(uLocal+uCer-sueldo-gG),tp=C.socios.reduce((s,x)=>s+(x.pct||0),0);
+  const rep=C.socios.map(x=>{const le=r2(util*(x.pct||0)/100),an=r2((M.anticipos||[]).filter(z=>z.socio===x.id).reduce((s,z)=>s+(z.m||0),0));return {...x,le,an,ent:r2(le-an)}});
+  return {a,b,ven,com,carne,cer,sueldo,sname:C.sueldo.name||"Administrador",gastos,gL,gC,gG,uLocal,uCer,util,rep,tp:r2(tp),cap:r2(C.socios.reduce((s,x)=>s+(x.cap||0),0)),M,sinV:cer.sin}}
+function sMonthBar(m,id){return `<div class="card vbar"><div class="vbtns"><label class="vdate" aria-label="Mes"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><input type="month" id="smes" value="${m}" max="${vToday().slice(0,7)}"></label></div></div>`}
+const sMonName=m=>new Date(m+"-01T00:00:00").toLocaleDateString("es-EC",{month:"long",year:"numeric"});
+function viewGastos(){kSub();const m=SMON(),ed=!S.readonly;if(!K.ready)return kTop()+`<h1>Gastos</h1><p class="empty">Cargando…</p>`;
+  const X=sCalc(m),gs=(X.M.gastos||[]).slice().sort((x,y)=>y.d<x.d?-1:y.d>x.d?1:0);
+  return kTop()+`<h1>Gastos</h1><p class="lead">Lo que se gasta cada mes, separado en local, cerdos o general. Se resta de las utilidades en Socios.</p>${sMonthBar(m)}
+  <div class="card" style="padding:18px;margin-top:12px"><div class="muted" style="font-weight:700">Gastos de ${esc(sMonName(m))}</div><div class="big" style="color:var(--red)">${money(X.gastos)}</div></div>
+  <div class="card ktot" style="margin-top:12px"><div><span class="muted">🏪 Local</span><b>${money(X.gL)}</b></div><div><span class="muted">🐖 Cerdos</span><b>${money(X.gC)}</b></div><div><span class="muted">General</span><b>${money(X.gG)}</b></div><div><span class="muted">👔 Sueldo admin.</span><b>${money(X.sueldo)}</b></div></div>
+  ${ed?`<div class="kact2" style="grid-template-columns:1fr"><button class="btn red" data-a="sgasto">＋ Gasto</button></div>`:""}
+  <h2 style="margin-top:22px">Del mes <small>${gs.length} gasto${gs.length===1?"":"s"}</small></h2>
+  ${gs.length?`<div class="card list">${gs.map(g=>`<div ${ed?`data-a="sgasto" data-id="${g.id}" style="cursor:pointer"`:""}><div class="grow">${esc(g.o||"Gasto")}<div class="muted" style="font-size:13px">${esc(fmtD(g.d))} · ${GCAT[g.cat||"general"]}${g.by?" · "+esc(uname(g.by)):""}</div></div><span class="num" style="color:var(--red)">−${money(g.m)}</span></div>`).join("")}</div>`:'<p class="empty">Sin gastos este mes.</p>'}`}
+function viewSocios(){kSub();const m=SMON(),ed=!S.readonly;if(!K.ready)return kTop()+`<h1>Socios</h1><p class="empty">Cargando…</p>`;
+  kEnsure(m+"-01");const X=sCalc(m),M=X.M,mn=sMonName(m);
+  const line=(l,v,c,sub)=>`<div><div class="grow">${l}${sub?`<div class="muted" style="font-size:13px">${sub}</div>`:""}</div><span class="num" style="${c?"color:"+c:""}">${v}</span></div>`;
+  const tot=(l,v)=>`<div style="background:var(--fill)"><b class="grow">${l}</b><span class="num">${kMoney(v)}</span></div>`;
+  return kTop()+`<h1>Socios</h1><p class="lead">Cierre del mes: lo que dejó el local y los cerdos, menos sueldo de administrador y gastos, y lo que le toca a cada socio.</p>${sMonthBar(m)}
+  <div class="card" style="padding:18px;margin-top:12px"><div class="muted" style="font-weight:700">Utilidad de ${esc(mn)}</div><div class="big" style="color:${X.util>=0?"var(--ok)":"var(--red)"}">${kMoney(X.util)}</div></div>
+  <h2 style="margin-top:22px">🏪 Local</h2><div class="card list">
+    ${line("Ventas del local",money(X.ven),"","Grupo de WhatsApp «VENTAS CARNICEROS»")}${line("Compras a Ilumán","−"+money(X.com),"var(--red)")}${line("Gastos del local","−"+money(X.gL),"var(--red)")}${tot("Queda del local",X.uLocal)}</div>
+  <h2 style="margin-top:18px">🐖 Cerdos en pie</h2><div class="card list">
+    ${line("Ganancia de los cerdos",kMoney(X.cer.gain),"var(--ok)",`${X.cer.n} cerdos · vendido ${money(X.cer.sale)} − costo granja ${money(X.cer.cost)}${X.sinV?` · <span style="color:var(--amber)">${X.sinV} sin cliente (no suman)</span>`:""}`)}${line("Gastos de cerdos","−"+money(X.gC),"var(--red)")}${tot("Queda de los cerdos",X.uCer)}</div>
+  <h2 style="margin-top:18px">General</h2><div class="card list">
+    ${line("👔 Sueldo de administrador ("+esc(X.sname)+")","−"+money(X.sueldo),"var(--red)",ed?'<button class="link" data-a="ssueldo" style="font-size:13px">Cambiar</button>':"")}${line("Gastos generales","−"+money(X.gG),"var(--red)",'<button class="link" data-a="vmode" data-id="g" style="font-size:13px">Ver gastos ›</button>')}
+    <div style="background:color-mix(in srgb,var(--ok) 9%,var(--card))"><b class="grow">Utilidad a repartir</b><span class="num" style="font-size:17px">${kMoney(X.util)}</span></div></div>
+  <h2 style="margin-top:22px">Reparto <small>${X.tp!==100?`<span style="color:var(--amber)">los porcentajes suman ${X.tp} %</span>`:""}</small></h2>
+  <div class="card list">${X.rep.map(r=>`<div><div class="grow"><b>${esc(r.name)}</b><div class="muted" style="font-size:13px">${r.pct} % · le toca ${kMoney(r.le)}${r.an?` · anticipos −${money(r.an)}`:""}</div></div><span class="kbal"><b>${kMoney(r.ent)}</b><small>a entregar</small></span></div>`).join("")}</div>
+  ${(M.anticipos||[]).length?`<h2 style="margin-top:18px">Anticipos del mes</h2><div class="card list">${M.anticipos.map(z=>`<div ${ed?`data-a="santi" data-id="${z.id}" style="cursor:pointer"`:""}><div class="grow">${esc((X.rep.find(r=>r.id===z.socio)||{name:z.socio}).name)}<div class="muted" style="font-size:13px">${esc(fmtD(z.d))}${z.o?" · "+esc(z.o):""}</div></div><span class="num">${money(z.m)}</span></div>`).join("")}</div>`:""}
+  ${ed?`<p style="margin:10px 2px;display:flex;gap:16px;flex-wrap:wrap"><button class="link" data-a="santi">＋ Anticipo de un socio</button><button class="link" data-a="ssocios">Socios, porcentajes y capital</button></p>`:""}
+  <div class="card list" style="margin-top:12px">${line("Capital total",money(X.cap),"",X.rep.filter(r=>r.cap).map(r=>esc(r.name)+" "+money(r.cap)).join(" · ")||"Sin capital anotado")}</div>
+  <div style="display:grid;gap:10px;margin-top:18px"><button class="btn red" data-a="spdf">⬇ Balance del mes en PDF</button></div>`}
+document.addEventListener("change",e=>{if(e.target.id==="smes"&&e.target.value){S.socMes=e.target.value;render()}});
+function sheetSSocios(){const C=sCfg();
+  openSheet(`<h3>Socios</h3><p class="muted" style="margin:0">Nombre, porcentaje de las utilidades y capital que puso cada uno. Los porcentajes deben sumar 100.</p>
+  <div class="cfrh s3"><span>Socio</span><span>%</span><span>Capital $</span></div><div id="srows">${C.socios.map(x=>`<div class="cfr s3" data-id="${esc(x.id)}"><input data-k="n" value="${esc(x.name)}" maxlength="40"><input data-k="p" inputmode="decimal" value="${x.pct}"><input data-k="c" inputmode="decimal" value="${x.cap||""}" placeholder="0"></div>`).join("")}</div>
+  <button type="button" class="link" style="justify-self:start" data-add="1">＋ Socio</button><p class="muted" id="ssum" style="margin:0"></p>`,
+  async fm=>{const rows=[...fm.querySelectorAll("#srows .cfr")].map(r=>({id:r.dataset.id||kNewId(),name:r.querySelector("[data-k=n]").value.trim(),pct:vNum(r.querySelector("[data-k=p]").value)||0,cap:vNum(r.querySelector("[data-k=c]").value)||0})).filter(x=>x.name);
+    const t=r2(rows.reduce((s,x)=>s+x.pct,0));if(Math.abs(t-100)>0.05&&!confirm("Los porcentajes suman "+t+" %, no 100. ¿Guardar igual?"))throw new Error("Revisa los porcentajes.");
+    await sPut("socios",d=>{d.socios=rows});toast("Socios guardados")},
+  fm=>{const u=()=>{const t=r2([...fm.querySelectorAll("[data-k=p]")].reduce((s,i)=>s+(vNum(i.value)||0),0));fm.querySelector("#ssum").textContent="Suman "+t+" %"};fm.addEventListener("input",u);u();
+    fm.querySelector("[data-add]").onclick=()=>{const d=document.createElement("div");d.className="cfr s3";d.innerHTML=`<input data-k="n" maxlength="40" placeholder="Nombre"><input data-k="p" inputmode="decimal" placeholder="%"><input data-k="c" inputmode="decimal" placeholder="0">`;fm.querySelector("#srows").appendChild(d)}})}
+function sheetSSueldo(){const m=SMON(),C=sCfg(),M=sMonDoc(m);
+  openSheet(`<h3>Sueldo de administrador</h3><div class="row"><label>Quién<input id="sn" maxlength="40" value="${esc(C.sueldo.name||"Kevin")}"></label><label>Cada mes ($)<input id="sm" inputmode="decimal" value="${C.sueldo.m||""}" placeholder="Ej. 450"></label></div>
+  <label>Solo en este mes ($, opcional)<input id="sx" inputmode="decimal" value="${M.sueldo!==undefined&&M.sueldo!==null?M.sueldo:""}" placeholder="Vacío = el de cada mes"></label>`,
+  async fm=>{const n=fm.querySelector("#sn").value.trim()||"Administrador",v=vNum(fm.querySelector("#sm").value)||0,x=vNum(fm.querySelector("#sx").value);
+    await sPut("socios",d=>{d.sueldo={name:n,m:v};if(!d.socios||!d.socios.length)d.socios=SOC0});await sPut("socios-"+m,d=>{d.sueldo=x});toast("Guardado")})}
+function sheetSItem(kind,id){const m=SMON(),M=sMonDoc(m),list=kind==="g"?(M.gastos||[]):(M.anticipos||[]),it=id?list.find(x=>x.id===id):null,today=vToday(),def=today.slice(0,7)===m?today:mEnd(m);
+  openSheet(`<h3>${kind==="g"?(it?"Editar gasto":"Nuevo gasto"):(it?"Editar anticipo":"Anticipo de un socio")}</h3>
+  ${kind==="a"?`<label>Socio<select id="ss">${sCfg().socios.map(x=>`<option value="${esc(x.id)}"${it&&it.socio===x.id?" selected":""}>${esc(x.name)}</option>`).join("")}</select></label>`:""}
+  ${kind==="g"?`<label>De qué es<select id="sc">${Object.entries(GCAT).map(([k,l])=>`<option value="${k}"${(it?it.cat||"general":S.gCat||"local")===k?" selected":""}>${l}</option>`).join("")}</select></label>`:""}
+  <div class="row"><label>Fecha<input id="sd" type="date" required value="${it?it.d:def}" min="${m}-01" max="${mEnd(m)}"></label><label>Monto ($)<input id="sv" inputmode="decimal" required value="${it?it.m:""}"></label></div>
+  <label>${kind==="g"?"Concepto":"Nota (opcional)"}<input id="so" maxlength="120" value="${esc(it?it.o||"":"")}" placeholder="${kind==="g"?"Ej. transporte, luz, gaveta":""}"></label>
+  ${it?`<button type="button" class="link" style="color:var(--red);justify-self:start" data-del="1">Quitar</button>`:""}`,
+  async fm=>{const v=vNum(fm.querySelector("#sv").value);if(!v)throw new Error("Escribe el monto.");const o={id:it?it.id:kNewId(),d:fm.querySelector("#sd").value,m:r2(v),o:fm.querySelector("#so").value.trim(),by:S.session.user,at:Date.now()};
+    if(kind==="g"){if(!o.o)throw new Error("Escribe el concepto.");o.cat=fm.querySelector("#sc").value;S.gCat=o.cat}if(kind==="a")o.socio=fm.querySelector("#ss").value;const f=kind==="g"?"gastos":"anticipos";
+    await sPut("socios-"+m,d=>{d[f]=d[f]||[];const i=d[f].findIndex(x=>x.id===o.id);if(i>=0)d[f][i]=o;else d[f].push(o)});toast("Guardado")},
+  fm=>{const b=fm.querySelector("[data-del]");if(b)b.onclick=async()=>{if(!confirm("¿Quitar?"))return;const f=kind==="g"?"gastos":"anticipos";try{await sPut("socios-"+m,d=>{d[f]=(d[f]||[]).filter(x=>x.id!==id)});closeSheet()}catch(e){toast(errMsg(e))}}})}
+async function sPDF(){const m=SMON();await kEnsure(m+"-01");const X=sCalc(m),P=await vNewDoc(),mn=new Date(m+"-01T00:00:00").toLocaleDateString("es-EC",{month:"long",year:"numeric"});
+  let y=vBand(P,VTOP,"Utilidad de "+mn,kMoney(X.util),X.util>=0?[30,120,60]:VC.red);
+  y=vTitle(P,y,"Cómo sale");
+  const body=[["LOCAL","",""],["Ventas del local","Grupo VENTAS CARNICEROS",money(X.ven)],["Compras a Ilumán","","−"+money(X.com)],["Gastos del local","","−"+money(X.gL)],["Queda del local","",kMoney(X.uLocal)],
+    ["CERDOS EN PIE","",""],["Ganancia de los cerdos",X.cer.n+" cerdos · "+lbs(X.cer.lb)+" · vendido "+money(X.cer.sale)+" − costo "+money(X.cer.cost),kMoney(X.cer.gain)],["Gastos de cerdos","","−"+money(X.gC)],["Queda de los cerdos","",kMoney(X.uCer)],
+    ["GENERAL","",""],["Sueldo de administrador",X.sname,"−"+money(X.sueldo)],["Gastos generales","","−"+money(X.gG)]];
+  y=vTbl(P,{startY:y,head:[["Concepto","Detalle","Monto"]],body,foot:[["UTILIDAD A REPARTIR","",kMoney(X.util)]],footStyles:{font:P.F,fontStyle:"bold",fillColor:VC.red,textColor:255,lineWidth:0,fontSize:10},num:[2],columnStyles:{0:{fontStyle:"bold",cellWidth:150},1:{cellWidth:"auto",fontSize:8,textColor:VC.gray},2:{cellWidth:90}},
+    didParseCell:d=>{if(d.section!=="body")return;const r=body[d.row.index][0];if(/^[A-Z ]+$/.test(r)){d.cell.styles.fillColor=VC.vino;d.cell.styles.textColor=255}else if(/^Queda/.test(r))d.cell.styles.fillColor=[238,232,226]}});
+  const gs=X.M.gastos||[];if(gs.length){y=vTitle(P,y+4,"Gastos del mes");y=vTbl(P,{startY:y,head:[["Fecha","De qué es","Concepto","Monto"]],body:gs.slice().sort((a,b)=>a.d<b.d?-1:1).map(g=>[fmtD(g.d),GCAT[g.cat||"general"],g.o||"",money(g.m)]),foot:[["TOTAL","","",money(X.gastos)]],footStyles:{font:P.F,fontStyle:"bold",fillColor:VC.gold,textColor:VC.dark,lineWidth:0},num:[3]})}
+  y=vTitle(P,y+4,"Reparto entre socios");
+  y=vTbl(P,{startY:y,head:[["Socio","%","Le toca","Anticipos","A entregar","Capital"]],body:X.rep.map(r=>[r.name,r.pct+" %",kMoney(r.le),r.an?"−"+money(r.an):"—",kMoney(r.ent),r.cap?money(r.cap):"—"]),
+    foot:[["TOTAL",X.tp+" %",kMoney(r2(X.rep.reduce((s,r)=>s+r.le,0))),"−"+money(r2(X.rep.reduce((s,r)=>s+r.an,0))),kMoney(r2(X.rep.reduce((s,r)=>s+r.ent,0))),money(X.cap)]],
+    footStyles:{font:P.F,fontStyle:"bold",fillColor:VC.red,textColor:255,lineWidth:0},num:[1,2,3,4,5],columnStyles:{0:{fontStyle:"bold"}}});
+  if((X.M.anticipos||[]).length){y=vTitle(P,y+4,"Anticipos");y=vTbl(P,{startY:y,head:[["Fecha","Socio","Nota","Monto"]],body:X.M.anticipos.map(z=>[fmtD(z.d),(X.rep.find(r=>r.id===z.socio)||{name:z.socio}).name,z.o||"",money(z.m)]),num:[3]})}
+  const ds=cDays().filter(d=>d>=X.a&&d<=X.b);if(ds.length){y=vTitle(P,y+4,"Cerdos en pie día por día");vTbl(P,{startY:y,head:[["Día","Cerdos","Libras","Costo granja","Vendido","Ganancia"]],body:ds.map(d=>{const x=cSumDay(d);return [vDayLbl(d),String(x.n),lbs(x.lb),money(x.cost),money(x.sale),kMoney(x.gain)]}),
+    foot:[["TOTAL",String(X.cer.n),lbs(X.cer.lb),money(X.cer.cost),money(X.cer.sale),kMoney(X.cer.gain)]],footStyles:{font:P.F,fontStyle:"bold",fillColor:VC.gold,textColor:VC.dark,lineWidth:0},num:[1,2,3,4,5],columnStyles:{0:{fontStyle:"bold"}}})}
+  vFrame(P,"BALANCE DEL MES",mn,kStamp());const o={blob:P.doc.output("blob"),name:"balance-socios-"+m+".pdf",title:"Balance de socios · "+mn};vDownload(o.blob,o.name);toast("Balance descargado")}
+
+/* ---------- WhatsApp: la cuenta del cliente como imagen ----------
+   Se arma la imagen al abrir la ventana (así el botón comparte al instante: el teléfono lo exige) y se comparte con la hoja
+   del teléfono (WhatsApp ahí elige el contacto). Si el equipo no deja compartir imágenes: se descarga y se abre WhatsApp con el texto. */
+let waFontsOK=false;async function waFonts(){if(waFontsOK)return;try{const f1=new FontFace("BCw","url(vendor/fonts/BarlowCondensed-Bold.ttf)",{weight:"700"}),f2=new FontFace("BCw","url(vendor/fonts/BarlowCondensed-Medium.ttf)",{weight:"500"});
+  await Promise.all([f1.load(),f2.load()]);document.fonts.add(f1);document.fonts.add(f2);waFontsOK=true}catch(_){}}
+function waLines(L,kind,ref){const a=L.a,out={title:"",sub:"",items:[],prev:0,fin:0,note:""};
+  if(kind==="abono"){const e=L.E.find(e=>e.r&&e.r.id===ref);if(!e)return null;out.title="Abono recibido";out.sub=fmtD(e.d);out.prev=r2(e.bal-e.amt);out.fin=kBalAt(L,vToday());
+    out.items=[{t:"Abono"+(e.r.via&&KVIA[e.r.via]?" · "+KVIA[e.r.via]:""),d:e.r.o||"",v:e.amt}];out.note="¡Gracias! Recibimos tu abono.";return out}
+  const d=ref;out.title="Cuenta del día";out.sub=fmtD(d);out.prev=kBalAt(L,vShift(d,-1));out.fin=kBalAt(L,d);
+  for(const e of L.E.filter(e=>e.d===d)){if(e.k==="cerdoF")for(const p of e.pigs)out.items.push({t:"Cerdo "+(p.m?"#"+p.m:"")+" · "+lbs(p.lb)+" × "+money(p.pv),v:cSale(p)});
+    else if(e.k==="venta")for(const r of e.rows)out.items.push({t:(r.p||"")+" · "+(vNet(r)!==null?lbs(vNet(r)):"")+(r.pr!==null&&r.pr!==undefined?" × "+money(r.pr):""),v:vTot(r)||0});
+    else if(e.k==="compra")out.items.push({t:"Le compramos (cruce)",d:e.rows.map(r=>(r.p||"")+" "+(vNet(r)!==null?lbs(vNet(r)):"")).join(", "),v:e.amt});
+    else{const [c,dd]=kRowsPDF(e);out.items.push({t:c,d:dd,v:e.amt})}}
+  return out}
+async function waImage(a,X){await waFonts();const F=waFontsOK?"BCw":"sans-serif",W=1080,pad=64,lh=58,n=X.items.length;const H=430+Math.max(1,n)*lh+X.items.filter(i=>i.d).length*36+330;
+  const c=document.createElement("canvas");c.width=W;c.height=H;const g=c.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,W,H);
+  g.fillStyle="#1F0400";g.fillRect(0,0,W,190);g.fillStyle="#F29D02";g.fillRect(0,190,W,8);
+  try{const lg=await getLogo();if(lg){const im=new Image();im.src=lg.d;await im.decode();const w=330;g.drawImage(im,pad,50,w,w/lg.r)}}catch(_){}
+  g.textAlign="right";g.fillStyle="#fff";g.font=`700 54px ${F}`;g.fillText(X.title.toUpperCase(),W-pad,92);g.fillStyle="#F29D02";g.font=`700 34px ${F}`;g.fillText(X.sub.toUpperCase(),W-pad,142);
+  g.textAlign="left";g.fillStyle="#1F0400";g.font=`700 60px ${F}`;g.fillText(a.name,pad,280);
+  let y=340;g.font=`500 34px ${F}`;g.fillStyle="#6e645f";g.fillText("Saldo anterior",pad,y);g.textAlign="right";g.fillText(kMoney(X.prev),W-pad,y);g.textAlign="left";y+=24;
+  g.strokeStyle="#e2dad3";g.lineWidth=2;g.beginPath();g.moveTo(pad,y);g.lineTo(W-pad,y);g.stroke();y+=50;
+  if(!n){g.fillStyle="#6e645f";g.fillText("Sin movimientos este día.",pad,y);y+=lh}
+  for(const it of X.items){g.fillStyle="#1e140f";g.font=`500 36px ${F}`;let t=it.t;while(g.measureText(t).width>W-2*pad-230&&t.length>4)t=t.slice(0,-2);if(t!==it.t)t+="…";g.fillText(t,pad,y);
+    g.textAlign="right";g.font=`700 38px ${F}`;g.fillStyle=it.v<0?"#1e7a3c":"#1e140f";g.fillText((it.v<0?"− ":"+ ")+money(Math.abs(it.v)),W-pad,y);g.textAlign="left";
+    if(it.d){y+=36;g.font=`500 28px ${F}`;g.fillStyle="#8a7f79";let d=it.d.replace(/\n/g," · ");while(g.measureText(d).width>W-2*pad-230&&d.length>4)d=d.slice(0,-2);g.fillText(d,pad,y)}y+=lh}
+  y+=6;g.fillStyle=X.fin< -0.004?"#1e7a3c":"#CE0C00";g.fillRect(pad-16,y-10,W-2*pad+32,118);g.fillStyle="#fff";g.font=`700 40px ${F}`;g.fillText(X.fin< -0.004?"SALDO A TU FAVOR":"SALDO PENDIENTE",pad+10,y+66);
+  g.textAlign="right";g.font=`700 64px ${F}`;g.fillText(money(Math.abs(X.fin)),W-pad-10,y+74);g.textAlign="left";y+=160;
+  if(X.note){g.fillStyle="#1F0400";g.font=`700 36px ${F}`;g.fillText(X.note,pad,y);y+=50}
+  const H2=Math.min(H,y+60),c2=document.createElement("canvas");c2.width=W;c2.height=H2;const g2=c2.getContext("2d");g2.drawImage(c,0,0);
+  g2.fillStyle="#1F0400";g2.fillRect(0,H2-80,W,80);g2.fillStyle="#fff";g2.font=`500 28px ${F}`;g2.fillText("CARNICEROS · Natabuela e Ibarra · WhatsApp 0979 632 762",pad,H2-30);
+  return await new Promise(ok=>c2.toBlob(ok,"image/png"))}
+function waText(a,X){return `*${X.title} · ${a.name}*\n${X.sub}\nSaldo anterior: ${kMoney(X.prev)}\n${X.items.map(i=>`${i.t}: ${i.v<0?"−":"+"}${money(Math.abs(i.v))}`).join("\n")}\n*${X.fin< -0.004?"Saldo a tu favor":"Saldo pendiente"}: ${money(Math.abs(X.fin))}*${X.note?"\n"+X.note:""}\n— Carniceros`}
+function sheetWA(){const a=kAcc(S.kAcc);if(!a)return;const L=kLedger(a),abs=L.E.filter(e=>e.k==="abono").slice(-8).reverse(),days=[...new Set(L.E.map(e=>e.d))].sort().reverse().slice(0,30);
+  if(!days.includes(vToday()))days.unshift(vToday());let file=null,X=null,seq=0;
+  openSheet(`<h3>Enviar por WhatsApp · ${esc(a.name)}</h3>
+  <label>Qué enviar<select id="wk"><option value="dia">Cuenta del día</option>${abs.length?'<option value="abono">Abono recibido</option>':""}</select></label>
+  <label id="wdl">Día<select id="wd">${days.map(d=>`<option value="${d}">${esc(vDayLbl(d))}</option>`).join("")}</select></label>
+  <label id="wal" hidden>Abono<select id="wa">${abs.map(e=>`<option value="${e.r.id}">${esc(fmtD(e.d))} · ${money(-e.amt)}</option>`).join("")}</select></label>
+  <div class="waprev"><img id="wimg" alt="Vista previa"><p class="muted" id="wst" style="margin:0">Preparando la imagen…</p></div>
+  <button type="button" class="link" style="justify-self:start" data-wtxt="1">Enviar como texto</button>`,
+  async()=>{if(!file)throw new Error("Espera a que la imagen esté lista.");if(kCanShare()){try{await navigator.share({files:[file]});return}catch(e){if(e&&e.name==="AbortError")throw new Error("No se envió.");}}
+    vDownload(file,file.name);waOpen(waText(a,X));toast("Imagen descargada; adjúntala en WhatsApp")},
+  fm=>{const sub=fm.querySelector("[type=submit]");sub.textContent=kCanShare()?"📲 Compartir imagen":"⬇ Descargar y abrir WhatsApp";
+    const build=async()=>{const my=++seq,k=fm.querySelector("#wk").value;fm.querySelector("#wdl").hidden=k!=="dia";fm.querySelector("#wal").hidden=k!=="abono";file=null;sub.disabled=true;fm.querySelector("#wst").textContent="Preparando la imagen…";
+      X=waLines(L,k,k==="dia"?fm.querySelector("#wd").value:fm.querySelector("#wa").value);if(!X)return;const b=await waImage(a,X);if(my!==seq)return;
+      file=new File([b],"cuenta-"+pKey(a.name)+"-"+(k==="dia"?fm.querySelector("#wd").value:"abono")+".png",{type:"image/png"});const im=fm.querySelector("#wimg");if(im.src)URL.revokeObjectURL(im.src);im.src=URL.createObjectURL(b);fm.querySelector("#wst").textContent="";sub.disabled=false};
+    fm.addEventListener("change",e=>{if(["wk","wd","wa"].includes(e.target.id))build()});build();
+    fm.querySelector("[data-wtxt]").onclick=()=>{if(X)waOpen(waText(a,X))}})}
 window.__kl=o=>{S.kLoose=o};
 document.addEventListener("input",e=>{if(e.target.id==="kq"){S.kq=e.target.value;const p=e.target.selectionStart;render();const n=document.getElementById("kq");if(n){n.focus();try{n.setSelectionRange(p,p)}catch(_){}}}});
 document.addEventListener("change",e=>{if(e.target.id==="vdate"){if(e.target.value){S.ventasDay=e.target.value;window.scrollTo(0,0);render()}}});
@@ -2355,15 +2621,21 @@ document.addEventListener("click",async e=>{
   if(a==="undismiss"){e.stopPropagation();dismissed.delete(el.dataset.k);store.set("cx_dismissed",[...dismissed]);if(sheetEl.innerHTML){closeSheet();return sheetNotifs()}return render()}
   if(a==="ordersopen"){S.ordersOpen=!S.ordersOpen;return render()}
   if(a==="tab"){if(id==="chat")S.chatWith=null;S.tab=id;S.freezer=null;S.chatScrolled=false;window.scrollTo(0,0);return render()}
-  if(a&&a.charAt(0)==="k"&&["kgen","kprice","kopen","kback","kacc","kaccnew","kadd","kmov","krep","kallh","kday","kimport"].includes(a)){if(!isAdmin())return;
+  if(a&&"kcs".includes(a.charAt(0))&&["kwa","cgo","spdf","cwa","cped","cfac","cpag","ssocios","ssueldo","sgasto","santi","kgen","kprice","kopen","kback","kacc","kaccnew","kadd","kmov","krep","kallh","kday","kimport"].includes(a)){if(!isAdmin())return;
     if(a==="kopen"){S.kAcc=id;S.kAll=false;window.scrollTo(0,0);return render()}
     if(a==="kback"){S.kAcc=null;window.scrollTo(0,0);return render()}
     if(a==="kallh"){S.kAll=true;return render()}
     if(a==="kgen")return sheetKGen();
+    if(a==="kwa")return sheetWA();
+    if(a==="cgo"){S.cerDay=id;window.scrollTo(0,0);return render()}
+    if(a==="spdf"){try{await sPDF()}catch(err){toast(errMsg(err))}return}
+    if(a==="cwa"){const p=(cDoc(CDAY()).pedidos||[]).find(x=>x.id===id);if(p)waOpen(cPedText(p,CDAY()));return}
     if(a==="krep")return sheetKRep(S.kAcc);
     if(a==="kday")return sheetKDay(id,el.dataset.k);
     if(S.readonly)return toast("Tu cuenta no tiene permiso para guardar cambios.");
     if(a==="kprice")return sheetKPrice();
+    if(a==="cped")return sheetCPed(id);if(a==="cfac")return sheetCFac(id);if(a==="cpag")return sheetCPag(id);
+    if(a==="ssocios")return sheetSSocios();if(a==="ssueldo")return sheetSSueldo();if(a==="sgasto")return sheetSItem("g",id);if(a==="santi")return sheetSItem("a",id);
     if(a==="kacc")return sheetKAcc(id||undefined);
     if(a==="kaccnew")return sheetKAcc(undefined,{name:el.dataset.n,first:el.dataset.f});
     if(a==="kadd")return sheetKMov(S.kAcc,el.dataset.k);
@@ -2372,7 +2644,7 @@ document.addEventListener("click",async e=>{
     return}
   if(a==="oinktest"){oinkT=0;oink();return}
   if(a&&a.charAt(0)==="v"&&["vrow","vaddr","vaddc","veditc","vprices","vapply","vimport","vpend","vpdf","vpdfd","vtog","vgo","vweek","vsend","vcorte","vdgo","vdok","vmode"].includes(a)){if(!isAdmin())return;
-    if(a==="vmode"){S.pk=id;if(id!=="k")VK=id;S.kAcc=null;window.scrollTo(0,0);return render()}
+    if(a==="vmode"){S.pk=id;if(id==="v"||id==="c")VK=id;S.kAcc=null;window.scrollTo(0,0);return render()}
     if(a==="vdgo"||a==="vdok"){const day=VDAY(),v=vDoc(day);if(!v)return;const k=el.dataset.k,i=el.dataset.i;
       if(a==="vdgo"){if(k==="x"){const [ci,ri]=i.split(":").map(Number);if(S.readonly)return;return sheetVRow(ci,ri,undefined,true)}
         const r=vFindRef(v,(v.pending||[])[+i]);if(r.ri>=0&&!S.readonly)return sheetVRow(r.ci,r.ri,+i);
