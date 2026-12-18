@@ -180,7 +180,7 @@ textarea{min-height:80px;resize:vertical}
 .seg.k6{display:flex;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}.seg.k6::-webkit-scrollbar{display:none}.seg.k6 button{flex:1 0 auto;font-size:13px;padding:7px 12px;white-space:nowrap}
 .kact2{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}.btn.wa{background:#1fa855}
 .ctbl{font-size:13px;border-top:.5px solid var(--line)}.cth,.ctr{display:grid;grid-template-columns:34px 1.1fr 1.6fr 1fr 1fr 1fr;gap:6px;padding:7px 14px;align-items:center}.cth{color:var(--sub);font-weight:600;font-size:12px}.ctr{border-top:.5px solid var(--line)}.ctr span,.cth span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ctr .num,.cth span:last-child{text-align:right}.camb{color:var(--amber);font-weight:600}
-.cfh{display:flex;gap:12px;align-items:center;padding:12px 14px}
+.cfh{display:flex;gap:12px;align-items:center;padding:12px 14px}.cedit{color:var(--ice);font-size:18px;padding-left:4px}.ctr[data-a]{cursor:pointer}.ctr[data-a]:active{background:var(--fill)}.cpl{display:flex;gap:6px;width:100%;text-align:left;color:inherit;font-size:13px;padding:3px 0}.cpl span{color:var(--ice);margin-left:auto}
 .cfrh,.cfr{display:grid;grid-template-columns:52px 1fr 1.6fr 1fr 30px;gap:6px;align-items:center}.cfrh{font-size:12px;color:var(--sub);font-weight:600;margin-bottom:-6px}.cfr input,.cfr select{padding:9px 8px;font-size:15px}#frows{display:grid;gap:6px}.cfx{color:var(--sub);font-size:16px}
 .cfrh.s3,.cfr.s3{grid-template-columns:2fr 70px 1fr}#srows{display:grid;gap:6px}
 .waprev{background:var(--fill);border-radius:12px;padding:10px;display:grid;justify-items:center;gap:6px}.waprev img{max-width:100%;max-height:52vh;border-radius:8px;box-shadow:0 2px 10px rgba(0,0,0,.15)}.waprev img:not([src]){display:none}
@@ -1208,7 +1208,7 @@ function kEntryHtml(e,ed){const r=e.r||{},cls=e.amt<0?"kcr":"";let ic="",t="",su
   else if(e.k==="compra"){ic="🔁";t="Compra (cruce)";sub=e.rows.map(x=>`${esc(x.p||"—")} ${vNet(x)!==null?lbs(vNet(x)):""}${x.pr!==null&&x.pr!==undefined?" × "+money(x.pr):""}`).join("<br>")}
   else if(e.k==="cerdo"){ic="🐖";t="Cerdos en pie · "+(r.dir==="c"?"le compramos":"le vendimos");sub=`${r.n?r.n+" cerdo"+(r.n===1?"":"s")+" · ":""}${r.lb?lbs(r.lb):""}${r.pr?" × "+money(r.pr):""}${r.o?" · "+esc(r.o):""}`}
   else if(e.k==="abono"){ic="💵";t="Abono"+(r.via&&KVIA[r.via]?" · "+KVIA[r.via]:"");sub=esc(r.o||"")}
-  else if(e.k==="cerdoF"){ic="🐖";t="Cerdos en pie · "+e.pigs.length+" de la granja";sub=e.pigs.map(p=>`${p.m?"#"+esc(p.m)+" · ":""}${lbs(p.lb)} × ${money(p.pv)}`).join("<br>")}
+  else if(e.k==="cerdoF"){ic="🐖";t="Cerdos en pie · "+e.pigs.length+" de la granja";sub=e.pigs.map(p=>ed?`<button class="cpl" data-a="cpig" data-id="${p._f.id}" data-i="${p._i}" data-d="${e.d}">${p.m?"#"+esc(p.m)+" · ":""}${lbs(p.lb)} × ${money(p.pv)} = ${money(cSale(p))} <span>✎</span></button>`:`${p.m?"#"+esc(p.m)+" · ":""}${lbs(p.lb)} × ${money(p.pv)}`).join(ed?"":"<br>")}
   else if(e.k==="cargo"){ic=e.amt<0?"➖":"➕";t=e.amt<0?"Descuento o ajuste":"Otro cargo";sub=esc(r.o||"")}
   const tap=e.r&&ed?` data-a="kmov" data-id="${r.id}" style="cursor:pointer"`:e.rows?` data-a="kday" data-id="${e.d}" data-k="${e.k}" style="cursor:pointer"`:"";
   return `<div class="kent"${tap}><span class="kic">${ic}</span><div class="grow"><div>${t}</div>${sub?`<div class="muted" style="font-size:13px">${sub}</div>`:""}${r.by?`<div class="muted" style="font-size:11px">${esc(uname(r.by))}</div>`:""}</div><span class="num ${cls}">${e.amt<0?"−":"+"}${money(Math.abs(e.amt))}</span></div>`}
@@ -1471,8 +1471,8 @@ function viewCerdos(){kSub();const day=CDAY(),today=vToday(),ed=!S.readonly;
   const D=cDoc(day),x=cSumDay(day),ms=day.slice(0,8)+"01",mx=cSumRange(ms,day.slice(0,8)+"31"),G=cGranja();
   const ped=(D.pedidos||[]).map(p=>`<div ${ed?`data-a="cped" data-id="${p.id}" style="cursor:pointer"`:""}><span class="kic">📝</span><div class="grow"><b>${esc(cAccName(p.cli))}</b> · ${p.n||0} cerdo${p.n===1?"":"s"}${p.marcas?" ("+esc(p.marcas)+")":""}<div class="muted" style="font-size:13px">${p.lb?"≈ "+lbs(p.lb)+" c/u · ":""}${p.predio?"Predio "+esc(p.predio):""}${p.o?" · "+esc(p.o):""}</div></div><button class="btn sm ghost" data-a="cwa" data-id="${p.id}" title="Mandar el pedido a la granja por WhatsApp">📲</button></div>`).join("");
   const fac=(D.facturas||[]).map(f=>{const ps=f.pigs||[],cost=r2(ps.reduce((a,p)=>a+cCost(p),0)),gain=r2(ps.reduce((a,p)=>a+cGain(p),0)),sin=ps.filter(p=>!p.cli).length;
-    return `<div class="card" style="margin-top:10px"><div class="cfh" ${ed?`data-a="cfac" data-id="${f.id}" style="cursor:pointer"`:""}><div class="grow"><b>Factura ${esc(f.num||"s/n")}</b><div class="muted" style="font-size:13px">${ps.length} cerdo${ps.length===1?"":"s"} · ${lbs(r2(ps.reduce((a,p)=>a+(p.lb||0),0)))} · costo ${money(cost)}${sin?` · <span style="color:var(--amber)">${sin} sin cliente</span>`:""}</div></div><span class="kbal"><b style="color:${gain>=0?"var(--ok)":"var(--red)"}">${kMoney(gain)}</b><small>ganancia</small></span></div>
-      <div class="ctbl"><div class="cth"><span>#</span><span>Lb</span><span>Cliente</span><span>Compra</span><span>Venta</span><span>Gana</span></div>${ps.map(p=>`<div class="ctr"><span><b>${esc(p.m||"")}</b></span><span>${(+p.lb||0).toLocaleString("es-EC",{maximumFractionDigits:1})}</span><span class="${p.cli?"":"camb"}">${esc(p.cli?cAccName(p.cli):"Sin cliente")}</span><span>${money(p.pc)}</span><span>${p.cli?money(p.pv):"—"}</span><span class="num">${p.cli?kMoney(cGain(p)):"—"}</span></div>`).join("")}</div></div>`}).join("");
+    return `<div class="card" style="margin-top:10px"><div class="cfh" ${ed?`data-a="cfac" data-id="${f.id}" style="cursor:pointer"`:""}><div class="grow"><b>Factura ${esc(f.num||"s/n")}</b><div class="muted" style="font-size:13px">${ps.length} cerdo${ps.length===1?"":"s"} · ${lbs(r2(ps.reduce((a,p)=>a+(p.lb||0),0)))} · costo ${money(cost)}${sin?` · <span style="color:var(--amber)">${sin} sin cliente</span>`:""}</div></div><span class="kbal"><b style="color:${gain>=0?"var(--ok)":"var(--red)"}">${kMoney(gain)}</b><small>ganancia</small></span>${ed?'<span class="cedit">✎</span>':""}</div>
+      <div class="ctbl"><div class="cth"><span>#</span><span>Lb</span><span>Cliente</span><span>Compra</span><span>Venta</span><span>Gana</span></div>${ps.map((p,pi)=>`<div class="ctr"${ed?` data-a="cpig" data-id="${f.id}" data-i="${pi}" data-d="${day}"`:""}><span><b>${esc(p.m||"")}</b></span><span>${(+p.lb||0).toLocaleString("es-EC",{maximumFractionDigits:1})}</span><span class="${p.cli?"":"camb"}">${esc(p.cli?cAccName(p.cli):"Sin cliente")}</span><span>${money(p.pc)}</span><span>${p.cli?money(p.pv):"—"}</span><span class="num">${p.cli?kMoney(cGain(p)):"—"}</span></div>`).join("")}</div></div>`}).join("");
   const pag=(D.pagos||[]).map(p=>`<div ${ed?`data-a="cpag" data-id="${p.id}" style="cursor:pointer"`:""}><span class="kic">💵</span><div class="grow">Pago a la granja<div class="muted" style="font-size:13px">${esc(p.o||"")}</div></div><span class="num kcr" style="color:var(--ok)">−${money(p.m)}</span></div>`).join("");
   const week=[];for(let i=0;i<14;i++){const d=vShift(today,-i);if(K.cer[d]&&d!==day)week.push(d)}
   return kTop()+`<h1>Cerdos en pie</h1><p class="lead">Pedidos a la granja, sus facturas (en kilos, se pasan a libras) y a qué cliente va cada cerdo. Cada cerdo se carga solo a la cuenta de su cliente.</p>
@@ -1545,6 +1545,21 @@ function sheetCFac(id){const day=CDAY(),f0=id?(cDoc(day).facturas||[]).find(x=>x
       for(const p of peds){const ms=cMarks(p.marcas,p.n);for(const m of ms){let r=rows[k++];if(!r){add({});r=box.lastChild}r.querySelector("[data-k=m]").value=r.querySelector("[data-k=m]").value||m;r.querySelector("[data-k=cli]").value=p.cli;const pv=r.querySelector("[data-k=pv]");if(!pv.value){const x=cAccPv(kAcc(p.cli));if(x)pv.value=x}}}upd()};
     const b=fm.querySelector("[data-del]");if(b)b.onclick=async()=>{if(!confirm("¿Quitar esta factura y sus cerdos? Se quitan también de las cuentas de los clientes."))return;try{await cPut(day,d=>{d.facturas=d.facturas.filter(x=>x.id!==id)});closeSheet()}catch(e){toast(errMsg(e))}};
     upd()})}
+/* Editar un solo cerdo (desde la factura en Cerdos o desde la cuenta del cliente). Se guarda en su factura y la cuenta del cliente se actualiza sola. */
+function sheetCPig(day,fid,i){const f=(cDoc(day).facturas||[]).find(x=>x.id===fid),p=f&&f.pigs[i];if(!p)return toast("Ese cerdo ya no está.");const u=f.u||"lb";
+  openSheet(`<h3>Cerdo ${p.m?"#"+esc(p.m):""} · ${esc(vDayLbl(day))}</h3><p class="muted" style="margin:0">Factura ${esc(f.num||"s/n")}. Al guardar se corrige también la cuenta del cliente.</p>
+  <div class="row"><label>Marca<input id="xm" maxlength="8" value="${esc(p.m||"")}"></label><label>Peso (${u==="kg"?"kilos":"libras"})<input id="xw" inputmode="decimal" required value="${p.w!==undefined&&p.w!==null?p.w:(u==="kg"?r2(p.lb/KG):p.lb)}"></label></div>
+  <label>Cliente<select id="xc">${cAccOpts(p.cli)}</select></label>
+  <div class="row"><label>Precio de venta ($/lb)<input id="xv" inputmode="decimal" value="${p.pv!==null&&p.pv!==undefined?p.pv:""}"></label><label>Precio de compra ($/lb)<input id="xp" inputmode="decimal" value="${p.pc!==null&&p.pc!==undefined?p.pc:""}"></label></div>
+  <p class="muted" id="xcalc" style="margin:0;font-size:14px"></p>
+  <button type="button" class="link" style="color:var(--red);justify-self:start" data-del="1">Quitar este cerdo de la factura</button>`,
+  async fm=>{const g=s=>fm.querySelector(s).value.trim(),w=vNum(g("#xw"));if(w===null)throw new Error("Escribe el peso.");const cli=g("#xc");let pv=vNum(g("#xv"));if(cli&&pv===null)pv=cAccPv(kAcc(cli));
+    const n={...p,m:g("#xm"),w,lb:Math.round((u==="kg"?w*KG:w)*100)/100,cli,pv:cli?pv:null,pc:vNum(g("#xp"))};
+    await cPut(day,d=>{const ff=d.facturas.find(x=>x.id===fid);if(!ff||!ff.pigs[i])throw new Error("Ese cerdo ya no está.");ff.pigs[i]=n});toast("Cerdo corregido")},
+  fm=>{const upd=()=>{const w=vNum(fm.querySelector("#xw").value),v=vNum(fm.querySelector("#xv").value),c=vNum(fm.querySelector("#xp").value);if(w===null)return;const lb=u==="kg"?w*KG:w;
+      fm.querySelector("#xcalc").innerHTML=`${lbs(r2(lb))}${v!==null?` × ${money(v)} = <b>${money(lb*v)}</b>`:""}${v!==null&&c!==null?` · ganancia <b style="color:var(--ok)">${kMoney(r2(lb*(v-c)))}</b>`:""}`};
+    fm.addEventListener("input",upd);upd();fm.querySelector("#xc").onchange=e=>{const v=fm.querySelector("#xv"),a=kAcc(e.target.value);if(a){const x=cAccPv(a);if(x)v.value=x}upd()};
+    fm.querySelector("[data-del]").onclick=async()=>{if(!confirm("¿Quitar este cerdo de la factura?"))return;try{await cPut(day,d=>{const ff=d.facturas.find(x=>x.id===fid);if(ff)ff.pigs.splice(i,1)});toast("Cerdo quitado");closeSheet()}catch(e){toast(errMsg(e))}}})}
 /* "1 al 15", "1-15", "A B C", "A,B,C" → lista de marcas; si no se entiende, numera 1..n. */
 function cMarks(s,n){s=String(s||"").trim();let m=s.match(/^(\d+)\s*(?:-|a|al|hasta)\s*(\d+)$/i);if(m){const a=+m[1],b=+m[2],o=[];for(let i=a;i<=b&&o.length<200;i++)o.push(String(i));return o}
   const parts=s.split(/[\s,;]+/).filter(Boolean);if(parts.length>1)return parts;const o=[];for(let i=1;i<=(n||0);i++)o.push(String(i));return o}
@@ -2621,7 +2636,7 @@ document.addEventListener("click",async e=>{
   if(a==="undismiss"){e.stopPropagation();dismissed.delete(el.dataset.k);store.set("cx_dismissed",[...dismissed]);if(sheetEl.innerHTML){closeSheet();return sheetNotifs()}return render()}
   if(a==="ordersopen"){S.ordersOpen=!S.ordersOpen;return render()}
   if(a==="tab"){if(id==="chat")S.chatWith=null;S.tab=id;S.freezer=null;S.chatScrolled=false;window.scrollTo(0,0);return render()}
-  if(a&&"kcs".includes(a.charAt(0))&&["kwa","cgo","spdf","cwa","cped","cfac","cpag","ssocios","ssueldo","sgasto","santi","kgen","kprice","kopen","kback","kacc","kaccnew","kadd","kmov","krep","kallh","kday","kimport"].includes(a)){if(!isAdmin())return;
+  if(a&&"kcs".includes(a.charAt(0))&&["cpig","kwa","cgo","spdf","cwa","cped","cfac","cpag","ssocios","ssueldo","sgasto","santi","kgen","kprice","kopen","kback","kacc","kaccnew","kadd","kmov","krep","kallh","kday","kimport"].includes(a)){if(!isAdmin())return;
     if(a==="kopen"){S.kAcc=id;S.kAll=false;window.scrollTo(0,0);return render()}
     if(a==="kback"){S.kAcc=null;window.scrollTo(0,0);return render()}
     if(a==="kallh"){S.kAll=true;return render()}
@@ -2634,7 +2649,7 @@ document.addEventListener("click",async e=>{
     if(a==="kday")return sheetKDay(id,el.dataset.k);
     if(S.readonly)return toast("Tu cuenta no tiene permiso para guardar cambios.");
     if(a==="kprice")return sheetKPrice();
-    if(a==="cped")return sheetCPed(id);if(a==="cfac")return sheetCFac(id);if(a==="cpag")return sheetCPag(id);
+    if(a==="cpig")return sheetCPig(el.dataset.d,id,+el.dataset.i);if(a==="cped")return sheetCPed(id);if(a==="cfac")return sheetCFac(id);if(a==="cpag")return sheetCPag(id);
     if(a==="ssocios")return sheetSSocios();if(a==="ssueldo")return sheetSSueldo();if(a==="sgasto")return sheetSItem("g",id);if(a==="santi")return sheetSItem("a",id);
     if(a==="kacc")return sheetKAcc(id||undefined);
     if(a==="kaccnew")return sheetKAcc(undefined,{name:el.dataset.n,first:el.dataset.f});
