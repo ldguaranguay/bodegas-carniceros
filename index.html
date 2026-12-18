@@ -1709,37 +1709,46 @@ function kEntryLines(e){const r=e.r||{},pr=x=>x.pr!==null&&x.pr!==undefined;
   if(e.k==="abono")return [{t:"Abono"+(r.via&&KVIA[r.via]?" · "+KVIA[r.via]:""),d:r.o||"",v:e.amt}];
   return [{t:e.amt<0?"Descuento o ajuste":"Otro cargo",d:r.o||"",v:e.amt}]}
 const kShortD=d=>new Date(d+"T00:00:00").toLocaleDateString("es-EC",{weekday:"short",day:"numeric",month:"short"});
-function waLines(L,kind,ref,to){const out={title:"",sub:"",items:[],prev:0,fin:0,note:""};
+/* only: "" = todo; "v" = solo ventas; "c" = solo compras (lo que le compramos). Con filtro se muestra el total de eso y, aparte, el saldo de la cuenta. */
+function waLines(L,kind,ref,to,only){const out={title:"",sub:"",items:[],prev:0,fin:0,note:"",only:only||""};
+  const ok=e=>!only||(only==="v"?e.k==="venta":e.k==="compra"),lines=e=>{const ls=kEntryLines(e);return only==="c"?ls.map(x=>({...x,t:x.t.replace(/^Cruce · /,""),v:-x.v})):ls};
+  const fin=()=>{if(only){out.tot=r2(out.items.filter(i=>!i.h).reduce((s,i)=>s+i.v,0));out.title=(only==="v"?"Ventas":"Compras")+(kind==="dia"?" del día":"")}return out};
   if(kind==="abono"){const e=L.E.find(e=>e.r&&e.r.id===ref);if(!e)return null;out.title="Abono recibido";out.sub=fmtD(e.d);out.prev=r2(e.bal-e.amt);out.fin=kBalAt(L,vToday());
     out.items=kEntryLines(e);out.note="¡Gracias! Recibimos tu abono.";return out}
   if(kind==="estado"){let from=ref<L.from?L.from:ref;out.title="Estado de cuenta";{const f=d=>new Date(d+"T00:00:00").toLocaleDateString("es-EC",{day:"numeric",month:"short"});out.sub="Del "+f(from)+(from.slice(0,4)!==to.slice(0,4)?" "+from.slice(0,4):"")+" al "+f(to)+" "+to.slice(0,4)}out.prev=kBalAt(L,vShift(from,-1));out.fin=kBalAt(L,to);
-    let cur=null;for(const e of L.E){if(e.d<from||e.d>to)continue;if(e.d!==cur){cur=e.d;out.items.push({h:kShortD(e.d),bal:kBalAt(L,e.d)})}out.items.push(...kEntryLines(e))}return out}
+    let cur=null,hd=null;for(const e of L.E){if(e.d<from||e.d>to||!ok(e))continue;if(e.d!==cur){cur=e.d;out.items.push(hd={h:kShortD(e.d),bal:kBalAt(L,e.d),dt:0})}const ls=lines(e);hd.dt=r2(hd.dt+ls.reduce((s,x)=>s+x.v,0));out.items.push(...ls)}return fin()}
   const d=ref;out.title="Cuenta del día";out.sub=fmtD(d);out.prev=kBalAt(L,vShift(d,-1));out.fin=kBalAt(L,d);
-  for(const e of L.E.filter(e=>e.d===d))out.items.push(...kEntryLines(e));return out}
-async function waImage(a,X){await waFonts();const F=waFontsOK?"BCw":"sans-serif",W=1080,pad=64,lh=58,n=X.items.length;const H=430+Math.max(1,n)*lh+X.items.filter(i=>i.d).length*36+X.items.filter(i=>i.h).length*30+330;if(H>15000)throw new Error("Son muchos movimientos para una sola imagen. Elige menos días o usa PDF.");
+  for(const e of L.E.filter(e=>e.d===d&&ok(e)))out.items.push(...lines(e));return fin()}
+async function waImage(a,X){await waFonts();const F=waFontsOK?"BCw":"sans-serif",W=1080,pad=64,lh=58,n=X.items.length;const H=480+Math.max(1,n)*lh+X.items.filter(i=>i.d).length*36+X.items.filter(i=>i.h).length*30+330;if(H>15000)throw new Error("Son muchos movimientos para una sola imagen. Elige menos días o usa PDF.");
   const c=document.createElement("canvas");c.width=W;c.height=H;const g=c.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,W,H);
   g.fillStyle="#1F0400";g.fillRect(0,0,W,190);g.fillStyle="#F29D02";g.fillRect(0,190,W,8);
   try{const lg=await getLogo();if(lg){const im=new Image();im.src=lg.d;await im.decode();const w=330;g.drawImage(im,pad,50,w,w/lg.r)}}catch(_){}
   g.textAlign="right";g.fillStyle="#fff";g.font=`700 54px ${F}`;g.fillText(X.title.toUpperCase(),W-pad,92);g.fillStyle="#F29D02";g.font=`700 34px ${F}`;g.fillText(X.sub.toUpperCase(),W-pad,142);
   g.textAlign="left";g.fillStyle="#1F0400";g.font=`700 60px ${F}`;g.fillText(a.name,pad,280);
-  let y=340;g.font=`500 34px ${F}`;g.fillStyle="#6e645f";g.fillText("Saldo anterior",pad,y);g.textAlign="right";g.fillText(kMoney(X.prev),W-pad,y);g.textAlign="left";y+=24;
+  let y=340;g.font=`500 34px ${F}`;g.fillStyle="#6e645f";if(X.only)g.fillText(X.only==="v"?"Lo que te vendimos":"Lo que te compramos",pad,y);else{g.fillText("Saldo anterior",pad,y);g.textAlign="right";g.fillText(kMoney(X.prev),W-pad,y)}g.textAlign="left";y+=24;
   g.strokeStyle="#e2dad3";g.lineWidth=2;g.beginPath();g.moveTo(pad,y);g.lineTo(W-pad,y);g.stroke();y+=50;
   if(!n){g.fillStyle="#6e645f";g.fillText("Sin movimientos este día.",pad,y);y+=lh}
-  for(const it of X.items){if(it.h){y+=8;g.fillStyle="#F3EEE9";g.fillRect(pad-16,y-44,W-2*pad+32,62);g.fillStyle="#1F0400";g.font=`700 34px ${F}`;g.fillText(it.h.charAt(0).toUpperCase()+it.h.slice(1),pad,y);g.textAlign="right";g.font=`500 30px ${F}`;g.fillStyle="#6e645f";g.fillText("Saldo "+kMoney(it.bal),W-pad,y);g.textAlign="left";y+=lh+12;continue}
+  for(const it of X.items){if(it.h){y+=8;g.fillStyle="#F3EEE9";g.fillRect(pad-16,y-44,W-2*pad+32,62);g.fillStyle="#1F0400";g.font=`700 34px ${F}`;g.fillText(it.h.charAt(0).toUpperCase()+it.h.slice(1),pad,y);g.textAlign="right";g.font=`500 30px ${F}`;g.fillStyle="#6e645f";g.fillText(X.only?"Total "+money(it.dt):"Saldo "+kMoney(it.bal),W-pad,y);g.textAlign="left";y+=lh+12;continue}
     g.fillStyle="#1e140f";g.font=`500 36px ${F}`;let t=it.t;while(g.measureText(t).width>W-2*pad-230&&t.length>4)t=t.slice(0,-2);if(t!==it.t)t+="…";g.fillText(t,pad,y);
-    g.textAlign="right";g.font=`700 38px ${F}`;g.fillStyle=it.v<0?"#1e7a3c":"#1e140f";g.fillText((it.v<0?"− ":"+ ")+money(Math.abs(it.v)),W-pad,y);g.textAlign="left";
+    g.textAlign="right";g.font=`700 38px ${F}`;g.fillStyle=it.v<0?"#1e7a3c":"#1e140f";g.fillText(X.only?money(it.v):(it.v<0?"− ":"+ ")+money(Math.abs(it.v)),W-pad,y);g.textAlign="left";
     if(it.d){y+=36;g.font=`500 28px ${F}`;g.fillStyle="#8a7f79";let d=it.d.replace(/\n/g," · ");while(g.measureText(d).width>W-2*pad-230&&d.length>4)d=d.slice(0,-2);g.fillText(d,pad,y)}y+=lh}
-  y+=6;g.fillStyle=X.fin< -0.004?"#1e7a3c":"#CE0C00";g.fillRect(pad-16,y-10,W-2*pad+32,118);g.fillStyle="#fff";g.font=`700 40px ${F}`;g.fillText(X.fin< -0.004?"SALDO A TU FAVOR":"SALDO PENDIENTE",pad+10,y+66);
-  g.textAlign="right";g.font=`700 64px ${F}`;g.fillText(money(Math.abs(X.fin)),W-pad-10,y+74);g.textAlign="left";y+=160;
+  y+=6;if(X.only){g.fillStyle="#1F0400";g.fillRect(pad-16,y-10,W-2*pad+32,118);g.fillStyle="#fff";g.font=`700 40px ${F}`;g.fillText(X.only==="v"?"TOTAL VENTAS":"TOTAL COMPRAS",pad+10,y+66);
+    g.textAlign="right";g.font=`700 64px ${F}`;g.fillText(money(X.tot),W-pad-10,y+74);g.textAlign="left";y+=160;
+    if(X.showBal){g.fillStyle="#6e645f";g.font=`500 32px ${F}`;g.fillText((X.fin< -0.004?"Saldo a tu favor":"Saldo de tu cuenta")+": "+money(Math.abs(X.fin)),pad,y);y+=50}}
+  else{g.fillStyle=X.fin< -0.004?"#1e7a3c":"#CE0C00";g.fillRect(pad-16,y-10,W-2*pad+32,118);g.fillStyle="#fff";g.font=`700 40px ${F}`;g.fillText(X.fin< -0.004?"SALDO A TU FAVOR":"SALDO PENDIENTE",pad+10,y+66);
+  g.textAlign="right";g.font=`700 64px ${F}`;g.fillText(money(Math.abs(X.fin)),W-pad-10,y+74);g.textAlign="left";y+=160}
   if(X.note){g.fillStyle="#1F0400";g.font=`700 36px ${F}`;g.fillText(X.note,pad,y);y+=50}
   const H2=Math.min(H,y+60),c2=document.createElement("canvas");c2.width=W;c2.height=H2;const g2=c2.getContext("2d");g2.drawImage(c,0,0);
   g2.fillStyle="#1F0400";g2.fillRect(0,H2-80,W,80);g2.fillStyle="#fff";g2.font=`500 28px ${F}`;g2.fillText("CARNICEROS · Natabuela e Ibarra · WhatsApp 0979 632 762",pad,H2-30);
   return await new Promise(ok=>c2.toBlob(ok,"image/png"))}
-function waText(a,X){return `*${X.title} · ${a.name}*\n${X.sub}\nSaldo anterior: ${kMoney(X.prev)}\n${X.items.map(i=>i.h?`\n_${i.h}_ (saldo ${kMoney(i.bal)})`:`${i.t}: ${i.v<0?"−":"+"}${money(Math.abs(i.v))}`).join("\n")}\n*${X.fin< -0.004?"Saldo a tu favor":"Saldo pendiente"}: ${money(Math.abs(X.fin))}*${X.note?"\n"+X.note:""}\n— Carniceros`}
+function waText(a,X){if(X.only)return `*${X.title} · ${a.name}*\n${X.sub}\n${X.items.map(i=>i.h?`\n_${i.h}_ (total ${money(i.dt)})`:`${i.t}: ${money(i.v)}`).join("\n")}\n*${X.only==="v"?"Total ventas":"Total compras"}: ${money(X.tot)}*${X.showBal?`\n${X.fin< -0.004?"Saldo a tu favor":"Saldo de tu cuenta"}: ${money(Math.abs(X.fin))}`:""}\n— Carniceros`;
+  return `*${X.title} · ${a.name}*\n${X.sub}\nSaldo anterior: ${kMoney(X.prev)}\n${X.items.map(i=>i.h?`\n_${i.h}_ (saldo ${kMoney(i.bal)})`:`${i.t}: ${i.v<0?"−":"+"}${money(Math.abs(i.v))}`).join("\n")}\n*${X.fin< -0.004?"Saldo a tu favor":"Saldo pendiente"}: ${money(Math.abs(X.fin))}*${X.note?"\n"+X.note:""}\n— Carniceros`}
 function sheetWA(pre){pre=pre||{};const a=kAcc(S.kAcc);if(!a)return;const L=kLedger(a),abs=L.E.filter(e=>e.k==="abono").slice(-8).reverse(),days=[...new Set(L.E.map(e=>e.d))].sort().reverse().slice(0,30);
   if(!days.includes(vToday()))days.unshift(vToday());let file=null,X=null,seq=0;
   openSheet(`<h3>Enviar por WhatsApp · ${esc(a.name)}</h3>
   <label>Qué enviar<select id="wk"><option value="dia"${pre.k==="estado"?"":" selected"}>Cuenta del día</option><option value="estado"${pre.k==="estado"?" selected":""}>Estado de cuenta (varios días)</option>${abs.length?'<option value="abono">Abono recibido</option>':""}</select></label>
+  <div id="wol"><div class="seg" role="group" id="wo" style="grid-template-columns:repeat(3,1fr);display:grid"><button type="button" data-o="" aria-pressed="${!pre.only}">Todo</button><button type="button" data-o="v" aria-pressed="${pre.only==="v"}">Solo ventas</button><button type="button" data-o="c" aria-pressed="${pre.only==="c"}">Solo compras</button></div>
+    <label class="vchk" id="wbl" style="color:var(--sub);margin-top:8px" hidden><input type="checkbox" id="wb" checked> Poner también el saldo de la cuenta</label></div>
   <div id="wel" hidden>${vRangeHtml(pre.from||(a.desde&&a.desde>kMonthStart()?a.desde:kMonthStart()),pre.to||vToday())}</div>
   <label id="wdl">Día<select id="wd">${days.map(d=>`<option value="${d}">${esc(vDayLbl(d))}</option>`).join("")}</select></label>
   <label id="wal" hidden>Abono<select id="wa">${abs.map(e=>`<option value="${e.r.id}">${esc(fmtD(e.d))} · ${money(-e.amt)}</option>`).join("")}</select></label>
@@ -1748,11 +1757,12 @@ function sheetWA(pre){pre=pre||{};const a=kAcc(S.kAcc);if(!a)return;const L=kLed
   async()=>{if(!file)throw new Error("Espera a que la imagen esté lista.");if(kCanShare()){try{await navigator.share({files:[file]});return}catch(e){if(e&&e.name==="AbortError")throw new Error("No se envió.");}}
     vDownload(file,file.name);waOpen(waText(a,X));toast("Imagen descargada; adjúntala en WhatsApp")},
   fm=>{const sub=fm.querySelector("[type=submit]");sub.textContent=kCanShare()?"📲 Compartir imagen":"⬇ Descargar y abrir WhatsApp";
-    const build=async()=>{const my=++seq,k=fm.querySelector("#wk").value;fm.querySelector("#wdl").hidden=k!=="dia";fm.querySelector("#wal").hidden=k!=="abono";fm.querySelector("#wel").hidden=k!=="estado";file=null;sub.disabled=true;fm.querySelector("#wst").textContent="Preparando la imagen…";
+    let only=pre.only||"";fm.querySelectorAll("#wo [data-o]").forEach(b=>b.onclick=()=>{only=b.dataset.o;fm.querySelectorAll("#wo [data-o]").forEach(x=>x.setAttribute("aria-pressed",x===b));build()});
+    const build=async()=>{const my=++seq,k=fm.querySelector("#wk").value,o=k==="abono"?"":only;fm.querySelector("#wol").hidden=k==="abono";fm.querySelector("#wbl").hidden=!o;fm.querySelector("#wdl").hidden=k!=="dia";fm.querySelector("#wal").hidden=k!=="abono";fm.querySelector("#wel").hidden=k!=="estado";file=null;sub.disabled=true;fm.querySelector("#wst").textContent="Preparando la imagen…";
       let rf=fm.querySelector("#rf").value,rt=fm.querySelector("#rt").value;if(k==="estado"&&(!rf||!rt||rf>rt)){fm.querySelector("#wst").textContent="Revisa las fechas.";return}
-      X=waLines(L,k,k==="dia"?fm.querySelector("#wd").value:k==="estado"?rf:fm.querySelector("#wa").value,rt);if(!X)return;let b;try{b=await waImage(a,X)}catch(e){fm.querySelector("#wst").textContent=errMsg(e);return}if(my!==seq)return;
-      file=new File([b],"cuenta-"+pKey(a.name)+"-"+(k==="dia"?fm.querySelector("#wd").value:k==="estado"?rf+"-a-"+rt:"abono")+".png",{type:"image/png"});const im=fm.querySelector("#wimg");if(im.src)URL.revokeObjectURL(im.src);im.src=URL.createObjectURL(b);fm.querySelector("#wst").textContent="";sub.disabled=false};
-    fm.addEventListener("change",e=>{if(["wk","wd","wa","rf","rt"].includes(e.target.id))build()});build();
+      X=waLines(L,k,k==="dia"?fm.querySelector("#wd").value:k==="estado"?rf:fm.querySelector("#wa").value,rt,o);if(!X)return;X.showBal=fm.querySelector("#wb").checked;let b;try{b=await waImage(a,X)}catch(e){fm.querySelector("#wst").textContent=errMsg(e);return}if(my!==seq)return;
+      file=new File([b],(o==="v"?"ventas-":o==="c"?"compras-":"cuenta-")+pKey(a.name)+"-"+(k==="dia"?fm.querySelector("#wd").value:k==="estado"?rf+"-a-"+rt:"abono")+".png",{type:"image/png"});const im=fm.querySelector("#wimg");if(im.src)URL.revokeObjectURL(im.src);im.src=URL.createObjectURL(b);fm.querySelector("#wst").textContent="";sub.disabled=false};
+    fm.addEventListener("change",e=>{if(["wk","wd","wa","rf","rt","wb"].includes(e.target.id))build()});build();
     fm.querySelector("[data-wtxt]").onclick=()=>{if(X)waOpen(waText(a,X))}})}
 window.__kl=o=>{S.kLoose=o};
 document.addEventListener("input",e=>{if(e.target.id==="kq"){S.kq=e.target.value;const p=e.target.selectionStart;render();const n=document.getElementById("kq");if(n){n.focus();try{n.setSelectionRange(p,p)}catch(_){}}}});
