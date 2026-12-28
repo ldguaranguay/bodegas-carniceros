@@ -171,7 +171,14 @@ html,body{overscroll-behavior-y:contain}
 .task .who2{display:inline-block;font-size:12px;font-weight:600;padding:2px 8px;border-radius:99px;background:color-mix(in srgb,var(--ice) 14%,transparent);color:var(--ice);margin-right:6px}
 [hidden]{display:none!important}
 .clist{display:grid;gap:8px}.cday{text-align:center;font-size:13px;color:var(--sub);margin:10px 0 2px}.cmsg{display:flex}.cmsg.me{justify-content:flex-end}.cb{max-width:85%;background:var(--card);border-radius:16px;padding:10px 12px;box-shadow:0 1px 2px rgba(0,0,0,.06)}.cmsg.me .cb{background:color-mix(in srgb,var(--red) 10%,var(--card))}.cwho{font-size:13px;font-weight:700;color:var(--red)}.ctx{white-space:pre-wrap;word-break:break-word}.cimg{display:block;width:100%;max-height:320px;object-fit:contain;border-radius:10px;margin:4px 0;background:var(--fill)}.cimg:not([src]){min-height:120px}body.inchat{overflow-x:hidden}body.inchat nav.tabs{display:none}body.inchat{overflow:hidden}body.inchat #app{position:fixed;left:0;right:0;top:var(--vvt,0px);height:var(--vvh,100dvh);display:flex;flex-direction:column;overflow:hidden}body.inchat header{position:relative;flex:none}body.inchat main{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding-bottom:12px}body.inchat .cbar{position:static;flex:none;padding-bottom:calc(8px + env(safe-area-inset-bottom,0px))}body.inchat.kbopen .cbar{padding-bottom:8px}body.inchat .clist{padding-bottom:0}
-.cbar{position:fixed;left:0;right:0;bottom:calc(64px + env(safe-area-inset-bottom,0px));z-index:6;background:var(--bg);border-top:1px solid var(--line);padding:8px 0}.cbar .wrap{display:flex;gap:8px;align-items:flex-end}.cbar textarea{flex:1;resize:none;min-height:44px;max-height:120px;border-radius:22px;padding:11px 16px;font:inherit}.cplus,.csend{width:44px;height:44px;border-radius:50%;flex:none;display:grid;place-items:center;font-size:22px}.cplus{background:var(--fill);color:var(--ink)}.cmenu{position:fixed;z-index:30;background:var(--card);border-radius:14px;box-shadow:0 6px 24px rgba(0,0,0,.18);display:grid;min-width:210px;overflow:hidden;border:1px solid var(--line)}.cmenu button{text-align:left;padding:13px 16px;font:inherit;font-size:16px;background:none;color:var(--ink);border:0;border-bottom:1px solid var(--line)}.cmenu button:last-child{border-bottom:0}.cmenu button:active{background:var(--fill)}.pview{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.94);display:grid;place-items:center}.pview img{max-width:100vw;max-height:100dvh;object-fit:contain}.pview button{position:absolute;top:calc(10px + env(safe-area-inset-top,0px));right:12px;width:44px;height:44px;border-radius:50%;background:rgba(255,255,255,.18);color:#fff;font-size:22px;border:0}.cimg{cursor:zoom-in}.cmic{width:44px;height:44px;border-radius:50%;flex:none;display:grid;place-items:center;background:var(--fill);color:var(--red);touch-action:none;-webkit-user-select:none;user-select:none}.cmic svg{width:22px;height:22px}.cmic.on{background:var(--red);color:#fff}.csend{background:var(--red);color:#fff;font-size:18px}.clist{padding-bottom:84px}
+.cbar{position:fixed;left:0;right:0;bottom:calc(64px + env(safe-area-inset-bottom,0px));z-index:6;background:var(--bg);border-top:1px solid var(--line);padding:8px 0}.cbar .wrap{display:flex;gap:8px;align-items:flex-end}.cbar textarea{flex:1;resize:none;min-height:44px;max-height:120px;border-radius:22px;padding:11px 16px;font:inherit}.cplus,.csend{width:44px;height:44px;border-radius:50%;flex:none;display:grid;place-items:center;font-size:22px}.cplus{background:var(--fill);color:var(--ink)}.cmenu{position:fixed;z-index:30;background:var(--card);border-radius:14px;box-shadow:0 6px 24px rgba(0,0,0,.18);display:grid;min-width:210px;overflow:hidden;border:1px solid var(--line)}.cmenu button{text-align:left;padding:13px 16px;font:inherit;font-size:16px;background:none;color:var(--ink);border:0;border-bottom:1px solid var(--line)}.cmenu button:last-child{border-bottom:0}.cmenu button:active{background:var(--fill)}
+.addov{position:fixed;inset:0;z-index:30;background:rgba(0,0,0,.28);animation:fade .15s}
+.addov .cmenu{right:max(16px,calc(50% - 320px + 16px));bottom:calc(158px + env(safe-area-inset-bottom,0px));min-width:236px;max-height:calc(100vh - 190px - env(safe-area-inset-bottom,0px));overflow-y:auto;transform-origin:bottom right;animation:addin .16s ease-out}
+@keyframes addin{from{opacity:0;transform:scale(.9)}}
+.addov .cmenu button{display:flex;align-items:center;gap:12px;padding:9px 16px 9px 12px;font-weight:600}
+.addov .qi{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font-size:18px;flex:none;background:var(--fill)}
+.addov .qi.r{background:color-mix(in srgb,var(--red) 13%,var(--card))}.addov .qi.g{background:color-mix(in srgb,#1fa855 15%,var(--card))}.addov .qi.o{background:color-mix(in srgb,#F29D02 18%,var(--card))}.addov .qi.b{background:color-mix(in srgb,var(--ice) 13%,var(--card))}
+.fab.fplus svg{transition:transform .18s}.fab.fplus.open{z-index:31}.fab.fplus.open svg{transform:rotate(45deg)}.pview{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.94);display:grid;place-items:center}.pview img{max-width:100vw;max-height:100dvh;object-fit:contain}.pview button{position:absolute;top:calc(10px + env(safe-area-inset-top,0px));right:12px;width:44px;height:44px;border-radius:50%;background:rgba(255,255,255,.18);color:#fff;font-size:22px;border:0}.cimg{cursor:zoom-in}.cmic{width:44px;height:44px;border-radius:50%;flex:none;display:grid;place-items:center;background:var(--fill);color:var(--red);touch-action:none;-webkit-user-select:none;user-select:none}.cmic svg{width:22px;height:22px}.cmic.on{background:var(--red);color:#fff}.csend{background:var(--red);color:#fff;font-size:18px}.clist{padding-bottom:84px}
 .cmeta{font-size:12px;color:var(--sub);margin-top:4px}.cav{width:40px;height:40px;border-radius:50%;background:color-mix(in srgb,var(--red) 14%,var(--card));color:var(--red);display:grid;place-items:center;font-weight:700;flex:none}.ccard{display:grid;gap:2px;border-left:3px solid var(--red);padding:4px 0 4px 10px;cursor:pointer}.crx{margin-top:4px;font-size:13px;font-weight:600}.crxb{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}.crxb button{font-size:12px;padding:4px 9px;border-radius:99px;background:var(--fill);color:var(--ink)}.crxb button[aria-pressed=true]{background:var(--red);color:#fff}img.thumb:not([src]){visibility:hidden}.mic{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}.btn.micbig{min-height:64px;font-size:18px;border-radius:16px}
 .pf{display:grid;gap:8px}.pf img{width:100%;max-height:280px;object-fit:contain;border-radius:12px;background:var(--fill)}.pf .btn{text-align:center}
 .thumb{width:56px;height:56px;border-radius:12px;object-fit:cover;flex:none;background:var(--fill)}
@@ -220,7 +227,7 @@ textarea{min-height:80px;resize:vertical}
   nav.tabs .badge{position:static;margin-left:auto}
   header .hlogo{visibility:hidden}
   main{padding-bottom:48px}
-  .fab{right:32px;bottom:32px}
+  .fab{right:32px;bottom:32px}.addov .cmenu{right:32px;bottom:106px}
   .toast{left:calc(50% + 118px);bottom:32px}
   .cbar{left:236px;bottom:0}
   body.inchat #app{left:236px}body.inchat nav.tabs{display:block}
@@ -317,6 +324,7 @@ const IC={
  inicio:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>',
  congeladores:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><rect x="3" y="7" width="18" height="13" rx="2.5"/><path d="M3 11h18M8 4.5h8"/><path d="M12 14v3M10.5 15.5h3"/></svg>',
  insumos:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6v4l2 3v10a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V10l2-3z"/><path d="M9 7h6M7 13h10"/></svg>',
+ plus:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
  mic:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg>',
  pesos:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="9" width="17" height="11.5" rx="2.5"/><rect x="7" y="12" width="10" height="4" rx="1"/><path d="M6 9V6.5h12V9M12 3.5v3"/></svg>',
  chat:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9.5h8M8 12.5h5"/></svg>',
@@ -331,6 +339,7 @@ function render(){
   if(S.pendingGo&&S.loaded){S.tab=S.pendingGo;S.freezer=null;S.pendingGo=null}
   /* Insumos vive dentro de Bodegas (debajo de los congeladores): los enlaces y avisos a "insumos" llevan ahí. */
   if(S.tab==="insumos"){S.tab="congeladores";S.freezer=null;S.bsub="ins";store.set("cx_bsub","ins")}
+  if(S.addOpen&&S.tab!=="inicio")addClose();
   const lows=lowSupplies(),dues=dueOrders();
   const badge={congeladores:lows.length,pedidos:dues.length,tareas:(isAdmin()?openTasks().length:isStaff()?myTasks().length:0)+(isStaff()?myWOPending().length:0)};
   const tabs=[["inicio","Inicio"],["congeladores","Bodegas"],...(isAdmin()?[["pesos","Cuentas"]]:[]),["pedidos","Pedidos"],...(isStaff()?[["tareas","Tareas"]]:[])];
@@ -679,7 +688,7 @@ function navSync(){if(!NAVK||!S.session||navPopping||navSelfBack)return;const cu
 function navSheetOpen(){try{const st=history.state;if(st&&st.sheet)return;history.pushState({nav:navSnap(),sheet:true,y:window.scrollY},"")}catch(_){}}
 function navSheetClosed(){try{if(history.state&&history.state.sheet){navSelfBack=true;history.back()}}catch(_){}}
 function navCanBack(){return !!(history.state&&history.state.nav&&!history.state.root)}
-window.addEventListener("popstate",e=>{const st=e.state;
+window.addEventListener("popstate",e=>{const st=e.state;addClose();
   if(navSelfBack){navSelfBack=false;navSync();return}
   const hadSheet=!!(sheetEl&&sheetEl.innerHTML);if(hadSheet){sheetEl.innerHTML="";try{unlockBody()}catch(_){}}
   if(!st||!st.nav){if(hadSheet)render();return}
@@ -1911,8 +1920,8 @@ function errMsg(e){const c=e&&e.code?String(e.code).replace(/^firestore\//,""):"
 function toast(t){const d=document.createElement("div");d.className="toast";d.textContent=t;document.body.appendChild(d);setTimeout(()=>d.remove(),2200)}
 const need=()=>{if(!db)throw new Error("Sin conexión a la base de datos.")};
 
-function sheetMove(type){
-  const f=S.data.freezers.find(x=>x.id===S.freezer);let pick=S.data.products[0]&&S.data.products[0].id;let state=null;const dd=detail([f.id]);
+function sheetMove(type,fid){
+  const f=S.data.freezers.find(x=>x.id===(fid||S.freezer));if(!f)return;let pick=S.data.products[0]&&S.data.products[0].id;let state=null;const dd=detail([f.id]);
   const avail=(p,st)=>{const x=dd[p]||{fresh:0,semi:0,frozen:0};return st==="fresco"?x.fresh:st==="semi"?x.semi:x.frozen};
   const SL={congelado:"❄ Congelado",semi:"Semicongelado",fresco:"Fresco"};
   const stPills=()=>(type==="out"?["congelado","semi","fresco"]:["congelado","fresco"]).map(k=>`<button type="button" data-s="${k}" aria-pressed="${state===k}">${SL[k]}${type==="out"&&pick?` · ${fmt(avail(pick,k))}`:""}</button>`).join("");
@@ -1928,7 +1937,7 @@ function sheetMove(type){
     if(type==="out"){const a=avail(pick,state);if(q>a)throw new Error(`Solo hay ${U(a)} ${state==="fresco"?"frescas":state==="semi"?"semicongeladas":"congeladas"} de ese producto.`)}
     await db.collection("moves").add({freezer:f.id,bodega:f.bodega,product:pick,qty:q,unit:"u",state,type,note:fm.querySelector("#mn").value.trim(),by:S.session.user,at:Date.now()});toast(type==="in"?`Ingreso registrado (${state})`:`Salida registrada (${SL[state].replace("❄ ","").toLowerCase()})`)},
   fm=>{const vb=fm.querySelector("[data-voice]");if(vb)vb.onclick=()=>{closeSheet();sheetVoice(f,type)};
-    fm.querySelector("#pp").onclick=e=>{const b=e.target.closest("button");if(!b)return;if(b.dataset.newp){closeSheet();sheetProduct(()=>sheetMove(type));return}pick=b.dataset.p;fm.querySelectorAll("#pp [data-p]").forEach(x=>x.setAttribute("aria-pressed",x.dataset.p===pick));fm.querySelector("#ps").innerHTML=stPills()};
+    fm.querySelector("#pp").onclick=e=>{const b=e.target.closest("button");if(!b)return;if(b.dataset.newp){closeSheet();sheetProduct(()=>sheetMove(type,f.id));return}pick=b.dataset.p;fm.querySelectorAll("#pp [data-p]").forEach(x=>x.setAttribute("aria-pressed",x.dataset.p===pick));fm.querySelector("#ps").innerHTML=stPills()};
     fm.querySelector("#ps").onclick=e=>{const b=e.target.closest("button");if(!b)return;state=b.dataset.s;fm.querySelector("#ps").innerHTML=stPills()}});
 }
 /* ---------- ingresar por voz ---------- */
@@ -2374,12 +2383,12 @@ function sheetDictate(fromPress,after){
   fm=>{fm.querySelector("[type=submit]").textContent="Continuar";const ta=fm.querySelector("#vt");
     if(!Dict.ok()){fm.querySelector("#dmic").remove();fm.querySelector("#dnote").textContent="Toca el cuadro y usa el 🎤 de tu teclado.";setTimeout(()=>ta.focus(),80);return}
     const m=bindMic(fm.querySelector("#dmic"),ta,fm.querySelector("#dnote"));if(fromPress)m.press();if(after)after({ta,set:m.set})})}
-/* Botón rojo: mientras lo mantienes presionado solo sale la animación de que te escucha.
+/* Micrófono del chat: mientras lo mantienes presionado solo sale la animación de que te escucha.
    Al soltar se abre "Dictar" con "Escribiendo…" y luego el texto que dijiste. Un toque corto abre "Dictar". */
 {let ov=null,tmp=null,t0=0,on=false;
- const hide=()=>{if(ov){ov.remove();ov=null}document.querySelectorAll("#fab,#cmic").forEach(f=>f.classList.remove("on"))};
+ const hide=()=>{if(ov){ov.remove();ov=null}document.querySelectorAll("#cmic").forEach(f=>f.classList.remove("on"))};
  const cbo=(x,m)=>{if(!ov)return;const b=ov.querySelector("b"),p=ov.querySelector("p");if(x==="on")b.textContent="Te escucho… suelta al terminar";if(x==="wait")b.textContent="Abriendo micrófono…";if(x==="off"&&m){p.textContent=m;b.textContent="No se pudo grabar"}};
- document.addEventListener("pointerdown",e=>{const f=e.target.closest&&e.target.closest("#fab,#cmic");if(!f||S.readonly||on)return;e.preventDefault();{const c=document.getElementById("cin");if(c)c.blur()}
+ document.addEventListener("pointerdown",e=>{const f=e.target.closest&&e.target.closest("#cmic");if(!f||S.readonly||on)return;e.preventDefault();{const c=document.getElementById("cin");if(c)c.blur()}
    if(!Dict.rec){sheetDictate();return}
    on=true;t0=Date.now();f.classList.add("on");
    ov=document.createElement("div");ov.className="vov";ov.innerHTML=`<div class="vbox"><div class="vwave"><i></i><i></i><i></i><i></i><i></i></div><b>Abriendo micrófono…</b><p class="muted"></p></div>`;document.body.appendChild(ov);
@@ -2389,9 +2398,49 @@ function sheetDictate(fromPress,after){
    const t=tmp;tmp=null;sheetDictate(false,m=>{Dict.retarget(m.ta,m.set);m.set("busy");Dict.stop().finally(()=>t&&t.remove())})};
  document.addEventListener("pointerup",up);document.addEventListener("pointercancel",up);document.addEventListener("touchend",e=>{if(!e.touches.length)up()});
  document.addEventListener("visibilitychange",()=>{if(document.hidden)up()});}
-document.addEventListener("contextmenu",e=>{if(e.target.closest&&e.target.closest("#fab,#cmic"))e.preventDefault()});
-document.addEventListener("click",e=>{if(e.target.closest&&e.target.closest("#fab,#cmic")){e.preventDefault();if(e.detail===0&&!S.readonly)sheetDictate()}});
-function fabHtml(){if(!isStaff()||S.readonly||S.tab!=="inicio")return"";return `<button class="fab mic" id="fab" aria-label="Mantén presionado para dictar">${IC.mic}</button>`}
+document.addEventListener("contextmenu",e=>{if(e.target.closest&&e.target.closest("#cmic"))e.preventDefault()});
+document.addEventListener("click",e=>{if(e.target.closest&&e.target.closest("#cmic")){e.preventDefault();if(e.detail===0&&!S.readonly)sheetDictate()}});
+/* Botón ＋ de Inicio: abre un menú con todo lo que se puede agregar. Venta, compra, tarea y orden son solo de administradores. */
+function fabHtml(){if(!isStaff()||S.readonly||S.tab!=="inicio")return"";return `<button class="fab fplus${S.addOpen?" open":""}" id="fab" data-a="addmenu" aria-label="Agregar" aria-haspopup="menu" aria-expanded="${!!S.addOpen}">${IC.plus}</button>`}
+const ADDS=[["venta","💵","g","Venta",1],["compra","🧾","o","Compra",1],["in","📥","b","Ingreso al congelador"],["out","📤","b","Salida del congelador"],["pedido","📅","r","Pedido o recordatorio"],["tarea","🗒️","","Tarea",1],["orden","🛠️","","Orden de trabajo",1],["voz","🎤","r","Por voz"]];
+function addClose(){if(!S.addOpen)return;S.addOpen=false;const o=document.getElementById("addov");if(o)o.remove();const f=document.getElementById("fab");if(f){f.classList.remove("open");f.setAttribute("aria-expanded","false")}}
+function addMenu(){if(S.addOpen)return addClose();S.addOpen=true;const f=document.getElementById("fab");if(f){f.classList.add("open");f.setAttribute("aria-expanded","true")}
+  const o=document.createElement("div");o.id="addov";o.className="addov";
+  o.innerHTML=`<div class="cmenu" role="menu" aria-label="Agregar">${ADDS.filter(x=>!x[4]||isAdmin()).map(([k,e,c,l])=>`<button type="button" role="menuitem" data-add="${k}"><span class="qi ${c}">${e}</span>${l}</button>`).join("")}</div>`;
+  o.onclick=e=>{const b=e.target.closest("[data-add]");if(!b&&e.target!==o)return;addClose();if(b)addGo(b.dataset.add)};document.body.appendChild(o)}
+document.addEventListener("keydown",e=>{if(e.key==="Escape")addClose()});
+function addGo(k){if(!canEdit())return;
+  if(k==="in"||k==="out")return sheetPickFz(k);if(k==="pedido")return sheetOrder();if(k==="voz")return sheetDictate();
+  if(!isAdmin())return;if(k==="venta")return sheetVNew("v");if(k==="compra")return sheetVNew("c");if(k==="tarea")return sheetTask();if(k==="orden")return sheetWorkOrder()}
+/* Ingreso o salida desde Inicio: primero se elige el congelador. */
+function sheetPickFz(type){const fs=S.data.freezers;if(!fs.length)return toast("Primero crea un congelador en Bodegas");if(fs.length===1)return sheetMove(type,fs[0].id);
+  openSheet(`<h3>${type==="in"?"¿A qué congelador ingresa?":"¿De qué congelador sale?"}</h3>${BODEGAS.map(b=>{const l=fs.filter(f=>f.bodega===b.id);return l.length?`<label>${b.name}</label><div class="card list" style="background:var(--fill)">${l.map(f=>{const n=sum(totals(detail([f.id])));return `<button type="button" data-pf="${esc(f.id)}" style="width:100%;text-align:left${type==="out"&&!n?";opacity:.45":""}"${type==="out"&&!n?" disabled":""}><span class="grow" style="font-weight:600">${esc(f.name)}</span><span class="muted">${n?U(n):"Vacío"}</span></button>`}).join("")}</div>`:""}).join("")}`,
+  async()=>{},fm=>{fm.querySelector("[type=submit]").remove();fm.addEventListener("click",e=>{const b=e.target.closest("[data-pf]");if(b)sheetMove(type,b.dataset.pf)})})}
+/* Venta o compra nueva en un solo paso (Inicio → ＋). Se guarda igual que «＋ Registro» en Cuentas, bajo el cliente o distribuidor de ese día. */
+function sheetVNew(k){const M=VMODE[k],C=k==="c",today=vToday(),hm=()=>new Date().toTimeString().slice(0,5).replace(/^0/,"");
+  const seen=new Map();for(const v of (C?S.data.compras:S.data.ventas)||[])for(const c of v.clients||[]){const n=kNK(c.name)||c.name;if(!seen.has(n))seen.set(n,c.name)}
+  const names=[...seen.values()].sort((a,b)=>a.localeCompare(b)),prods=vSync(k,()=>[...new Set(Object.values(vPL().names||{}).map(n=>n.includes(":")?n.split(":").slice(1).join(":").trim():n))]);
+  const opts=l=>l.map(n=>`<option value="${esc(n)}">`).join("");
+  openSheet(`<h3>Nueva ${C?"compra":"venta"}</h3>
+  <div class="row"><label>${M.Who}<input id="nc" required maxlength="60" list="nclist" autocomplete="off" placeholder="${C?"Ej. Kima":"Ej. Sra. Marisol"}"></label><label>Día<input id="nd" type="date" required value="${today}" max="${today}"></label></div><datalist id="nclist">${opts(names)}</datalist>
+  <label>Producto<input id="np" required maxlength="60" list="nplist" autocomplete="off" placeholder="Ej. Tocino"></label><datalist id="nplist">${opts(prods)}</datalist>
+  <div class="row"><label>Peso (lb)<input id="nq" inputmode="decimal" placeholder="0.00"></label><label>Descontar (lb)<input id="nx" inputmode="decimal" placeholder="Ej. gaveta"></label></div>
+  <div class="row"><label>Precio por lb<input id="nr" inputmode="decimal" placeholder="Sin precio"></label><label>Total a mano<input id="nt" inputmode="decimal" placeholder="Solo si no hay precio/lb"></label></div>
+  <p class="muted" id="ncalc" style="margin:0;font-size:14px"></p>
+  <label>Detalle (opcional)<input id="no" maxlength="160" placeholder="Ej. pagado, abona $37"></label>`,
+  async fm=>{need();const g=id=>fm.querySelector(id).value.trim(),name=g("#nc"),day=g("#nd"),r={h:day===today?hm():"",p:g("#np"),q:vNum(g("#nq")),d:vNum(g("#nx"))||null,pr:vNum(g("#nr")),t:vNum(g("#nt")),o:g("#no")};
+    if(!name)throw new Error("Escribe el "+M.who+".");if(!r.p)throw new Error("Escribe el producto.");if(!day||day>today)throw new Error("Elige un día que no sea futuro.");
+    if(r.q===null&&r.t===null)throw new Error("Escribe el peso o el total.");if(r.q!==null&&(r.d||0)>r.q)throw new Error("El descuento no puede ser mayor que el peso.");if(r.pr!==null&&r.q!==null)r.t=null;
+    /* Se lee el día directo del servidor: si la lista todavía no cargó, no se pisa lo que ya está guardado. */
+    const s=await db.doc("ventas/"+(C?"compras-":"")+day).get(),cs=((s.exists&&s.data().clients)||[]).slice(),key=kNK(name);
+    let i=cs.findIndex(c=>c.name===name);if(i<0&&key)i=cs.findIndex(c=>kNK(c.name)===key);
+    if(i<0)cs.push({name,rows:[r]});else cs[i]={...cs[i],rows:[...(cs[i].rows||[]),r]};
+    await vWithMode(k,()=>vSave(day,{clients:cs}));delete vExtra[k+day];const t=vTot(r);toast((C?"Compra":"Venta")+" guardada"+(t!==null?" · "+money(t):""))},
+  fm=>{const $=id=>fm.querySelector(id);let auto=null;
+    const upd=()=>{const q=vNum($("#nq").value),d=vNum($("#nx").value)||0,pr=vNum($("#nr").value),t=vNum($("#nt").value);$("#ncalc").innerHTML=q!==null&&pr!==null?`Total: ${d?`(${lbs(q)} − ${lbs(d)})`:lbs(q)} × ${money(pr)} = <b>${money((q-d)*pr)}</b>`:t!==null?`Total: <b>${money(t)}</b>`:q!==null?"Sin precio todavía.":""};
+    /* Precio de la lista (primero el del cliente); si lo escriben a mano, se respeta. */
+    const price=()=>{const el=$("#nr");if(el.value&&el.value!==auto)return;const x=vSync(k,()=>priceFor($("#np").value,$("#nc").value));auto=x===null?"":String(x);el.value=auto;upd()};
+    fm.addEventListener("input",upd);$("#np").addEventListener("change",price);$("#nc").addEventListener("change",price)})}
 /* Dictado siempre en español (si el teléfono no tiene español de Ecuador, usa otro español). */
 const VLANGS=["es-EC","es-US","es-MX","es-ES"];let vli=Math.min(+store.get("cx_vlang")||0,VLANGS.length-1);
 {let holding=false,txt="",ov=null,t0=0,done=true,prev="",ready=false,endT=null,sid=0,heard=false,wd=null,restarts=0,tgt=null;
@@ -2683,6 +2732,7 @@ document.addEventListener("click",async e=>{
   if(a==="bodega"){S.bodega=id;S.freezer=null;store.set("cx_bodega",id);return render()}
   if(a==="bsub"){S.bsub=id;store.set("cx_bsub",id);window.scrollTo(0,0);return render()}
   if(a==="gobodega"){S.bodega=id;S.tab="congeladores";S.freezer=null;store.set("cx_bodega",id);window.scrollTo(0,0);return render()}
+  if(a==="addmenu"){if(canEdit())addMenu();return}
   if(a==="notifs")return sheetNotifs();
   if(a==="me"){if(isStaff())return sheetMe();return}
   if(a==="goalert"){if(window.__swiped&&Date.now()-window.__swiped<400)return;const k=el.dataset.kind;if(sheetEl.innerHTML){sheetEl.innerHTML="";unlockBody()}
