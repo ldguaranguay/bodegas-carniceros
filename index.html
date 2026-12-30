@@ -195,6 +195,7 @@ textarea{min-height:80px;resize:vertical}
 .cfh{display:flex;gap:12px;align-items:center;padding:12px 14px}.cedit{color:var(--ice);font-size:18px;padding-left:4px}.ctr[data-a]{cursor:pointer}.ctr[data-a]:active{background:var(--fill)}.cpl{display:flex;gap:6px;width:100%;text-align:left;color:inherit;font-size:13px;padding:3px 0}.cpl span{color:var(--ice);margin-left:auto}
 .cfrh,.cfr{display:grid;grid-template-columns:52px 1fr 1.6fr 1fr 30px;gap:6px;align-items:center}.cfrh{font-size:12px;color:var(--sub);font-weight:600;margin-bottom:-6px}.cfr input,.cfr select{padding:9px 8px;font-size:15px}#frows{display:grid;gap:6px}.cfx{color:var(--sub);font-size:16px}
 .cfrh.s3,.cfr.s3{grid-template-columns:2fr 70px 1fr}#srows{display:grid;gap:6px}
+.wopick{background:var(--fill);max-height:36vh;overflow-y:auto}.wopick label{display:flex;align-items:center;gap:12px;color:var(--ink);cursor:pointer;margin:0}.wopick input{width:22px;height:22px;flex:none}.wotxt{white-space:pre-wrap;overflow-wrap:anywhere;width:100%;font-size:15px;max-height:44vh;overflow-y:auto}
 .waprev{background:var(--fill);border-radius:12px;padding:10px;display:grid;justify-items:center;gap:6px}.waprev img{max-width:100%;max-height:52vh;border-radius:8px;box-shadow:0 2px 10px rgba(0,0,0,.15)}.waprev img:not([src]){display:none}
 .seg.k3{grid-template-columns:1fr 1fr 1fr}
 .vchk input{width:auto}
@@ -586,7 +587,7 @@ function viewOrders(){
   const mine=os;
   return `<h1>Pedidos</h1><p class="lead">Pedidos y recordatorios. Aviso en pantalla 2 días antes.</p>
   ${alertsHtml(false).includes("alert a")?`<div class="alerts">${dueOrders().map(o=>`<div class="alert a"><i>⏰</i><div><b>${esc(o.title)}</b><span class="muted">${esc(fmtDate(o.due))}</span></div></div>`).join("")}</div>`:""}
-  ${canEdit()?`<p style="margin-top:16px"><button class="btn" data-a="neworder">＋ Nuevo pedido o recordatorio</button></p>`:""}
+  ${canEdit()?`<p style="margin-top:16px"><button class="btn" data-a="neworder">＋ Nuevo pedido o recordatorio</button></p>${os.some(o=>!o.done)?`<p style="margin-top:10px"><button class="btn wa" data-a="orderswa">📲 Enviar por WhatsApp</button></p>`:""}`:""}
   <h2>Próximos</h2>
   <div class="card list">${mine.map(o=>{const d=daysTo(o.due);const tag=o.done?"Listo":d<0?"Vencido":d===0?"Hoy":d===1?"Mañana":`En ${d} días`;
    return `<div>${canEdit()?`<button data-a="toggleorder" data-id="${esc(o.id)}" aria-label="Marcar" style="width:26px;height:26px;border-radius:50%;border:2px solid ${o.done?"var(--ok)":"var(--line)"};background:${o.done?"var(--ok)":"transparent"};color:#fff;font-size:14px;flex:none">${o.done?"✓":""}</button>`:""}
@@ -2711,14 +2712,65 @@ function sheetOrder(o,pre){const P0=o||pre||null;
   ${o&&o.done&&(o.doneBy||o.donePhoto)?`<div class="card" style="padding:12px;display:grid;gap:8px"><b>Constancia de entrega</b><span class="muted">${o.doneAt?dtf(o.doneAt):""}${o.doneBy?" · por "+esc(uname(o.doneBy)):""}</span>${o.donePhoto?`<img class="photo-full" data-dph="${esc(o.donePhoto)}" alt="Foto de constancia">`:`<span class="muted">Sin foto</span>`}</div>`:""}
   ${o?`<label style="flex-direction:row;display:flex;align-items:center;gap:10px;color:var(--ink)"><input id="odn" type="checkbox" style="width:22px;height:22px" ${o.done?"checked":""}> Entregado</label>
   ${isAdmin()&&!o.done?`<button type="button" class="btn ghost" data-pingo="1">🔔 Reenviar notificación a todos</button>`:""}
+  ${o.done?"":`<button type="button" class="btn wa" data-owa="1">📲 Enviar por WhatsApp</button>`}
   <button type="button" class="link" style="color:var(--red);justify-self:start" data-delo="1">Eliminar pedido</button>`:""}`,
   async fm=>{need();const title=fm.querySelector("#ot").value.trim(),due=fm.querySelector("#od").value;if(!title)throw new Error("Escribe qué hay que pedir.");if(!due)throw new Error("Pon la fecha para cuándo es el pedido.");
     const data={title,due,dest:fm.querySelector("#ode").value.trim(),bodega:"",note:fm.querySelector("#on").value.trim()};
     if(fm._ph&&fm._ph.changed){if(fm._ph.img){const pid="o-"+Date.now().toString(36)+Math.random().toString(36).slice(2,6);await db.doc("taskPhotos/"+pid).set({img:fm._ph.img,by:S.session.user,at:Date.now()});photoCache[pid]=fm._ph.img;data.photo=pid}else data.photo=""}
     if(o){data.done=fm.querySelector("#odn").checked;await db.doc("orders/"+o.id).update(data);toast("Pedido actualizado")}
     else{await db.collection("orders").add({...data,done:false,by:S.session.user,at:Date.now()});toast("Pedido guardado")}},
-  fm=>{fm._ph=bindPhoto(fm,o&&o.photo);const dp=fm.querySelector("[data-dph]");if(dp)getPhoto(dp.dataset.dph).then(v=>{if(v)dp.src=v}).catch(()=>{});const pg=fm.querySelector("[data-pingo]");if(pg)pg.onclick=()=>sendPing("o",o.id);const d=fm.querySelector("[data-delo]");if(d)d.onclick=async()=>{if(d.dataset.sure){try{await db.doc("orders/"+o.id).delete();closeSheet();toast("Pedido eliminado")}catch(e){toast(errMsg(e))}}else{d.dataset.sure="1";d.textContent="Toca otra vez para confirmar"}}});
+  fm=>{fm._ph=bindPhoto(fm,o&&o.photo);const dp=fm.querySelector("[data-dph]");if(dp)getPhoto(dp.dataset.dph).then(v=>{if(v)dp.src=v}).catch(()=>{});const pg=fm.querySelector("[data-pingo]");if(pg)pg.onclick=()=>sendPing("o",o.id);const ow=fm.querySelector("[data-owa]");if(ow)ow.onclick=()=>sheetOrdersWA(o.id);const d=fm.querySelector("[data-delo]");if(d)d.onclick=async()=>{if(d.dataset.sure){try{await db.doc("orders/"+o.id).delete();closeSheet();toast("Pedido eliminado")}catch(e){toast(errMsg(e))}}else{d.dataset.sure="1";d.textContent="Toca otra vez para confirmar"}}});
 }
+
+/* ---------- WhatsApp: pedidos elegidos, como imagen o como texto ----------
+   Igual que la cuenta del cliente: la imagen se arma antes de tocar el botón (el teléfono exige compartir al instante). */
+const woCap=s=>s.charAt(0).toUpperCase()+s.slice(1);
+function woGroups(l){const m=new Map();for(const o of l){const k=o.due||"";if(!m.has(k))m.set(k,[]);m.get(k).push(o)}
+  return [...m].map(([d,os])=>({h:d?"Para el "+fmtDate(d):"Sin fecha",os}))}
+function woText(l,msg,notes){return `*${l.length===1?"Pedido":"Pedidos"} · Carniceros*${msg?"\n"+msg:""}\n${woGroups(l).map(g=>`\n*${g.h}*\n${g.os.map(o=>`• ${o.title}${o.dest?"\n   📍 "+o.dest:""}${notes&&o.note?"\n   "+o.note:""}`).join("\n")}`).join("\n")}`}
+async function woImage(l,msg,notes){await waFonts();const F=waFontsOK?"BCw":"sans-serif",W=1080,pad=64,c=document.createElement("canvas"),g=c.getContext("2d");
+  /* Parte el texto en líneas que quepan (también palabras muy largas). */
+  const wrap=(t,font,w)=>{g.font=font;const out=[];let cur="";for(let x of String(t).split(/\s+/).filter(Boolean)){if(cur&&g.measureText(cur+" "+x).width<=w){cur+=" "+x;continue}if(cur)out.push(cur);
+    while(g.measureText(x).width>w&&x.length>1){let n=x.length-1;while(n>1&&g.measureText(x.slice(0,n)).width>w)n--;out.push(x.slice(0,n));x=x.slice(n)}cur=x}if(cur)out.push(cur);return out};
+  let y=198;const D=[],put=(t,font,col,x,lh)=>{for(const s of wrap(t,font,W-pad-x)){y+=lh;D.push({s,font,col,x,y})}};
+  if(msg){y+=20;put(msg,`500 40px ${F}`,"#1e140f",pad,50)}
+  for(const G of woGroups(l)){y+=34;D.push({box:1,y,h:66});D.push({s:G.h,font:`700 38px ${F}`,col:"#1F0400",x:pad,y:y+46});y+=66;
+    for(const o of G.os){y+=16;D.push({dot:1,y:y+37});put(o.title,`700 46px ${F}`,"#1e140f",pad+44,54);
+      if(o.dest)put("Destino: "+o.dest,`500 34px ${F}`,"#CE0C00",pad+44,44);if(notes&&o.note)put(o.note,`500 34px ${F}`,"#6e645f",pad+44,44);y+=10}}
+  const H=y+50+80;if(H>15000)throw new Error("Son muchos pedidos para una sola imagen. Elige menos o envíalos como texto.");
+  c.width=W;c.height=H;g.fillStyle="#fff";g.fillRect(0,0,W,H);g.fillStyle="#1F0400";g.fillRect(0,0,W,190);g.fillStyle="#F29D02";g.fillRect(0,190,W,8);
+  try{const lg=await getLogo();if(lg){const im=new Image();im.src=lg.d;await im.decode();const w=330;g.drawImage(im,pad,50,w,w/lg.r)}}catch(_){}
+  g.textAlign="right";g.fillStyle="#fff";g.font=`700 64px ${F}`;g.fillText(l.length===1?"PEDIDO":"PEDIDOS",W-pad,96);g.fillStyle="#F29D02";g.font=`700 34px ${F}`;g.fillText(fmtD(todayISO()).toUpperCase(),W-pad,146);g.textAlign="left";
+  for(const d of D){if(d.box){g.fillStyle="#F3EEE9";g.fillRect(pad-16,d.y,W-2*pad+32,d.h)}else if(d.dot){g.fillStyle="#CE0C00";g.beginPath();g.arc(pad+12,d.y,9,0,7);g.fill()}else{g.font=d.font;g.fillStyle=d.col;g.fillText(d.s,d.x,d.y)}}
+  g.fillStyle="#1F0400";g.fillRect(0,H-80,W,80);g.fillStyle="#fff";g.font=`500 28px ${F}`;g.fillText("CARNICEROS · Natabuela e Ibarra · WhatsApp 0979 632 762",pad,H-30);
+  const b=await new Promise(ok=>c.toBlob(ok,"image/png"));if(!b)throw new Error("No se pudo armar la imagen. Envíalos como texto.");return b}
+function sheetOrdersWA(id){const os=S.data.orders.filter(o=>!o.done).sort((a,b)=>String(a.due||"9").localeCompare(String(b.due||"9")));if(!os.length)return toast("No hay pedidos pendientes");
+  const sel=new Set(id?[id]:[]),share=kCanShare();let fk="img",file=null,seq=0,tm=null;
+  const pick=()=>os.filter(o=>sel.has(o.id)),when=o=>{if(!o.due)return"Sin fecha";const d=daysTo(o.due);return woCap(fmtDate(o.due))+(d<0?" · vencido":d===0?" · hoy":d===1?" · mañana":"")};
+  openSheet(`<h3>Enviar pedidos por WhatsApp</h3>
+  <div class="pills"><button type="button" class="btn sm ghost" data-ws="all">Todos</button>${os.some(o=>o.due&&[0,1].includes(daysTo(o.due)))?'<button type="button" class="btn sm ghost" data-ws="near">Hoy y mañana</button>':""}<button type="button" class="btn sm ghost" data-ws="none">Ninguno</button></div>
+  <div class="card list wopick">${os.map(o=>`<label><input type="checkbox" data-wo="${esc(o.id)}"${sel.has(o.id)?" checked":""}><span class="grow"><span style="font-weight:600">${esc(o.title)}</span><span class="muted" style="display:block">${esc(when(o))}${o.dest?" · 📍 "+esc(o.dest):""}</span></span></label>`).join("")}</div>
+  <label>Mensaje (opcional)<input id="wom" maxlength="160" value="Por favor, ir alistando:"></label>
+  ${os.some(o=>o.note)?`<label class="vchk"><input type="checkbox" id="won" checked> Incluir las notas</label>`:""}
+  <div class="seg" role="group" aria-label="Formato" style="margin:0"><button type="button" data-wf="img" aria-pressed="true">🖼 Imagen</button><button type="button" data-wf="txt" aria-pressed="false">💬 Texto</button></div>
+  <div class="waprev"><img id="woi" alt="Vista previa"><div id="wot" class="wotxt" hidden></div><p class="muted" id="wos" style="margin:0"></p></div>`,
+  async fm=>{const l=pick(),q=args(fm);if(!l.length)throw new Error("Elige al menos un pedido.");
+    if(fk==="txt"){waOpen(woText(l,...q));return}
+    if(!file)throw new Error("Espera a que la imagen esté lista.");
+    if(share){try{await navigator.share({files:[file]});return}catch(e){if(e&&e.name==="AbortError")throw new Error("No se envió.")}}
+    vDownload(file,file.name);waOpen(woText(l,...q));toast("Imagen descargada; adjúntala en WhatsApp")},
+  fm=>{const sub=fm.querySelector("[type=submit]"),im=fm.querySelector("#woi"),tx=fm.querySelector("#wot"),st=fm.querySelector("#wos");sub.classList.add("wa");
+    const build=async()=>{const my=++seq,l=pick(),q=args(fm),img=fk==="img";file=null;sub.disabled=true;fm.querySelector("#se").textContent="";
+      sub.textContent=!img?"💬 Abrir WhatsApp":share?"📲 Compartir imagen":"⬇ Descargar y abrir WhatsApp";tx.hidden=img||!l.length;im.hidden=!img||!l.length;
+      if(!l.length){st.textContent="Elige los pedidos que quieres enviar.";return}
+      if(!img){tx.textContent=woText(l,...q);st.textContent="";sub.disabled=false;return}
+      st.textContent="Preparando la imagen…";let b;try{b=await woImage(l,...q)}catch(e){if(my===seq){im.hidden=true;st.textContent=errMsg(e)}return}if(my!==seq)return;
+      file=new File([b],"pedidos-"+todayISO()+".png",{type:"image/png"});if(im.src)URL.revokeObjectURL(im.src);im.src=URL.createObjectURL(b);st.textContent="";sub.disabled=false};
+    fm.addEventListener("change",e=>{const k=e.target.dataset.wo;if(k){e.target.checked?sel.add(k):sel.delete(k);build()}else if(e.target.id==="won")build()});
+    fm.querySelector("#wom").addEventListener("input",()=>{++seq;file=null;sub.disabled=true;clearTimeout(tm);tm=setTimeout(build,300)});
+    fm.querySelectorAll("[data-ws]").forEach(b=>b.onclick=()=>{sel.clear();for(const o of os)if(b.dataset.ws==="all"||(b.dataset.ws==="near"&&o.due&&[0,1].includes(daysTo(o.due))))sel.add(o.id);fm.querySelectorAll("[data-wo]").forEach(x=>x.checked=sel.has(x.dataset.wo));build()});
+    fm.querySelectorAll("[data-wf]").forEach(b=>b.onclick=()=>{fk=b.dataset.wf;fm.querySelectorAll("[data-wf]").forEach(x=>x.setAttribute("aria-pressed",x===b));build()});build()});
+  function args(fm){const n=fm.querySelector("#won");return [fm.querySelector("#wom").value.trim(),n?n.checked:false]}}
 
 /* ---------- actions ---------- */
 let sqBusy=false;
@@ -2739,6 +2791,7 @@ document.addEventListener("click",async e=>{
     if(k==="t"){S.tab="tareas";S.freezer=null;window.scrollTo(0,0);return render()}if(el.dataset.b){S.bodega=el.dataset.b;store.set("cx_bodega",S.bodega)}S.tab=k==="s"?"insumos":"pedidos";S.freezer=null;window.scrollTo(0,0);return render()}
   if(a==="dismiss"){return dismissAlert(el.dataset.k)}
   if(a==="undismiss"){e.stopPropagation();dismissed.delete(el.dataset.k);store.set("cx_dismissed",[...dismissed]);if(sheetEl.innerHTML){closeSheet();return sheetNotifs()}return render()}
+  if(a==="orderswa"){if(canEdit())sheetOrdersWA();return}
   if(a==="ordersopen"){S.ordersOpen=!S.ordersOpen;return render()}
   if(a==="tab"){if(id==="chat")S.chatWith=null;if(id==="pesos"){S.pk=el.dataset.pk||"r";S.kAcc=null}S.tab=id;S.freezer=null;S.chatScrolled=false;window.scrollTo(0,0);return render()}
   if(a&&"kcs".includes(a.charAt(0))&&["cpig","kwa","cgo","spdf","cwa","cped","cfac","cpag","ssocios","ssueldo","sgasto","santi","kgen","kprice","kopen","kback","kacc","kaccnew","kadd","kmov","krep","kallh","kday","kimport"].includes(a)){if(!isAdmin())return;

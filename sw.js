@@ -1,6 +1,6 @@
 // Service worker: siempre intenta la versión más nueva de la red y usa la copia guardada solo sin conexión.
 // Cambia VERSION en cada publicación para que todos los teléfonos se actualicen solos.
-const VERSION = "2026-12-28-95";
+const VERSION = "2026-12-30-96";
 const CACHE = "bodegas-" + VERSION;
 
 // Notificaciones push de Firebase Cloud Messaging (llegan con la app cerrada).
